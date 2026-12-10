@@ -68,6 +68,19 @@ export LLM_MODEL="openai/gpt-4o-mini"
 
 当 `OPENAI_API_KEY` 与 `ORCAROUTER_API_KEY` 同时存在时，用 `LLM_PROVIDER` 显式选择：`orcarouter` 或 `openai`；仅配置 OrcaRouter 一个 Key 时自动走 OrcaRouter，无需额外设置。
 
+### 使用 Nodecode
+
+[Nodecode](https://nodecode.ai/zero-data-retention) 是 Foresight Labs（荷兰 / EU）提供的内存零数据留存（ZDR）OpenAI 兼容推理 API（详见 [Cyber v1 文档](https://nodecode.ai/docs/cyber)）：
+
+```bash
+export NODECODE_API_KEY="sk-nc-..."
+export LLM_MODEL="nodecode-cyber-v1"
+```
+
+接口地址默认 `https://api.nodecode.ai/v1`，未显式设置 `LLM_MODEL` 时自动默认 `nodecode-cyber-v1`；需要代理地址时可用 `NODECODE_BASE_URL` 覆盖。
+
+当同时配置多个 Provider Key 时，用 `LLM_PROVIDER` 显式选择（`nodecode`、`orcarouter` 或 `openai`）；仅配置 `NODECODE_API_KEY` 时自动走 Nodecode，无需额外设置。
+
 ### 使用 Anthropic
 
 ```bash

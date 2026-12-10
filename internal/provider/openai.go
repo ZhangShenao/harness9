@@ -97,7 +97,7 @@ func NewOpenAIProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, err
 	return newOpenAICompatProvider(apiKey, baseURL, model, opts...)
 }
 
-// newOpenAICompatProvider 是所有 OpenAI 兼容端点（OPENAI_* 环境变量、OrcaRouter 网关）
+// newOpenAICompatProvider 是所有 OpenAI 兼容端点（OPENAI_* 环境变量、OrcaRouter 网关、Nodecode API）
 // 的共享构造路径，统一封装认证、端点、超时/重试与 includeReasoning 白名单判断。
 func newOpenAICompatProvider(apiKey, baseURL, model string, opts ...OpenAIOption) (*OpenAIProvider, error) {
 	p := &OpenAIProvider{

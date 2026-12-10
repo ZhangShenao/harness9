@@ -166,7 +166,7 @@ func NewService(parent context.Context, cfg Config) (*Service, error) {
 	if cfg.Model == "" {
 		cfg.Model = os.Getenv("LLM_MODEL")
 		if cfg.Model == "" {
-			cfg.Model = "openai/gpt-4o-mini"
+			cfg.Model = provider.DefaultModelFromEnv()
 		}
 	}
 

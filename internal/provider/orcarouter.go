@@ -40,26 +40,40 @@ func NewOrcaRouterProvider(model string, opts ...OpenAIOption) (*OpenAIProvider,
 }
 
 // NewFromEnv 依据环境变量选择并构建 OpenAI 兼容 Provider，是 main 入口、
-// 子代理 ProviderFor 与 SWE-bench runner 的统一装配点。
+// 子代理 ProviderFor、appservice 与 SWE-bench runner 的统一装配点。
 //
 // 选择规则（显式优先，自动探测兜底）：
-//   - LLM_PROVIDER=orcarouter 强制走 OrcaRouter；LLM_PROVIDER=openai 强制走 OPENAI_* 端点
-//   - LLM_PROVIDER 未设置时自动探测：仅配置 ORCAROUTER_API_KEY（无 OPENAI_API_KEY）时
-//     走 OrcaRouter，其余情况沿用 OPENAI_* 端点，保证既有用户行为零变化
-//   - 两个 Key 同时配置且未显式指定 LLM_PROVIDER 时按 OPENAI_* 处理，避免静默切换网关
+//   - LLM_PROVIDER=orcarouter 强制走 OrcaRouter；LLM_PROVIDER=nodecode 强制走 Nodecode；
+//     LLM_PROVIDER=openai 强制走 OPENAI_* 端点
+//   - LLM_PROVIDER 未设置时自动探测：若配置了 OPENAI_API_KEY 则保持 OPENAI_* 优先（零静默切换）；
+//     否则仅配置 ORCAROUTER_API_KEY 时走 OrcaRouter，仅配置 NODECODE_API_KEY 时走 Nodecode；
+//     若同时配置了 ORCAROUTER_API_KEY 与 NODECODE_API_KEY 且未指定 LLM_PROVIDER，则报错提示显式选择
 func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 	explicit := strings.ToLower(strings.TrimSpace(os.Getenv("LLM_PROVIDER")))
 	switch explicit {
 	case "orcarouter":
 		return NewOrcaRouterProvider(model, opts...)
+	case "nodecode":
+		return NewNodecodeProvider(model, opts...)
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	case "":
-		if os.Getenv("ORCAROUTER_API_KEY") != "" && os.Getenv("OPENAI_API_KEY") == "" {
+		hasOpenAI := os.Getenv("OPENAI_API_KEY") != ""
+		hasOrca := os.Getenv("ORCAROUTER_API_KEY") != ""
+		hasNodecode := os.Getenv("NODECODE_API_KEY") != ""
+		switch {
+		case hasOpenAI:
+			return NewOpenAIProvider(model, opts...)
+		case hasOrca && hasNodecode:
+			return nil, fmt.Errorf("检测到同时配置了 ORCAROUTER_API_KEY 与 NODECODE_API_KEY，请通过 LLM_PROVIDER 显式指定（orcarouter 或 nodecode）")
+		case hasOrca:
 			return NewOrcaRouterProvider(model, opts...)
+		case hasNodecode:
+			return NewNodecodeProvider(model, opts...)
+		default:
+			return NewOpenAIProvider(model, opts...)
 		}
-		return NewOpenAIProvider(model, opts...)
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai 或 orcarouter", explicit)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter 或 nodecode", explicit)
 	}
 }

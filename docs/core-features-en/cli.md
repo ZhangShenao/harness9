@@ -90,6 +90,9 @@ harness9>
 | `OPENAI_API_KEY` | Yes | — | LLM Provider API Key |
 | `LLM_MODEL` | No | `openai/gpt-4o-mini` | Model name, supports any OpenAI-compatible model |
 | `OPENAI_BASE_URL` | No | OpenAI official endpoint | Custom API endpoint, can be used with OpenRouter / Azure / local models |
+| `NODECODE_API_KEY` | No | - | Nodecode inference API key (optional, OpenAI-compatible) |
+| `NODECODE_BASE_URL` | No | `https://api.nodecode.ai/v1` | Custom Nodecode API endpoint (optional) |
+| `LLM_PROVIDER` | No | auto-detect | Explicitly select provider: `openai` / `orcarouter` / `nodecode` |
 
 ### Loading rules
 
