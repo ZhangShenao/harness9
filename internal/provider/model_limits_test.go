@@ -107,3 +107,12 @@ func TestGetModelLimits_DeepSeekWithProviderPrefix(t *testing.T) {
 		t.Fatalf("want 1048576, got %d", limits.ContextTokens)
 	}
 }
+
+func TestGetModelLimits_NodecodeCyberV1(t *testing.T) {
+	for _, name := range []string{"nodecode-cyber-v1", "nodecode/nodecode-cyber-v1"} {
+		limits := provider.GetModelLimits(name)
+		if limits.ContextTokens != 1_048_576 || limits.OutputTokens != 131_072 {
+			t.Fatalf("GetModelLimits(%q) = %+v, want {1048576 131072}", name, limits)
+		}
+	}
+}

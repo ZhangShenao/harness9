@@ -68,6 +68,19 @@ The gateway URL defaults to `https://api.orcarouter.ai/v1`; override it with `OR
 
 When both `OPENAI_API_KEY` and `ORCAROUTER_API_KEY` are present, choose explicitly with `LLM_PROVIDER` (`orcarouter` or `openai`); with only an OrcaRouter key configured, OrcaRouter is selected automatically — no extra setup needed.
 
+### Using Nodecode
+
+[Nodecode](https://nodecode.ai/zero-data-retention) is an EU-based, memory-only zero-data-retention OpenAI-compatible inference API by Foresight Labs (see the [Cyber v1 docs](https://nodecode.ai/docs/cyber)):
+
+```bash
+export NODECODE_API_KEY="sk-nc-..."
+export LLM_MODEL="nodecode-cyber-v1"
+```
+
+The endpoint defaults to `https://api.nodecode.ai/v1` and the model defaults to `nodecode-cyber-v1` when Nodecode is active; override the endpoint with `NODECODE_BASE_URL` if routing through a proxy.
+
+When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`nodecode`, `orcarouter`, or `openai`); with only `NODECODE_API_KEY` set, Nodecode is selected automatically.
+
 ### Using Anthropic
 
 ```bash

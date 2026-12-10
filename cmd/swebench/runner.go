@@ -180,14 +180,14 @@ func resolveModelName(model string) string {
 		model = os.Getenv("LLM_MODEL")
 	}
 	if model == "" {
-		model = "openai/gpt-4o-mini"
+		model = provider.DefaultModelFromEnv()
 	}
 	return model
 }
 
 // newProvider 根据模型名创建 LLM provider。
-// 优先级：cfg.Model > LLM_MODEL 环境变量 > 默认值 openai/gpt-4o-mini。
-// 经 NewFromEnv 装配，与主入口共享 Provider 选择规则（OPENAI_* / OrcaRouter 网关）。
+// 优先级：cfg.Model > LLM_MODEL 环境变量 > 默认值（按当前 Provider 决定）。
+// 经 NewFromEnv 装配，与主入口共享 Provider 选择规则（OPENAI_* / OrcaRouter / Nodecode）。
 func newProvider(model string) (provider.LLMProvider, error) {
 	return provider.NewFromEnv(resolveModelName(model))
 }
