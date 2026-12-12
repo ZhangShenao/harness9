@@ -92,7 +92,9 @@ harness9>
 | `OPENAI_BASE_URL` | No | OpenAI official endpoint | Custom API endpoint, can be used with OpenRouter / Azure / local models |
 | `NODECODE_API_KEY` | No | - | Nodecode inference API key (optional, OpenAI-compatible) |
 | `NODECODE_BASE_URL` | No | `https://api.nodecode.ai/v1` | Custom Nodecode API endpoint (optional) |
-| `LLM_PROVIDER` | No | auto-detect | Explicitly select provider: `openai` / `orcarouter` / `nodecode` |
+| `ATLARA_API_KEY` | No | - | Atlara API key (optional, OpenAI-compatible) |
+| `ATLARA_BASE_URL` | No | `https://api.atlara.ai/v1` | Custom Atlara API endpoint (optional) |
+| `LLM_PROVIDER` | No | auto-detect | Explicitly select provider: `openai` / `orcarouter` / `nodecode` / `atlara` |
 
 ### Loading rules
 

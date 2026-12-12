@@ -116,3 +116,10 @@ func TestGetModelLimits_NodecodeCyberV1(t *testing.T) {
 		}
 	}
 }
+
+func TestGetModelLimits_AtlaraDeepSeekV41Flash(t *testing.T) {
+	limits := provider.GetModelLimits("DeepSeek-V4.1-Flash")
+	if limits.ContextTokens != 1_000_000 || limits.OutputTokens != 65_536 {
+		t.Fatalf("GetModelLimits(%q) = %+v, want {1000000 65536}", "DeepSeek-V4.1-Flash", limits)
+	}
+}
