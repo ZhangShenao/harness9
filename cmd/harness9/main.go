@@ -12,8 +12,10 @@
 //	ORCAROUTER_BASE_URL OrcaRouter 网关地址（可选，默认官方地址）
 //	NODECODE_API_KEY    Nodecode API Key（可选，OpenAI 兼容推理 API）
 //	NODECODE_BASE_URL   Nodecode API 地址（可选，默认 https://api.nodecode.ai/v1）
-//	LLM_PROVIDER        显式指定 Provider：openai / orcarouter / nodecode（可选）
-//	LLM_MODEL           模型名称（默认：openai/gpt-4o-mini；Nodecode 为 nodecode-cyber-v1）
+//	ATLARA_API_KEY      Atlara API Key（可选，OpenAI 兼容 AI API）
+//	ATLARA_BASE_URL     Atlara API 地址（可选，默认 https://api.atlara.ai/v1）
+//	LLM_PROVIDER        显式指定 Provider：openai / orcarouter / nodecode / atlara（可选）
+//	LLM_MODEL           模型名称（默认：openai/gpt-4o-mini；Nodecode 为 nodecode-cyber-v1；Atlara 为 DeepSeek-V4.1-Flash）
 package main
 
 import (
@@ -91,14 +93,16 @@ Flags:
   upgrade     升级 harness9 到最新版本
 
 环境变量：
-  LLM_MODEL           模型名称（默认：openai/gpt-4o-mini；Nodecode 为 nodecode-cyber-v1）
+  LLM_MODEL           模型名称（默认：openai/gpt-4o-mini；Nodecode 为 nodecode-cyber-v1；Atlara 为 DeepSeek-V4.1-Flash）
   OPENAI_API_KEY      OpenAI 兼容 API Key
   OPENAI_BASE_URL     自定义 API 地址（可选，用于 OpenRouter / Azure 等）
   ORCAROUTER_API_KEY  OrcaRouter 网关 API Key（可选）
   ORCAROUTER_BASE_URL OrcaRouter 网关地址（可选，默认官方地址）
   NODECODE_API_KEY    Nodecode API Key（可选）
   NODECODE_BASE_URL   Nodecode API 地址（可选，默认 https://api.nodecode.ai/v1）
-  LLM_PROVIDER        显式指定 Provider：openai / orcarouter / nodecode（可选）
+  ATLARA_API_KEY      Atlara API Key（可选）
+  ATLARA_BASE_URL     Atlara API 地址（可选，默认 https://api.atlara.ai/v1）
+  LLM_PROVIDER        显式指定 Provider：openai / orcarouter / nodecode / atlara（可选）
 
 示例：
   harness9                  启动（TTY 自动进入 TUI，管道模式退回 CLI REPL）
