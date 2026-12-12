@@ -44,18 +44,27 @@ func NewNodecodeProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, e
 }
 
 // DefaultModelFromEnv 返回未设置 LLM_MODEL 时的默认模型名。
-// 当环境变量解析为 Nodecode 时返回 DefaultNodecodeModel，
+// 当环境变量解析为 Nodecode 时返回 DefaultNodecodeModel，解析为 Atlara 时返回 DefaultAtlaraModel，
 // 其余情况保持既有的 "openai/gpt-4o-mini" 兼容默认行为。
 func DefaultModelFromEnv() string {
 	explicit := strings.ToLower(strings.TrimSpace(os.Getenv("LLM_PROVIDER")))
-	if explicit == "nodecode" {
+	switch explicit {
+	case "nodecode":
 		return DefaultNodecodeModel
+	case "atlara":
+		return DefaultAtlaraModel
 	}
 	if explicit == "" &&
-		os.Getenv("NODECODE_API_KEY") != "" &&
 		os.Getenv("OPENAI_API_KEY") == "" &&
 		os.Getenv("ORCAROUTER_API_KEY") == "" {
-		return DefaultNodecodeModel
+		hasNodecode := os.Getenv("NODECODE_API_KEY") != ""
+		hasAtlara := os.Getenv("ATLARA_API_KEY") != ""
+		switch {
+		case hasNodecode && !hasAtlara:
+			return DefaultNodecodeModel
+		case hasAtlara && !hasNodecode:
+			return DefaultAtlaraModel
+		}
 	}
 	return "openai/gpt-4o-mini"
 }

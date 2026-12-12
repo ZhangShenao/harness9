@@ -44,10 +44,10 @@ func NewOrcaRouterProvider(model string, opts ...OpenAIOption) (*OpenAIProvider,
 //
 // 选择规则（显式优先，自动探测兜底）：
 //   - LLM_PROVIDER=orcarouter 强制走 OrcaRouter；LLM_PROVIDER=nodecode 强制走 Nodecode；
-//     LLM_PROVIDER=openai 强制走 OPENAI_* 端点
+//     LLM_PROVIDER=atlara 强制走 Atlara；LLM_PROVIDER=openai 强制走 OPENAI_* 端点
 //   - LLM_PROVIDER 未设置时自动探测：若配置了 OPENAI_API_KEY 则保持 OPENAI_* 优先（零静默切换）；
-//     否则仅配置 ORCAROUTER_API_KEY 时走 OrcaRouter，仅配置 NODECODE_API_KEY 时走 Nodecode；
-//     若同时配置了 ORCAROUTER_API_KEY 与 NODECODE_API_KEY 且未指定 LLM_PROVIDER，则报错提示显式选择
+//     否则仅配置 ORCAROUTER_API_KEY / NODECODE_API_KEY / ATLARA_API_KEY 之一时走对应 Provider；
+//     若同时配置了其中两个及以上且未指定 LLM_PROVIDER，则报错提示显式选择
 func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 	explicit := strings.ToLower(strings.TrimSpace(os.Getenv("LLM_PROVIDER")))
 	switch explicit {
@@ -55,25 +55,34 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 		return NewOrcaRouterProvider(model, opts...)
 	case "nodecode":
 		return NewNodecodeProvider(model, opts...)
+	case "atlara":
+		return NewAtlaraProvider(model, opts...)
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	case "":
-		hasOpenAI := os.Getenv("OPENAI_API_KEY") != ""
-		hasOrca := os.Getenv("ORCAROUTER_API_KEY") != ""
-		hasNodecode := os.Getenv("NODECODE_API_KEY") != ""
-		switch {
-		case hasOpenAI:
+		if os.Getenv("OPENAI_API_KEY") != "" {
 			return NewOpenAIProvider(model, opts...)
-		case hasOrca && hasNodecode:
-			return nil, fmt.Errorf("检测到同时配置了 ORCAROUTER_API_KEY 与 NODECODE_API_KEY，请通过 LLM_PROVIDER 显式指定（orcarouter 或 nodecode）")
-		case hasOrca:
+		}
+		var configured []string
+		for _, k := range []string{"ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY"} {
+			if os.Getenv(k) != "" {
+				configured = append(configured, k)
+			}
+		}
+		if len(configured) > 1 {
+			return nil, fmt.Errorf("检测到同时配置了 %s，请通过 LLM_PROVIDER 显式指定（orcarouter、nodecode 或 atlara）", strings.Join(configured, " 与 "))
+		}
+		switch {
+		case os.Getenv("ORCAROUTER_API_KEY") != "":
 			return NewOrcaRouterProvider(model, opts...)
-		case hasNodecode:
+		case os.Getenv("NODECODE_API_KEY") != "":
 			return NewNodecodeProvider(model, opts...)
+		case os.Getenv("ATLARA_API_KEY") != "":
+			return NewAtlaraProvider(model, opts...)
 		default:
 			return NewOpenAIProvider(model, opts...)
 		}
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter 或 nodecode", explicit)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode 或 atlara", explicit)
 	}
 }

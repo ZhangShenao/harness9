@@ -58,6 +58,9 @@ var knownModels = map[string]ModelLimits{
 	"kimi-k3": {ContextTokens: 1_048_576, OutputTokens: 65_536},
 	// Nodecode（https://api.nodecode.ai/v1/models 元数据核实：context 1M / max_output 128K）
 	"nodecode-cyber-v1": {ContextTokens: 1_048_576, OutputTokens: 131_072},
+	// Atlara（https://api.atlara.ai/v1/model-catalogue 2026-12 核实：context 1,000,000；
+	// 目录未给出最大输出，OutputTokens 取保守值 64K，与 kimi-k3 相同）
+	"DeepSeek-V4.1-Flash": {ContextTokens: 1_000_000, OutputTokens: 65_536},
 }
 
 // defaultLimits 用于 knownModels 中未找到的模型，256K 是保守回退值（与 HermesAgent 策略一致）。

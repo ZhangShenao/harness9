@@ -92,7 +92,9 @@ harness9>
 | `OPENAI_BASE_URL` | ❌ | OpenAI 官方地址 | 自定义 API 地址，可接入 OpenRouter / Azure / 本地模型 |
 | `NODECODE_API_KEY` | ❌ | - | Nodecode 推理 API Key（可选，OpenAI 兼容） |
 | `NODECODE_BASE_URL` | ❌ | `https://api.nodecode.ai/v1` | Nodecode 自定义 API 地址（可选） |
-| `LLM_PROVIDER` | ❌ | 自动探测 | 显式选择 Provider：`openai` / `orcarouter` / `nodecode` |
+| `ATLARA_API_KEY` | ❌ | - | Atlara API Key（可选，OpenAI 兼容） |
+| `ATLARA_BASE_URL` | ❌ | `https://api.atlara.ai/v1` | Atlara 自定义 API 地址（可选） |
+| `LLM_PROVIDER` | ❌ | 自动探测 | 显式选择 Provider：`openai` / `orcarouter` / `nodecode` / `atlara` |
 
 ### 加载规则
 

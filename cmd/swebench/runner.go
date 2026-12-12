@@ -187,7 +187,7 @@ func resolveModelName(model string) string {
 
 // newProvider 根据模型名创建 LLM provider。
 // 优先级：cfg.Model > LLM_MODEL 环境变量 > 默认值（按当前 Provider 决定）。
-// 经 NewFromEnv 装配，与主入口共享 Provider 选择规则（OPENAI_* / OrcaRouter / Nodecode）。
+// 经 NewFromEnv 装配，与主入口共享 Provider 选择规则（OPENAI_* / OrcaRouter / Nodecode / Atlara）。
 func newProvider(model string) (provider.LLMProvider, error) {
 	return provider.NewFromEnv(resolveModelName(model))
 }

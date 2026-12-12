@@ -81,6 +81,19 @@ export LLM_MODEL="nodecode-cyber-v1"
 
 当同时配置多个 Provider Key 时，用 `LLM_PROVIDER` 显式选择（`nodecode`、`orcarouter` 或 `openai`）；仅配置 `NODECODE_API_KEY` 时自动走 Nodecode，无需额外设置。
 
+### 使用 Atlara
+
+[Atlara](https://atlara.ai) 是 local-first 的 OpenAI 兼容 AI API：一个 Key 即可访问开源模型（DeepSeek、GLM、Qwen）以及 Claude、GPT、Gemini（详见 [API 文档](https://cloud.atlara.ai/docs)；在 [cloud.atlara.ai](https://cloud.atlara.ai) 创建 Key）：
+
+```bash
+export ATLARA_API_KEY="your-atlara-key"
+export LLM_MODEL="DeepSeek-V4.1-Flash"
+```
+
+接口地址默认 `https://api.atlara.ai/v1`，未显式设置 `LLM_MODEL` 时自动默认 `DeepSeek-V4.1-Flash`；模型 ID 区分大小写（列表见 [atlara.ai/models](https://atlara.ai/models)）。需要代理地址时可用 `ATLARA_BASE_URL` 覆盖。
+
+当同时配置多个 Provider Key 时，用 `LLM_PROVIDER` 显式选择（`atlara`、`nodecode`、`orcarouter` 或 `openai`）；仅配置 `ATLARA_API_KEY` 时自动走 Atlara，无需额外设置。
+
 ### 使用 Anthropic
 
 ```bash

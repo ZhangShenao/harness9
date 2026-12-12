@@ -81,6 +81,19 @@ The endpoint defaults to `https://api.nodecode.ai/v1` and the model defaults to 
 
 When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`nodecode`, `orcarouter`, or `openai`); with only `NODECODE_API_KEY` set, Nodecode is selected automatically.
 
+### Using Atlara
+
+[Atlara](https://atlara.ai) is a local-first, OpenAI-compatible AI API: one key covers open models (DeepSeek, GLM, Qwen) as well as Claude, GPT and Gemini (see the [API docs](https://cloud.atlara.ai/docs); create a key at [cloud.atlara.ai](https://cloud.atlara.ai)):
+
+```bash
+export ATLARA_API_KEY="your-atlara-key"
+export LLM_MODEL="DeepSeek-V4.1-Flash"
+```
+
+The endpoint defaults to `https://api.atlara.ai/v1` and the model defaults to `DeepSeek-V4.1-Flash` when Atlara is active; model ids are case-sensitive (browse them at [atlara.ai/models](https://atlara.ai/models)). Override the endpoint with `ATLARA_BASE_URL` if routing through a proxy.
+
+When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`atlara`, `nodecode`, `orcarouter`, or `openai`); with only `ATLARA_API_KEY` set, Atlara is selected automatically.
+
 ### Using Anthropic
 
 ```bash

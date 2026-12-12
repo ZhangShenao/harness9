@@ -25,6 +25,8 @@ func clearProviderEnv(t *testing.T) {
 		"ORCAROUTER_BASE_URL",
 		"NODECODE_API_KEY",
 		"NODECODE_BASE_URL",
+		"ATLARA_API_KEY",
+		"ATLARA_BASE_URL",
 	} {
 		t.Setenv(k, "")
 	}
