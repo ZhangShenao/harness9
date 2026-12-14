@@ -111,7 +111,7 @@ provider → modelprovider → agentengine → runs → httpapi
 
 ```json
 {
-  "run_id": "run_5ba8de83a1477b4f60",
+  "run_id": "run_7f3a91c2d4e6b805",
   "prompt": "检查当前仓库结构",
   "history": [
     {"role": "user", "content": "上一轮问题"},
@@ -198,10 +198,10 @@ HTTP/1.1 202 Accepted
 Content-Type: application/json
 
 {
-  "run_id": "run_5ba8de83a1477b4f60",
+  "run_id": "run_7f3a91c2d4e6b805",
   "status": "running",
-  "events_url": "/runs/run_5ba8de83a1477b4f60/events",
-  "cancel_url": "/runs/run_5ba8de83a1477b4f60/cancel",
+  "events_url": "/runs/run_7f3a91c2d4e6b805/events",
+  "cancel_url": "/runs/run_7f3a91c2d4e6b805/cancel",
   "created_at": "2026-12-14T06:35:18.047513Z"
 }
 ```
@@ -250,7 +250,7 @@ retry: 2000
 
 id: 42
 event: text.delta
-data: {"seq_id":42,"run_id":"run_5ba...","type":"text.delta","turn":1,"timestamp":"2026-12-14T06:35:18.123Z","data":{"text":"你","kind":"content"}}
+data: {"seq_id":42,"run_id":"run_7f3...","type":"text.delta","turn":1,"timestamp":"2026-12-14T06:35:18.123Z","data":{"text":"你","kind":"content"}}
 
 ```
 
@@ -344,7 +344,7 @@ Content-Type: application/json
 ```json
 {
   "seq_id": 42,
-  "run_id": "run_5ba8de83a1477b4f60",
+  "run_id": "run_7f3a91c2d4e6b805",
   "type": "text.delta",
   "turn": 1,
   "timestamp": "2026-12-14T06:35:18.123Z",

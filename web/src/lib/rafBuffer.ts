@@ -7,7 +7,7 @@ const raf: (cb: FrameRequestCallback) => number =
     ? globalThis.requestAnimationFrame.bind(globalThis)
     : (cb) => setTimeout(() => cb(performance.now()), 16) as unknown as number;
 
-const caf: (handle: number) => void =
+const cancelFrame: (handle: number) => void =
   typeof globalThis.cancelAnimationFrame === "function"
     ? globalThis.cancelAnimationFrame.bind(globalThis)
     : (handle) => clearTimeout(handle);
@@ -40,7 +40,7 @@ export class RafDeltaBuffer {
   /** 立即刷新（工具边界、终止事件前调用，保证时间线顺序）。 */
   flushNow(): void {
     if (this.frame !== null) {
-      caf(this.frame);
+      cancelFrame(this.frame);
       this.frame = null;
     }
     if (!this.content && !this.thinking) return;
@@ -54,7 +54,7 @@ export class RafDeltaBuffer {
   dispose(): void {
     this.disposed = true;
     if (this.frame !== null) {
-      caf(this.frame);
+      cancelFrame(this.frame);
       this.frame = null;
     }
     this.content = "";
