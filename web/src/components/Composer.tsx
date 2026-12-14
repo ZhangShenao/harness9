@@ -53,7 +53,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
                 事件流进行中
               </>
             ) : (
-              <>SSE · seq 去重 · 断线续传</>
+              <>自主规划 · 工具执行 · 结果验证</>
             )}
           </span>
           {busy ? (
@@ -76,7 +76,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
         </div>
       </div>
       <div className="composer-foot">
-        <span>POST /runs → GET /runs/{"{run_id}"}/events → POST /runs/{"{run_id}"}/cancel</span>
+        <span>harness9 · 本地优先的通用 Agent Harness</span>
         {busy ? <span className="foot-live">AI 正在操作你的工作目录</span> : null}
       </div>
     </div>

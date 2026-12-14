@@ -238,6 +238,14 @@ pre {
   min-height: 0;
 }
 
+.app-body-home {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-body-home .chat-inner {
+  width: min(1040px, 100%);
+}
+
 .chat-column {
   display: flex;
   flex-direction: column;
@@ -676,6 +684,228 @@ pre {
 .suggestion-arrow {
   color: var(--accent-2);
   font-family: var(--font-mono);
+}
+
+/* ---------- home / landing ---------- */
+
+.home {
+  padding: 18px 0 40px;
+}
+
+.home-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 34px;
+  align-items: start;
+}
+
+.home-hero {
+  padding: 6px 0 4px;
+}
+
+.home-hero h1 {
+  margin: 14px 0 16px;
+  font-size: clamp(36px, 4.3vw, 56px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: var(--text);
+}
+
+.hero-gradient {
+  background: linear-gradient(100deg, #8bb4ff 0%, #39d0d8 55%, #7ee0b8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-lead {
+  margin: 0 0 22px;
+  color: var(--text-soft);
+  font-size: 14.5px;
+  line-height: 1.85;
+}
+
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.home-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border: 1px solid rgba(76, 141, 255, 0.48);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #4c8dff, #356bd2);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(76, 141, 255, 0.24);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.home-cta span {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.home-cta:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.home-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.home-meta span {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(15, 25, 38, 0.55);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.capability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.capability-card {
+  display: flex;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(180deg, rgba(17, 29, 45, 0.62), rgba(9, 15, 24, 0.62));
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.capability-card:hover {
+  border-color: #2b4768;
+  transform: translateY(-1px);
+}
+
+.capability-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(76, 141, 255, 0.12);
+  color: #94bbff;
+}
+
+.capability-icon.icon-tools {
+  background: rgba(61, 220, 151, 0.11);
+  color: #72e0b2;
+}
+
+.capability-icon.icon-agents {
+  background: rgba(57, 208, 216, 0.11);
+  color: #78dce1;
+}
+
+.capability-icon.icon-memory {
+  background: rgba(244, 184, 96, 0.12);
+  color: #efc386;
+}
+
+.capability-icon.icon-shield {
+  background: rgba(255, 113, 129, 0.1);
+  color: #ff9ba6;
+}
+
+.capability-icon.icon-trace {
+  background: rgba(185, 148, 255, 0.12);
+  color: #c7a9ff;
+}
+
+.capability-card h3 {
+  margin: 1px 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.capability-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.home-workflow {
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.workflow-head h2 {
+  margin: 9px 0 18px;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.workflow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.workflow-step {
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: rgba(11, 18, 28, 0.45);
+}
+
+.workflow-step-number {
+  display: block;
+  margin-bottom: 9px;
+  color: var(--accent-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.workflow-step strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.workflow-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.home-suggestions {
+  margin-top: 28px;
+}
+
+.suggestion-featured {
+  border-color: rgba(57, 208, 216, 0.28);
+  background: rgba(57, 208, 216, 0.06);
+  color: #c6f2f4;
+}
+
+.suggestion-featured .suggestion-arrow {
+  color: #7ee0b8;
 }
 
 /* ---------- error ---------- */
@@ -1306,6 +1536,10 @@ pre {
     grid-template-rows: minmax(0, 1fr) minmax(220px, 38vh);
   }
 
+  .app-body-home {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
   .process-panel {
     border-left: 0;
     border-top: 1px solid var(--border-soft);
@@ -1314,6 +1548,17 @@ pre {
   .panel-head {
     padding-top: 12px;
     padding-bottom: 10px;
+  }
+}
+
+@media (max-width: 980px) {
+  .home-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1352,6 +1597,24 @@ pre {
 
   .empty-state h1 {
     font-size: 31px;
+  }
+
+  .home-hero h1 {
+    font-size: 36px;
+  }
+
+  .home-lead {
+    font-size: 14px;
+  }
+
+  .capability-grid,
+  .workflow-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .home-actions {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .composer {

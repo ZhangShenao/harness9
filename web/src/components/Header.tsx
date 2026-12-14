@@ -59,9 +59,9 @@ export function Header({ state, onReset }: Props) {
         </div>
         <div className="brand-text">
           <div className="brand-title">
-            harness9 <span>SSE Console</span>
+            harness9 <span>AI Agent Harness</span>
           </div>
-          <div className="brand-sub">前后端分离 · AgentEvent 实时流</div>
+          <div className="brand-sub">自主规划 · 工具执行 · 安全沙箱</div>
         </div>
       </div>
 
@@ -71,12 +71,14 @@ export function Header({ state, onReset }: Props) {
             {state.info.model || "unknown model"}
           </span>
         ) : null}
-        <span
-          className="meta-chip seq-chip"
-          title="本次 run 的事件序号区间；每个新 run 都从 #1 开始"
-        >
-          {seqText}
-        </span>
+        {state.runID || state.seq > 0 ? (
+          <span
+            className="meta-chip seq-chip"
+            title="本次 run 的事件序号区间；每个新 run 都从 #1 开始"
+          >
+            {seqText}
+          </span>
+        ) : null}
         <span
           className={`status-pill status-${statusTone}`}
           aria-live="polite"

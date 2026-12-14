@@ -6,11 +6,13 @@ import { useAgentRun } from "./hooks/useAgentRun";
 
 export default function App() {
   const { state, send, cancel, reset, retryConnection, dismissError } = useAgentRun();
+  const showProcess =
+    Boolean(state.runID) || state.timeline.length > 0 || state.tools.length > 0;
 
   return (
     <div className="app-shell">
       <Header state={state} onReset={reset} />
-      <div className="app-body">
+      <div className={`app-body ${showProcess ? "" : "app-body-home"}`}>
         <main className="chat-column">
           <ChatView
             state={state}
@@ -20,7 +22,7 @@ export default function App() {
           />
           <Composer busy={state.busy} onSend={(prompt) => void send(prompt)} onCancel={() => void cancel()} />
         </main>
-        <ProcessPanel state={state} />
+        {showProcess ? <ProcessPanel state={state} /> : null}
       </div>
     </div>
   );
