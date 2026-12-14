@@ -330,13 +330,154 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.text-block {
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 20px 0 10px;
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.markdown h1 {
+  font-size: 22px;
+}
+
+.markdown h2 {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 18px;
+}
+
+.markdown h3 {
+  font-size: 15.5px;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  font-size: 13.5px;
+}
+
+.markdown p {
   margin: 0 0 12px;
+  line-height: 1.75;
   white-space: pre-wrap;
 }
 
-.text-block:last-child {
+.markdown ul,
+.markdown ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.markdown li {
+  margin: 4px 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.markdown li > p {
+  margin: 0;
+}
+
+.markdown blockquote {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 3px solid rgba(76, 141, 255, 0.55);
+  border-radius: 0 8px 8px 0;
+  background: rgba(76, 141, 255, 0.06);
+  color: var(--text-soft);
+}
+
+.markdown blockquote p:last-child {
   margin-bottom: 0;
+}
+
+.markdown hr {
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.markdown a {
+  color: #8bb4ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown a:hover {
+  color: #b7d0ff;
+}
+
+.markdown strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.markdown del {
+  color: var(--muted);
+}
+
+.markdown .table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.markdown th,
+.markdown td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown th {
+  background: rgba(76, 141, 255, 0.08);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.markdown tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown input[type="checkbox"] {
+  margin: 0 5px 0 0;
+  accent-color: var(--accent);
+  vertical-align: -1px;
+}
+
+.markdown pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
 }
 
 .inline-code {
