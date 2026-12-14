@@ -78,6 +78,7 @@ export interface UiState {
   setSettingsOpen: (open: boolean) => void;
   setQuitConfirmOpen: (open: boolean) => void;
   confirmQuit: () => Promise<void>;
+  setError: (message: string) => void;
   clearError: () => void;
 }
 
@@ -419,6 +420,7 @@ export const useStore = create<UiState>((set, get) => ({
   confirmQuit: async () => {
     await window.go.main.App.ConfirmQuit();
   },
+  setError: (message) => set({ errorMsg: message }),
   clearError: () => set({ errorMsg: "" }),
 }));
 

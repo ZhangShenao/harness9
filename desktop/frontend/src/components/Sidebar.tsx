@@ -38,6 +38,7 @@ export function Sidebar() {
   const deleteSession = useStore((s) => s.deleteSession);
   const renameSession = useStore((s) => s.renameSession);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
+  const setError = useStore((s) => s.setError);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -134,6 +135,17 @@ export function Sidebar() {
             {modelInfo.model}
           </span>
         </div>
+        <button
+          className="btn btn-ghost btn-block"
+          title="启动内置 SSE 服务，并在浏览器打开前后端分离控制台（Cmd+Shift+S 菜单亦可）"
+          onClick={() => {
+            window.go.main.App.OpenSSEConsole().catch((err: unknown) => {
+              setError(`打开 SSE 控制台失败：${String(err)}`);
+            });
+          }}
+        >
+          ⚡ SSE 控制台
+        </button>
         <button className="btn btn-ghost btn-block" onClick={() => setSettingsOpen(true)}>
           ⚙ 设置
         </button>
