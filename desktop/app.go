@@ -28,6 +28,8 @@ type App struct {
 	// 仅作为一次性旁路，ConfirmQuit 里先置位再 Quit。
 	quitBypass bool
 	settings   appservice.Settings
+	// sse 是内置 SSE 控制台（独立 harness9-server 子进程）的运行时状态。
+	sse sseConsoleState
 }
 
 // NewApp 构造绑定对象。
@@ -42,6 +44,14 @@ func (a *App) startup(ctx context.Context) {
 		a.settings = st
 	} else {
 		log.Print(logfmt.FormatMsg("desktop", fmt.Sprintf("加载设置失败（使用默认值）: %v", err)))
+	}
+	// --sse-console：启动后自动拉起内置 SSE 服务并在默认浏览器打开控制台。
+	if a.sse.autoOpen {
+		go func() {
+			if _, err := a.OpenSSEConsole(); err != nil {
+				log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("自动打开 SSE 控制台失败: %v", err)))
+			}
+		}()
 	}
 }
 
@@ -87,6 +97,7 @@ func (a *App) CancelQuit() {
 
 // shutdown 释放服务层资源。
 func (a *App) shutdown(ctx context.Context) {
+	a.stopSSEConsole()
 	a.mu.Lock()
 	svc := a.svc
 	a.mu.Unlock()

@@ -51,8 +51,8 @@ func Setup(ctx context.Context, cfg Config) (*Providers, error) {
 		return noopProviders(), nil
 	}
 
-	// 注册全局 OTEL error handler，直接写 os.Stderr 绕过 TUI 的 log.SetOutput(io.Discard)，
-	// 确保 OTEL 导出失败即使在 TUI 模式下也能被观测到。
+	// 注册全局 OTEL error handler，直接写 os.Stderr 绕过 桌面端 的 log.SetOutput(io.Discard)，
+	// 确保 OTEL 导出失败即使在 桌面端 模式下也能被观测到。
 	// context.Canceled 是 SDK shutdown 取消后台导出 goroutine 时的预期行为，不记录以免误导。
 	otelLogger := log.New(os.Stderr, "", log.LstdFlags)
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
@@ -140,7 +140,7 @@ func Setup(ctx context.Context, cfg Config) (*Providers, error) {
 		metricExporter, err = otlpmetrichttp.New(ctx, metricOpts...)
 		if err != nil {
 			// metrics 失败不阻断 traces，fail-open。
-			// 写 stderr 绕过 TUI 的 log.SetOutput(io.Discard)，保持可见性。
+			// 写 stderr 绕过 桌面端 的 log.SetOutput(io.Discard)，保持可见性。
 			otelLogger.Printf("[OTEL] Metric exporter 初始化失败（已跳过，不影响 trace）: %v", err)
 			metricExporter = nil
 		}

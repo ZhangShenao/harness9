@@ -84,13 +84,13 @@ threshold = ceil(基线重复行百分比) + 2
 
 ### 映射表
 
-`docs/doc-map.json` 是代码模块与技术方案文档之间的映射表，当前共 **23 条**条目，每条结构为：
+`docs/doc-map.json` 是代码模块与技术方案文档之间的映射表，当前共 **22 条**条目，每条结构为：
 
 ```json
-{ "paths": ["cmd/harness9/tui.go", "cmd/harness9/tui_*.go"], "docs": ["docs/核心功能/tui.md"] }
+{ "paths": ["cmd/harness9-server"], "docs": ["docs/核心功能/sse-protocol.md"] }
 ```
 
-- `paths`：glob 模式数组，匹配该模块的源码路径（如 `cmd/harness9/tui_*.go`，或直接给目录 `internal/engine`）；
+- `paths`：glob 模式数组，匹配该模块的源码路径（如 `cmd/harness9-server`，或直接给目录 `internal/engine`）；
 - `docs`：需要与之同步的中文文档列表；
 - `docs` 为空数组 `[]` 表示该模块暂无对应文档，**仅登记、不检查**——这是「先登记模块、后补文档」的渐进路径，避免因为暂时没有文档而无法登记模块。
 
@@ -155,7 +155,7 @@ threshold = ceil(基线重复行百分比) + 2
 extend-ignore-identifiers-re = [
   "UDDG",       # DuckDuckGo 加密 URL 参数名（decodeUDDG）
   "harness9",
-  "Ratatui",    # Rust TUI 框架名，非 Ratatouille 拼写错误
+  "Ratatui",    # Rust 桌面端框架名，非 Ratatouille 拼写错误
   "HASS",       # Home Assistant 令牌前缀（HASS_TOKEN）
   "provid",     # AGENTS.md 架构图 ASCII 盒子里 provider 的有意截断
 ]

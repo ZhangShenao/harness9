@@ -1,8 +1,9 @@
 .DS_Store
 .env
-# 编译产物：必须用前导 / 锚定到仓库根，避免误伤 cmd/harness9 目录
+# 编译产物：必须用前导 / 锚定到仓库根
 /harness9
-# GoReleaser 构建输出目录
+/harness9-server
+# 发行构建输出目录
 dist/
 
 # Superpowers / AI 工具生成的临时文档，仅供开发会话内参考，不纳入版本控制
@@ -72,3 +73,7 @@ desktop/build/bin/
 
 # wails 绑定生成阶段的临时产物
 desktop/desktop
+
+# 前后端分离 Web 客户端（React + Vite）
+web/node_modules/
+web/dist/

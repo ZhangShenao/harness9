@@ -155,7 +155,7 @@ type LLMProvider interface {
 - `nil`：不传递 tools 参数给 API（模型不调用工具）
 - `[]`：传递空 tools 数组（理论上不常见，但引擎使用 `nil` 表示 Thinking）
 
-`Generate` 返回 `*schema.Usage`（含 `InputTokens` 和 `OutputTokens`），供引擎更新 TUI token 用量展示。`GenerateStream` 在 `StreamChunkDone` 中通过 `Usage` 字段返回实际用量。
+`Generate` 返回 `*schema.Usage`（含 `InputTokens` 和 `OutputTokens`），供引擎更新客户端 token 用量展示。`GenerateStream` 在 `StreamChunkDone` 中通过 `Usage` 字段返回实际用量。
 
 ## 并发执行模型
 
@@ -437,7 +437,7 @@ registry.Register(tools.NewBashTool(workDir))
 
 1. 在 `internal/tools/` 下创建新文件（如 `write_file.go`）
 2. 实现 `BaseTool` 接口的三个方法
-3. 在 `cmd/harness9/main.go` 中注册：
+3. 在 `cmd/harness9-server/main.go` 或 `internal/appservice/assembly.go` 中注册：
 
 ```go
 writeTool := tools.NewWriteFileTool(workDir)

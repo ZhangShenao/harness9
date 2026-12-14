@@ -194,7 +194,7 @@ func FormatOutput(s string) (body string, total int, truncated bool) {
 
 // truncateUTF8 按字节截断 s 至 maxBytes 以内，并在截断点回退到最近的合法 UTF-8 rune 边界，
 // 避免把中文等多字节字符从中间切开、在日志中产生无效 UTF-8 乱码。
-// 与 cmd/harness9 的 truncateUTF8 采用相同的回退策略：对被截断的多字节字符回退 ≤3 字节；
+// 与客户端展示层的 truncateUTF8 采用相同的回退策略：对被截断的多字节字符回退 ≤3 字节；
 // 若输入本身含连续非法字节（二进制垃圾），会持续剥离直到遇到合法边界或清空。
 func truncateUTF8(s string, maxBytes int) string {
 	if len(s) <= maxBytes {

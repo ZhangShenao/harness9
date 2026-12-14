@@ -103,7 +103,7 @@ func (t *StdioTransport) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("stdout pipe: %w", err)
 	}
-	// stderr 静默丢弃，避免污染 TUI 输出。
+	// stderr 静默丢弃，避免污染 桌面端 输出。
 	t.cmd.Stderr = io.Discard
 
 	if err := t.cmd.Start(); err != nil {

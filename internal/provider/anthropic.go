@@ -188,7 +188,7 @@ func (p *AnthropicProvider) GenerateStream(ctx context.Context, msgs []schema.Me
 			case "message_delta":
 				// message_delta 在流末尾（所有 content 增量之后）上报累计的 OutputTokens。
 				// 不处理此事件会导致流式场景下 actualUsage.OutputTokens 恒为 0，
-				// 使 TUI 的 token 用量展示与实际不符。
+				// 使 桌面端 的 token 用量展示与实际不符。
 				md := event.AsMessageDelta()
 				actualUsage = applyStreamUsage(actualUsage, md.Usage.InputTokens, md.Usage.OutputTokens)
 

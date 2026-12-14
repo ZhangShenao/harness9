@@ -6,27 +6,29 @@ This guide walks you through installation, configuration, and running your first
 
 ## 1. Installation
 
-### Option 1: One-line install script (recommended)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ZhangShenao/harness9/master/scripts/install.sh | bash
-```
-
-Verify the installation:
-
-```bash
-harness9 --version
-# harness9 v0.1.0
-```
-
-### Option 2: Build from source (developers)
-
-Requires Go 1.25+:
+### Option 1: macOS desktop app (recommended)
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
 cd harness9
-go build -o harness9 ./cmd/harness9
+
+# Prerequisites: Go 1.25+, Node 18+, Xcode CLT, wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+cd desktop && wails build
+open build/bin/harness9.app
+```
+
+### Option 2: Web / SSE console
+
+```bash
+git clone https://github.com/ZhangShenao/harness9
+cd harness9
+
+# Terminal 1: backend
+go run ./cmd/harness9-server
+
+# Terminal 2: web client
+cd web && npm install && npm run dev
 ```
 
 ---
@@ -116,46 +118,33 @@ LLM_MODEL=openai/gpt-4o-mini
 
 ## 3. First Run
 
+### Desktop app
+
+1. Open `harness9.app` and choose your project directory as the workspace.
+2. Describe a task in the composer; the agent plans, calls tools, and renders progress in the conversation.
+3. The approval panel pauses before high-risk operations that need human confirmation.
+
+### Web console
+
+1. The backend listens on `127.0.0.1:8787` by default; pass a workspace explicitly if needed:
+
 ```bash
-cd /your/project   # Enter your project directory
-harness9           # Start (automatically sets the current directory as the Agent's working sandbox)
+go run ./cmd/harness9-server --workdir /your/project
 ```
 
-In an interactive terminal, it automatically enters full-screen TUI mode:
-
-```
-         ╦ ╦  ╔╦╗  ╔═╗  ╔╗╦  ╔══  ╔══  ╔══  ╔═╗
-         ╠═╣  ╠╩╣  ╠╦╝  ║╚╗  ╠═   ╚═╗  ╚═╗  ╚═╣
-         ╩ ╩  ╚ ╝  ╩╗   ╩ ╩  ╚══  ══╝  ══╝    ╝
-
-  harness9  ·  An AI-powered coding agent
-  model: gpt-4o-mini  │  workdir: /your/project
-  › Type a task and press Enter to send
-```
-
-Type a task and press Enter; the Agent will automatically read code, run commands, and analyze results:
-
-```
-  ▶ You: Help me analyze the bug in main.go
-
-  ◆ harness9:
-    Sure, let me read the file first...
-    ✓ read_file(main.go) — 234ms
-    Found a nil pointer dereference issue on line 42...
-```
+2. Open the Vite URL (default `http://localhost:5173`) and send a task. Add `--mock` to exercise the full event stream without an API key.
 
 ---
 
-## 4. Basic Commands
+## 4. Basic Operations
 
-| Command | Description |
+| Operation | Description |
 |------|------|
-| `/new` | Start a brand-new session (clears the current conversation history) |
-| `/resume` | List historical sessions and choose one to resume |
-| `/exit` | Exit the TUI |
-| `Tab` | Autocomplete a command or Skill name |
-| `↑ / ↓` | Scroll through conversation history |
-| `Ctrl-C` | Interrupt the running Agent; press again to exit |
+| New conversation | Clear the current session and subscription, then start a new task |
+| Send / stop | Stop a running task; the terminal event is `run.cancelled` |
+| Approval | High-risk tool calls pause in the desktop/console approval panel |
+| Execution trace | The right-hand panel shows tool calls, timing, and token usage |
+| Session restore | Pick a historical session from the desktop sidebar; in the web console, start a new run |
 
 ---
 
@@ -199,38 +188,23 @@ description: Use when refactoring Go code — explains team conventions
 
 ## 7. Context Management
 
-Conversation history is automatically persisted to `~/.harness9/sessions.db` and can be restored via `/resume` after a process restart.
-
-The status bar shows real-time token usage:
-
-```
-ctx: 45.2K/128K (35%)   ← Green: normal
-ctx: 92.1K/128K (72%)   ← Yellow: warning
-ctx: 108K/128K (84%)    ← Red: compaction about to trigger
-```
+Conversation history is automatically persisted to `~/.harness9/sessions.db`; the desktop app restores it from the sidebar. The execution panel shows live token usage.
 
 When the context approaches the model limit, harness9 automatically calls the LLM to generate a conversation summary (SummarizationCompactor), retaining key information while continuing the session:
 
-```
-⚡ Context compacted — 12.5K → 6.2K tokens (45 → 22 messages)
-```
+Compaction records are surfaced through the execution events.
 
 ---
 
-## 8. Non-TTY / CI Mode
+## 8. Headless / CI Mode
 
-When invoked via a pipe or in CI, it automatically falls back to CLI REPL mode:
+Without a GUI, start the HTTP/SSE server and let scripts or CI create runs and subscribe to events:
 
 ```bash
-$ echo "List all Go files in the directory" | harness9
+go run ./cmd/harness9-server --workdir /your/project
 ```
 
-Or the interactive CLI:
-
-```
-harness9> Help me analyze the structure of internal/engine/agent_loop.go
-harness9> exit
-```
+See the [SSE Protocol Design](sse-protocol.md) for the protocol and examples.
 
 ---
 
@@ -246,4 +220,4 @@ Set `ANTHROPIC_API_KEY` and set `LLM_MODEL` to a Claude model name such as `clau
 `~/.harness9/sessions.db` (SQLite); deleting this file clears all historical sessions.
 
 **Q: How do I fully clear the current session?**
-Type `/new` in the TUI to create a new session; the old session data is still retained and can be restored via `/resume`.
+Click "New Conversation" in the desktop app; the old session data is still retained and can be restored from the sidebar.

@@ -1,6 +1,6 @@
 // Package subagent — Runner：构建并运行隔离子代理引擎。
 // 本文件实现 Runner，负责为每次子代理调用构建独立的工具注册表和引擎实例，
-// 消费子引擎事件流并将进度透传给父 TUI，同时桥接审批回调。
+// 消费子引擎事件流并将进度透传给父 桌面端，同时桥接审批回调。
 // 关键设计：子代理从会话级 baseCtx 派生 execCtx，绕过父工具的 60s 超时限制，
 // 避免多轮子代理在单次工具调用超时前被强制终止。
 package subagent
@@ -177,7 +177,7 @@ func (r *Runner) Run(ctx context.Context, def SubAgentDefinition, prompt string,
 		}()
 	}
 
-	// 进度去向由调用方 ctx 决定：前台为父 TUI 的 RunStream sink；后台由 TaskTool 注入"写 TaskTracker"的 sink
+	// 进度去向由调用方 ctx 决定：前台为父 桌面端 的 RunStream sink；后台由 TaskTool 注入"写 TaskTracker"的 sink
 	// （后台 sink 写内存缓冲、不碰父 channel，故无 send-on-closed-channel 风险）。
 	progress := hooks.SubAgentProgressFromContext(ctx)
 	emit := func(u schema.SubAgentUpdate) {
@@ -213,7 +213,7 @@ func (r *Runner) Run(ctx context.Context, def SubAgentDefinition, prompt string,
 		case engine.EventToolStart:
 			currentTurnText = "" // 工具前文本是中间产物，丢弃
 			if tc, ok := evt.Data.(schema.ToolCall); ok {
-				// Text 携带工具调用参数（紧凑 JSON），供 TUI 展示 `工具名 (参数)`。
+				// Text 携带工具调用参数（紧凑 JSON），供 桌面端 展示 `工具名 (参数)`。
 				emit(schema.SubAgentUpdate{Kind: schema.SubAgentToolStart, ToolName: tc.Name, Text: string(tc.Arguments)})
 			}
 		case engine.EventToolResult:

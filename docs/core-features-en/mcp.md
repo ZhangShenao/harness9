@@ -14,7 +14,7 @@ Config (Servers map)
     ↓ newTransport (stdio / http)
     ↓ Client.Connect (initialize → notifications/initialized → tools/list)
 ServerStatus + ToolDetails
-    ↓ sendNotify → mcpNotifyCh → TUI MCPBar / /mcp panel
+    ↓ sendNotify → appservice event bridge → desktop MCP settings panel
     ↓ Manager.InjectTools (MCPToolAdapter per tool)
 tools.Registry
     ↓ Engine.runLoop (LLM call carries the full tool list)
@@ -258,7 +258,7 @@ The `content` returned by MCP's `tools/call` is an array, where each element can
 
 ## Manager (`internal/mcp/manager.go`)
 
-The Manager is the single coordinator for the lifecycle of multiple servers; it holds all active Client instances and notifies the TUI of status changes.
+The Manager is the single coordinator for the lifecycle of multiple servers; it holds all active Client instances and notifies the desktop app of status changes.
 
 ### Concurrent startup (Start)
 
@@ -270,7 +270,7 @@ func (m *Manager) Start(ctx context.Context) error {
         go func(name string, cfg ServerConfig) {  // an independent goroutine per server
             defer wg.Done()
 
-            // emit a pending status notification first, so the TUI immediately shows "connecting"
+            // emit a pending status notification first, so the desktop app immediately shows "connecting"
             m.mu.Lock()
             m.status[name] = ServerStatus{Name: name, Status: StatusPending}
             m.mu.Unlock()
@@ -287,7 +287,7 @@ func (m *Manager) Start(ctx context.Context) error {
                 return
             }
 
-            // success: build ToolDetails and notify the TUI
+            // success: build ToolDetails and notify the desktop app
             toolDetails := buildToolDetails(name, client.Tools)
             m.status[name] = ServerStatus{..., Status: StatusConnected, ToolDetails: toolDetails}
             m.sendNotify()
@@ -300,7 +300,7 @@ func (m *Manager) Start(ctx context.Context) error {
 
 **Design decision: fail-soft**
 
-A single server connection failure (e.g. npx not installed, network unreachable) does not return an error, does not block the initialization of other servers, and does not prevent harness9 from starting. The failure status remains visible in the TUI MCPBar so the user is aware of it without being blocked.
+A single server connection failure (e.g. npx not installed, network unreachable) does not return an error, does not block the initialization of other servers, and does not prevent harness9 from starting. The failure status remains visible in the desktop MCP settings panel so the user is aware of it without being blocked.
 
 **Design decision: asynchronous invocation**
 
@@ -313,7 +313,7 @@ go func() {
 }()
 ```
 
-This avoids blocking TUI rendering on the cold start of `npx`-style servers (downloading dependencies can take tens of seconds). Users can start using built-in tools as soon as the TUI opens, while MCP tools are wired in silently in the background, with the MCPBar status updating in real time.
+This avoids blocking UI rendering on the cold start of `npx`-style servers (downloading dependencies can take tens of seconds). Users can start using built-in tools as soon as the desktop app opens, while MCP tools are wired in silently in the background, with the settings panel updating in real time.
 
 ### InjectTools
 
@@ -424,86 +424,11 @@ Once MCPToolAdapter satisfies the `tools.BaseTool` interface, the Engine's main 
 
 ---
 
-## TUI Integration
+## Desktop Integration
 
-### MCPBar (status bar)
-
-MCPBar is displayed below the SandboxBar, rendered only when there are configured MCP Servers:
-
-```
-[MCP] context7 ● 2 tools │ remote-api ✗ failed
-```
-
-Status color coding:
-
-| Status | Color | Meaning |
-|------|------|------|
-| Green `●` | Color("10") | Connected, tools available |
-| Yellow `○` | Color("11") | Connecting (pending) |
-| Red `✗`  | Color("9")  | Connection failed |
-
-### Channel-driven real-time updates
-
-Status updates are pushed from the Manager to the TUI via a Go channel, reusing the same pattern as the SandboxBar:
-
-```
-Manager.sendNotify()
-    → mcpNotifyCh <- statuses (an 8-slot buffered channel in main.go)
-    → waitMCPUpdate(mcpCh) tea.Cmd (blocking read on the channel)
-    → mcpUpdateMsg{statuses}
-    → Update() case mcpUpdateMsg: m.mcpServers = msg.statuses
-    → View() renderMCPBar() / renderMCPPanel()
-```
-
-`mcpNotifyCh` uses an 8-slot buffered channel with `select { default: }` non-blocking sends — the Manager goroutine never blocks due to TUI back-pressure, at most dropping one intermediate status update (the next state change will refresh it).
-
-### `/mcp` tool panel
-
-Typing `/mcp` (with Tab completion support) opens a modal tool panel showing the full tool list:
-
-```
-MCP Tool Management
-
-● context7  2 tools
-  · mcp__context7__resolve_library_id
-    Resolves a library or package name to a Context7-compatible library ID
-  · mcp__context7__get_library_docs
-    Fetches up-to-date documentation for a library
-
-e edit config  ↑↓/jk scroll  Esc close
-```
-
-**Keyboard shortcuts:**
-
-| Key | Action |
-|----|------|
-| `e` / `E` | Suspend the TUI (`tea.ExecProcess`) and open the `.mcp.json` config file |
-| `↑` / `k` | Scroll the tool list up |
-| `↓` / `j` | Scroll the tool list down |
-| `Esc` | Close the panel |
-| `Ctrl+C` | Exit the program |
-
-**Editor-opening logic:**
-
-```go
-func openMCPConfigCmd(path string) tea.Cmd {
-    editor := os.Getenv("EDITOR")
-    if editor != "" {
-        // when $EDITOR is set (vim/nano/etc): suspend the TUI, the editor fully takes over the terminal, TUI resumes on exit
-        return tea.ExecProcess(exec.Command(editor, path), func(err error) tea.Msg {
-            return mcpEditorDoneMsg{err: err}
-        })
-    }
-    // when $EDITOR is not set: use `open` on macOS, `xdg-open` on Linux (opens in the background, TUI resumes immediately)
-    openCmd := "open"
-    if runtime.GOOS == "linux" { openCmd = "xdg-open" }
-    return tea.ExecProcess(exec.Command(openCmd, path), func(err error) tea.Msg {
-        return mcpEditorDoneMsg{err: err}
-    })
-}
-```
-
-`tea.ExecProcess` is a Bubbletea API specifically designed for integrating external programs: when invoked, the TUI proactively releases terminal control (`p.ReleaseTerminal()`) and reclaims it after the external program exits (`p.RestoreTerminal()`). This allows terminal editors (vim/nano) to fully take over the screen, with the TUI seamlessly resuming once the user finishes editing.
+- **Status panel**: the desktop settings page shows MCP server state (connected / pending / failed) and the tool list from `Manager.Statuses()`.
+- **Live updates**: `Manager.WithNotify` hands state snapshots to the appservice event bridge; the frontend subscribes and refreshes the panel. The notification channel is non-blocking, so a slow consumer cannot stall the Manager.
+- **Config editing**: edit `.mcp.json` in the settings page; restart the service/desktop app to apply.
 
 ---
 
@@ -526,11 +451,11 @@ harness9's MCP implementation draws on the design of 6 mainstream Agent Harness 
 
 ## Debugging and Common Issues
 
-**Server connection failure (MCPBar shows red `✗`)**
+**Server connection failure (desktop state shows failed)**
 
 Check the `[mcp]`-prefixed lines in the startup logs:
 ```bash
-go run ./cmd/harness9 2>&1 | grep '\[mcp\]'
+go run ./cmd/harness9-server 2>&1 | grep '\[mcp\]'
 # [mcp] server "context7" connect failed: start process npx: ...
 ```
 
@@ -541,8 +466,8 @@ Common causes:
 
 **Tools injected but the LLM doesn't call them**
 
-The description of an MCP tool comes directly from the MCP Server's `tools/list` response, and quality varies. If the LLM doesn't call a particular tool, use the `/mcp` panel to inspect the tool's description and confirm whether it is clear enough.
+The description of an MCP tool comes directly from the MCP Server's `tools/list` response, and quality varies. If the LLM doesn't call a particular tool, inspect its description on the desktop MCP settings page and confirm whether it is clear enough.
 
 **Taking effect immediately after editing the config**
 
-In the current version, changes to `.mcp.json` require restarting harness9 to take effect (server connections are established at startup). Hot reload (reconnecting at runtime) is a future extension direction, with the integration point at the `Manager.Reconnect` method (not currently exposed to the TUI).
+In the current version, changes to `.mcp.json` require restarting harness9 to take effect (server connections are established at startup). Hot reload (reconnecting at runtime) is a future extension direction, with the integration point at the `Manager.Reconnect` method (not currently exposed to the desktop app).

@@ -84,13 +84,13 @@ Two details matter: `set -o pipefail` ensures jscpd's over-threshold non-zero ex
 
 ### The Mapping Table
 
-`docs/doc-map.json` maps code modules to technical documentation. It currently holds **23** entries, each with this shape:
+`docs/doc-map.json` maps code modules to technical documentation. It currently holds **22** entries, each with this shape:
 
 ```json
-{ "paths": ["cmd/harness9/tui.go", "cmd/harness9/tui_*.go"], "docs": ["docs/核心功能/tui.md"] }
+{ "paths": ["cmd/harness9-server"], "docs": ["docs/核心功能/sse-protocol.md"] }
 ```
 
-- `paths`: an array of glob patterns matching the module's source paths (e.g. `cmd/harness9/tui_*.go`, or a plain directory like `internal/engine`);
+- `paths`: an array of glob patterns matching the module's source paths (e.g. `cmd/harness9-server`, or a plain directory like `internal/engine`);
 - `docs`: the list of Chinese docs that must stay in sync;
 - An empty `docs` array (`[]`) means the module has no doc yet — it is **registered but not checked**. This is the incremental path for onboarding modules before their docs exist, so a missing doc never blocks registering a module.
 
@@ -155,7 +155,7 @@ Configuration lives in `.autocorrectrc`; the key settings:
 extend-ignore-identifiers-re = [
   "UDDG",       # DuckDuckGo encrypted-URL parameter name (decodeUDDG)
   "harness9",
-  "Ratatui",    # Rust TUI framework name, not a Ratatouille misspelling
+  "Ratatui",    # Rust desktop app framework name, not a Ratatouille misspelling
   "HASS",       # Home Assistant token prefix (HASS_TOKEN)
   "provid",     # intentional truncation of provider in AGENTS.md's ASCII diagram
 ]

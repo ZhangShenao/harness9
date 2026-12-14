@@ -2,7 +2,7 @@
 //
 // 所有选项统一采用 `With` 前缀（见 AGENTS.md §3.2 命名规范），在 NewAgentEngine
 // 构造时一次性注入。运行期可变的个别状态（session）另提供线程安全的
-// Set* 方法，供 TUI goroutine 跨 goroutine 调用；修改仅对下一次 Run/RunStream 生效。
+// Set* 方法，供 桌面端 goroutine 跨 goroutine 调用；修改仅对下一次 Run/RunStream 生效。
 package engine
 
 import (
@@ -30,7 +30,7 @@ func WithMaxConcurrentTools(n int) Option {
 	return func(e *AgentEngine) { e.maxConcurrentTools = n }
 }
 
-// WithContextWindow 设置模型的最大 context window（tokens），用于 TUI token 使用率展示。
+// WithContextWindow 设置模型的最大 context window（tokens），用于 桌面端 token 使用率展示。
 // 通常通过 provider.GetModelLimits(modelName).ContextTokens 获取。
 func WithContextWindow(tokens int) Option {
 	return func(e *AgentEngine) { e.contextWindow = tokens }
@@ -143,15 +143,6 @@ func WithCompactor(c memory.Compactor) Option {
 //   - 结束时：通过 defer 将 PlanStore 保存到 Session（所有路径均执行，幂等兜底）
 func WithPlanStore(s *planning.PlanStore) Option {
 	return func(e *AgentEngine) { e.planStore = s }
-}
-
-// SetSession 替换当前绑定的 Session，供 TUI /new、/resume 命令切换会话时调用。
-// 线程安全：可从任意 goroutine 调用（如 TUI goroutine），内部以写锁保护。
-// 注意：修改对当前正在运行的 runLoop 无影响（runLoop 在入口快照 session 值）。
-func (e *AgentEngine) SetSession(s memory.Session) {
-	e.mu.Lock()
-	e.session = s
-	e.mu.Unlock()
 }
 
 // PromptBuilder 构造 Agent 的 system prompt。

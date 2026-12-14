@@ -27,7 +27,7 @@ Long-Term Memory（LTM）系统覆盖以下能力：
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                          cmd/harness9/main.go                     │
+│                       desktop appservice                          │
 │                                                                  │
 │   ltm.NewStore(mgr.DB())      → ltmStore                        │
 │   ltm.NewPrecis(ltmStore, path, 5120) → ltmPrecis               │

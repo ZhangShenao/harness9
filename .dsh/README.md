@@ -28,7 +28,6 @@ DSH 的 project scope 只有两个自动发现入口，其余都是 profile（�
     ├── cr/                    # /cr            工作区只读代码审查
     ├── commit/                # /commit        精确暂存 + 复查 + 提交
     ├── pr/                    # /pr            推送 feature 分支 + Draft PR
-    ├── release-cli/           # /release-cli   CLI 发布流水线
     ├── sync-docs/             # /sync-docs     中文文档 → 英文镜像
     ├── autodev/               # /autodev       需求澄清 → spec → 委派实现
     ├── go-coding-standards/   # 知识：Go 编码规范
@@ -51,7 +50,7 @@ DSH 的 project scope 只有两个自动发现入口，其余都是 profile（�
 
 ### 1. 斜杠命令
 
-输入 `/cr`、`/commit`、`/pr`、`/release-cli v1.2.3`、`/sync-docs HEAD~3`、`/autodev <功能描述>`。
+输入 `/cr`、`/commit`、`/pr`、`/sync-docs HEAD~3`、`/autodev <功能描述>`。
 `/名字` 之后的文本会作为参数一起进入本回合，技能正文由宿主直接注入，不需要模型再调用加载工具。
 
 ### 2. 自动触发
@@ -100,7 +99,6 @@ subagent(
 | `cr` | `.opencode/commands/cr.md` | 与 `.zcode/commands/cr.md` 同源；英文加固版，比 `skills/cr` 的中文初版更严格 |
 | `commit` | `.opencode/commands/commit.md` | 精确暂存、静态复查、提交后父/树/路径集校验 |
 | `pr` | `.opencode/commands/pr.md` | 冻结 OID 推送、禁止 force、Draft PR |
-| `release-cli` | `.opencode/commands/release-cli.md` | 比 `.claude/skills/release-cli` 更新；平台措辞改为 DSH |
 | `sync-docs` | `.opencode/commands/sync-docs.md` | 三阶段：代码 diff → 中文 → 英文镜像 |
 
 ### 知识技能（4）
@@ -182,7 +180,7 @@ DSH 不读取 `.mcp.json`，MCP 服务器是 profile 级配置。在 **Settings 
 - `subagent`（spawn）委派的子代理能发现并加载同一份 `.dsh/skills`；
 - `python3 .dsh/scripts/validate.py` 通过。
 
-未覆盖：斜杠菜单的交互高亮、`/release-cli` 的完整发布链路（需要真实 tag 与 GitHub Actions）、知识库流水线（依赖本机知识库目录）。
+未覆盖：斜杠菜单的交互高亮、知识库流水线（依赖本机知识库目录）。
 
 ## 维护
 

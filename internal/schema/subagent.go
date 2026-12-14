@@ -21,7 +21,7 @@ const (
 	SubAgentError SubAgentUpdateKind = "error"
 )
 
-// SubAgentUpdate 是子代理运行过程向上层（TUI）转发的一次进度更新。
+// SubAgentUpdate 是子代理运行过程向上层（桌面端）转发的一次进度更新。
 // 由 Runner 在消费子引擎事件流时生成，经 hooks.SubAgentProgressFunc 透传。
 type SubAgentUpdate struct {
 	// AgentName 子代理类型名称（如 "general-purpose"）。

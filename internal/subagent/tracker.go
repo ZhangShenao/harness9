@@ -1,7 +1,7 @@
 // Package subagent — TaskTracker：后台子代理任务的线程安全单一事实源。
 // 本文件实现 TaskTracker，管理后台（background=true）子代理任务的完整生命周期。
 // 写入路径（Start/AppendLog/Finish）来自后台 goroutine；
-// 读取路径（List/Get/DrainCompleted/RunningCount）来自 TUI goroutine。
+// 读取路径（List/Get/DrainCompleted/RunningCount）来自 桌面端 goroutine。
 // 所有操作均通过 sync.Mutex 保护，不使用 channel，避免 send-on-closed-channel 风险。
 package subagent
 
@@ -32,7 +32,7 @@ const (
 	TaskFailed
 )
 
-// String 返回状态可读名（用于 TUI 展示）。
+// String 返回状态可读名（用于 桌面端 展示）。
 func (s TaskState) String() string {
 	switch s {
 	case TaskRunning:
@@ -79,7 +79,7 @@ type bgTask struct {
 
 // TaskTracker 是后台子代理任务的线程安全单一事实源：
 //   - 后台 goroutine：Start → AppendLog* → Finish
-//   - TUI：List/Get（面板）、DrainCompleted（注入 LLM）、SetNotify（完成提示）、RunningCount/DoneCount（状态栏）
+//   - 桌面端：List/Get（面板）、DrainCompleted（注入 LLM）、SetNotify（完成提示）、RunningCount/DoneCount（状态栏）
 //
 // 全过程日志写入内存缓冲（加锁），不经任何 channel，故不存在 send-on-closed-channel 风险。
 type TaskTracker struct {
@@ -132,7 +132,7 @@ func (t *TaskTracker) Finish(id, finalText string, isErr bool) {
 	}
 }
 
-// SetNotify 设置完成通知回调（TUI 注入），Finish 时触发。
+// SetNotify 设置完成通知回调（桌面端 注入），Finish 时触发。
 func (t *TaskTracker) SetNotify(fn func()) {
 	t.mu.Lock()
 	t.notify = fn

@@ -33,7 +33,7 @@ Turn N:
 ## 模块依赖关系
 
 ```
-cmd/harness9 (入口)
+cmd/harness9-server / desktop (入口)
     ├── internal/context (System Prompt 组装)
     │       └── internal/skills (Skills 解析 + 索引)
     ├── internal/engine (ReAct 主循环)
@@ -51,22 +51,11 @@ cmd/harness9 (入口)
 
 ## 关键数据流
 
-### TUI 模式
-
 ```
-用户输入 → RunTUI → eng.RunStream(ctx, prompt)
-    → engine.Event stream → 逐 token 追加到对话视图
-    → ToolCalls → Spinner 动画 + 耗时计数
-    → EventDone → 最终回复渲染到屏幕
-```
-
-### CLI 模式（管道 / CI）
-
-```
-用户输入 → RunCLI → eng.Run(ctx, prompt)
-    → runLoop → LLM Generate
-    → ToolCalls → 并发执行 → ToolResults → 继续循环
-    → 最终回复打印到 stdout
+桌面端 / Web 控制台 → engine.RunStream(ctx, prompt) 或 agentengine.Run
+    → 事件流 → 逐 token 追加到对话视图
+    → ToolCalls → 工具进度与耗时
+    → 终态事件 → 最终回复渲染并结束 run
 ```
 
 ## System Prompt 组装

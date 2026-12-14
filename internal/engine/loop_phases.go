@@ -13,7 +13,7 @@
 //	savePlan          → 收尾：PlanStore 持久化（所有退出路径，defer 保证）
 //
 // 并发模型：loopContext 的字段仅在 runLoop 所在 goroutine 中读写（emitter 内部
-// 回调除外，其自身保证并发安全），因此无需加锁；与 TUI goroutine 的隔离通过
+// 回调除外，其自身保证并发安全），因此无需加锁；与 桌面端 goroutine 的隔离通过
 // 入口处对 AgentEngine 字段的一次性快照实现。
 package engine
 
@@ -37,7 +37,7 @@ type loopContext struct {
 	logPrefix string
 	em        emitter
 
-	// 以下字段在入口一次性快照自 AgentEngine，运行期不受 SetSession
+	// 以下字段在入口一次性快照自 AgentEngine，运行期保持不变
 	// 等跨 goroutine 修改的影响（修改仅对下一次交互生效）。
 	sess      memory.Session
 	comp      memory.Compactor
@@ -97,8 +97,8 @@ func (e *AgentEngine) beginInteraction(ctx context.Context, userPrompt, logPrefi
 	// 这些注入会丢失（OTELEngineObserver 的 interaction→turn Span 父子关系即依赖此传播）。
 	ctx = lc.obsCtx
 
-	// 在循环开始时快照 session/compactor/planStore，避免与 TUI goroutine 的
-	// SetSession 产生数据竞争。
+	// 在循环开始时快照 session/compactor/planStore，避免与 桌面端 goroutine 的
+	// 外部并发修改产生数据竞争。
 	e.mu.RLock()
 	lc.sess = e.session
 	lc.comp = e.compactor
@@ -169,7 +169,7 @@ func (lc *loopContext) prepareTurnInput() turnInput {
 		}
 	}
 
-	// 3. token 用量上报（估算值）：字符数÷4 估算，供 TUI 在 LLM 响应前先行展示。
+	// 3. token 用量上报（估算值）：字符数÷4 估算，供 桌面端 在 LLM 响应前先行展示。
 	totalTokens := memory.EstimateTokens(compactedHistory) + memory.EstimateToolTokens(availableTools)
 	lc.em.tokenUpdate(totalTokens, e.contextWindow)
 

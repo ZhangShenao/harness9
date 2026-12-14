@@ -4,7 +4,7 @@ harness9 的质量保障体系由三个相互独立但协同工作的子系统�
 
 ```
 开发阶段 ──→ Test（确定性测试）      ScriptedProvider + Assertion
-CI 阶段  ──→ Eval（黄金数据集评估）  26 个用例 + Quality Gate
+CI 阶段  ──→ Eval（黄金数据集评估）  29 个用例 + Quality Gate
 生产阶段 ──→ Observability（追踪）  OTEL Traces + Metrics → Langfuse
 ```
 
@@ -33,7 +33,7 @@ CI 阶段  ──→ Eval（黄金数据集评估）  26 个用例 + Quality Gat
                          │
           ┌──────────────▼──────────────┐
           │   Eval（评估）               │  ← CI/CD：黄金数据集 Quality Gate
-          │   量化 Agent 能力边界        │    26 个用例，PR 触发，失败阻断合并
+          │   量化 Agent 能力边界        │    29 个用例，PR 触发，失败阻断合并
           └──────────────┬──────────────┘
                          │
           ┌──────────────▼──────────────┐
@@ -191,7 +191,7 @@ func TestMyFeature(t *testing.T) {
 
 ## 三、Eval 子系统：黄金数据集
 
-### 3.1 当前黄金数据集（26 个用例）
+### 3.1 当前黄金数据集（29 个用例）
 
 | 类别 | 用例 | 验证目标 |
 |------|------|---------|
@@ -221,11 +221,14 @@ func TestMyFeature(t *testing.T) {
 | `compaction` | `offload_retrieval` | 压缩后 LLM 可通过工具检索 offloaded 内容 |
 | `compaction` | `progressive_tiers` | 大量对话压缩后 LLM 行为仍连贯（渐进式分层） |
 | `compaction` | `plan_survives` | 历史被压缩后活跃 Plan 仍原样出现在发送视图末尾（压缩免疫） |
+| `agentengine` | `text_completion` | 新 AgentEngine 文本收敛，产生唯一 run.completed |
+| `agentengine` | `tool_observation` | 新 AgentEngine 工具调用与 Observation 注入 |
+| `agentengine` | `cancellation` | 新 AgentEngine 取消收敛为 run.cancelled |
 
 ### 3.2 运行 Eval
 
 ```bash
-# 运行全量黄金数据集（24 个用例，无需 API Key）
+# 运行全量黄金数据集（29 个用例，无需 API Key）
 go test ./internal/evals/... ./internal/evals/dataset/... -v
 
 # 只运行特定类别
@@ -235,6 +238,7 @@ go test ./internal/evals/dataset/... -v -run TestContextEngineering
 go test ./internal/evals/dataset/... -v -run TestErrorHandling
 go test ./internal/evals/dataset/... -v -run TestMemory
 go test ./internal/evals/dataset/... -v -run TestCompaction
+go test ./internal/evals/dataset/... -v -run TestAgentEngineGolden
 
 # 生成 JSON + Markdown 报告
 results := suite.Run(ctx)
@@ -250,7 +254,7 @@ Feature 开发完成后，**必须**在 `internal/evals/dataset/` 下新增对�
 - 每个功能至少覆盖**正向用例**（功能正常工作）和**反向用例**（约束被正确执行）
 - `SetupHermeticEnv` 首行调用，`NoErrorAssertion` 或 `ErrorAssertion` 必选
 - 扩展数据集只需新增 `_test.go` 文件，无需修改框架代码
-- 当前 24 个用例是 baseline，只能增加，不能删除或降低覆盖率
+- 当前 29 个用例是 baseline，只能增加，不能删除或降低覆盖率
 
 ---
 
@@ -396,7 +400,7 @@ Setup(ctx, cfg)
         ├── 显式拼接 /v1/traces（不依赖 SDK 自动追加，版本间行为差异）
         ├── 显式传 WithHeaders（不依赖 SDK 读 env var，保证可靠性）
         ├── https:// → TLS，http:// → 不加密
-        └── 全局 OTEL error handler 写 stderr（绕过 TUI io.Discard）
+        └── 全局 OTEL error handler 写 stderr（绕过 桌面端io.Discard）
 ```
 
 | 环境变量 | 默认值 | 说明 |

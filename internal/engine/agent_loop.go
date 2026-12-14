@@ -12,7 +12,7 @@
 //	nudge.go       — 记忆/停滞 nudge 注入与进展工具集判定（原 planmode.go，Plan Mode 已移除）
 //	tools_exec.go  — 同 Turn 多工具的并发调度
 //	stream.go      — 流式入口 RunStream 与事件类型定义
-//	compact.go     — TUI /compact 触发的手动强制压缩
+//	compact.go     — 桌面端 /compact 触发的手动强制压缩
 //	observer.go    — EngineObserver 可观测接入点
 //	permission.go  — PermissionMode 全局权限策略
 package engine
@@ -42,7 +42,7 @@ type AgentEngine struct {
 	maxTurns           int
 	toolTimeout        time.Duration
 	maxConcurrentTools int
-	contextWindow      int // 模型 context window（tokens），用于 TUI 展示，0 表示未知
+	contextWindow      int // 模型 context window（tokens），用于 桌面端 展示，0 表示未知
 	promptBuilder      PromptBuilder
 	mu                 sync.RWMutex        // protects session and compactor
 	session            memory.Session      // 可选，nil 表示无持久化
@@ -104,7 +104,7 @@ type emitter struct {
 	// compaction 在上下文发生有效压缩时调用。
 	compaction func(record memory.CompactionRecord)
 	// approval 是人类审批回调，注入到工具执行 context 中。
-	// RunStream 模式下通过 EventApprovalRequired 事件驱动 TUI 审批对话框；
+	// RunStream 模式下通过 EventApprovalRequired 事件驱动 桌面端 审批对话框；
 	// Run（阻塞）模式下留 nil，HookActionAsk 视为 Allow（向后兼容）。
 	approval hooks.ApprovalFunc
 }

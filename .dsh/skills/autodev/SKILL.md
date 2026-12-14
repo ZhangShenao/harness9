@@ -39,7 +39,7 @@ description: "功能自动开发：澄清需求 → 生成 spec → 委派 agent
 - internal/<pkg>/<file>_test.go
 
 修改文件：
-- cmd/harness9/main.go（如需注册新工具）
+- cmd/harness9-server/main.go（如需注册新工具）
 
 ### 验收标准
 - [ ] go build ./... 通过

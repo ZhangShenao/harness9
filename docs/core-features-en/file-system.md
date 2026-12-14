@@ -231,7 +231,7 @@ tools.NewPlanWriteTool(planStore, tools.WithPlanWriter(planWriter))
 
 ### 5.1 Problem
 
-When a user deletes a session via `/new` or another mechanism, the corresponding offload files (`~/.harness9/tool_results/{sessionID}/`) need to be cleaned up in sync, to avoid long-term accumulation of disk usage.
+When a user deletes a session in the desktop app, the corresponding offload files (`~/.harness9/tool_results/{sessionID}/`) need to be cleaned up in sync, to avoid long-term accumulation of disk usage.
 
 ### 5.2 Implementation
 

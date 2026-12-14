@@ -6,27 +6,29 @@
 
 ## 1. 安装
 
-### 方式一：一键安装脚本（推荐）
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ZhangShenao/harness9/master/scripts/install.sh | bash
-```
-
-安装完成后验证：
-
-```bash
-harness9 --version
-# harness9 v0.1.0
-```
-
-### 方式二：从源码构建（开发者）
-
-需要 Go 1.25+：
+### 方式一：macOS 桌面客户端（推荐）
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
 cd harness9
-go build -o harness9 ./cmd/harness9
+
+# 依赖：Go 1.25+、Node 18+、Xcode CLT、wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+cd desktop && wails build
+open build/bin/harness9.app
+```
+
+### 方式二：Web / SSE 控制台
+
+```bash
+git clone https://github.com/ZhangShenao/harness9
+cd harness9
+
+# 终端 1：后端
+go run ./cmd/harness9-server
+
+# 终端 2：Web 客户端
+cd web && npm install && npm run dev
 ```
 
 ---
@@ -116,46 +118,33 @@ LLM_MODEL=openai/gpt-4o-mini
 
 ## 3. 首次运行
 
+### 桌面客户端
+
+1. 打开 `harness9.app`，选择项目目录作为工作区。
+2. 在输入框描述任务并发送，Agent 会自主规划、调用工具并在对话流中展示执行过程。
+3. 右侧审批面板会在需要人类确认的高风险操作前暂停。
+
+### Web 控制台
+
+1. 后端默认监听 `127.0.0.1:8787`，也可以显式传入工作目录：
+
 ```bash
-cd /your/project   # 进入你的项目目录
-harness9           # 启动（自动将当前目录设为 Agent 工作沙箱）
+go run ./cmd/harness9-server --workdir /your/project
 ```
 
-在交互式终端中自动进入全屏 TUI 模式：
-
-```
-         ╦ ╦  ╔╦╗  ╔═╗  ╔╗╦  ╔══  ╔══  ╔══  ╔═╗
-         ╠═╣  ╠╩╣  ╠╦╝  ║╚╗  ╠═   ╚═╗  ╚═╗  ╚═╣
-         ╩ ╩  ╚ ╝  ╩╗   ╩ ╩  ╚══  ══╝  ══╝    ╝
-
-  harness9  ·  An AI-powered coding agent
-  model: gpt-4o-mini  │  workdir: /your/project
-  › 输入任务后按 Enter 发送
-```
-
-输入任务并按 Enter，Agent 将自动读取代码、执行命令、分析结果：
-
-```
-  ▶ You: 帮我分析 main.go 里的 bug
-
-  ◆ harness9:
-    好的，我先读取文件...
-    ✓ read_file(main.go) — 234ms
-    发现第 42 行存在空指针解引用问题...
-```
+2. 打开 Vite 输出的本地地址（默认 `http://localhost:5173`），输入任务即可。没有 API Key 时可加 `--mock` 使用确定性 Mock Provider 联调。
 
 ---
 
-## 4. 基本命令
+## 4. 基本操作
 
-| 命令 | 说明 |
+| 操作 | 说明 |
 |------|------|
-| `/new` | 开启全新会话（清除当前对话历史） |
-| `/resume` | 列出历史会话并选择恢复 |
-| `/exit` | 退出 TUI |
-| `Tab` | 补全命令或 Skill 名称 |
-| `↑ / ↓` | 滚动对话历史 |
-| `Ctrl-C` | 中断正在运行的 Agent；再按一次退出 |
+| 新建对话 | 清空当前会话并停止订阅，开始新任务 |
+| 发送 / 停止 | 运行中可停止当前任务，最终事件为 `run.cancelled` |
+| 审批 | 高风险工具调用会在桌面端/控制台弹出审批面板 |
+| 执行过程 | 右侧面板展示工具调用、耗时与 token 用量 |
+| 会话恢复 | 桌面端从侧栏选择历史会话；Web 控制台通过新建 run 继续任务 |
 
 ---
 
@@ -199,38 +188,23 @@ description: Use when refactoring Go code — explains team conventions
 
 ## 7. 上下文管理
 
-会话历史自动持久化到 `~/.harness9/sessions.db`，进程重启后可通过 `/resume` 恢复。
-
-状态栏实时显示 token 用量：
-
-```
-ctx: 45.2K/128K (35%)   ← 绿色：正常
-ctx: 92.1K/128K (72%)   ← 黄色：警告
-ctx: 108K/128K (84%)    ← 红色：即将触发压缩
-```
+会话历史自动持久化到 `~/.harness9/sessions.db`，桌面端可从侧栏恢复历史会话。执行过程面板会实时展示 token 用量。
 
 当上下文接近模型限制时，harness9 自动调用 LLM 生成对话摘要（SummarizationCompactor），保留关键信息后继续会话：
 
-```
-⚡ 上下文已压缩 — 12.5K → 6.2K tokens（45 → 22 条消息）
-```
+压缩记录会通过执行过程事件展示。
 
 ---
 
-## 8. 非 TTY / CI 模式
+## 8. Headless / CI 模式
 
-通过管道或 CI 调用时自动退回 CLI REPL 模式：
+无 GUI 环境可以直接启动 HTTP/SSE 服务，由脚本或 CI 通过 `POST /runs` 创建任务、订阅事件：
 
 ```bash
-$ echo "列出目录下所有 Go 文件" | harness9
+go run ./cmd/harness9-server --workdir /your/project
 ```
 
-或交互式 CLI：
-
-```
-harness9> 帮我分析 internal/engine/agent_loop.go 的结构
-harness9> exit
-```
+协议与调用示例见 [SSE 协议设计](sse-protocol.md)。
 
 ---
 
@@ -246,4 +220,4 @@ harness9> exit
 `~/.harness9/sessions.db`（SQLite），删除该文件将清空所有历史会话。
 
 **Q: 如何完全清空当前会话？**
-在 TUI 中输入 `/new` 创建新会话，旧会话数据仍保留，可通过 `/resume` 恢复。
+点击桌面端「新对话」创建新会话；旧会话数据仍保留，可在侧栏恢复。

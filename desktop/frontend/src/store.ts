@@ -1,6 +1,6 @@
 // store.ts — zustand 全局状态：会话、时间线、流式缓冲、审批队列。
-// 事件装配语义与 TUI handleEvent 对齐：流式 delta 进缓冲、工具卡片
-// 按事件插值、done/error 收尾。与 TUI 的差异：审批不阻塞事件消费
+// 事件装配语义：流式 delta 进缓冲、工具卡片按事件插值、done/error 收尾；
+// 审批不阻塞事件消费。
 //（appservice 泵已解耦），多审批排队展示。
 import { create } from "zustand";
 import type {
@@ -78,6 +78,7 @@ export interface UiState {
   setSettingsOpen: (open: boolean) => void;
   setQuitConfirmOpen: (open: boolean) => void;
   confirmQuit: () => Promise<void>;
+  setError: (message: string) => void;
   clearError: () => void;
 }
 
@@ -419,6 +420,7 @@ export const useStore = create<UiState>((set, get) => ({
   confirmQuit: async () => {
     await window.go.main.App.ConfirmQuit();
   },
+  setError: (message) => set({ errorMsg: message }),
   clearError: () => set({ errorMsg: "" }),
 }));
 
@@ -504,7 +506,7 @@ function nsToMs(ns: number): number {
   return Math.round(ns / 1e6);
 }
 
-// formatTokens 千分位缩写（12.3k / 1.2M），与 TUI FormatTokenCount 语义一致。
+// formatTokens 千分位缩写（12.3k / 1.2M）。
 export function formatTokens(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
   if (n >= 1_000) return (n / 1_000).toFixed(1) + "k";

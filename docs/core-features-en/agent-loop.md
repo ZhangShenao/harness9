@@ -1,5 +1,7 @@
 # Agent Loop Core Implementation Principles
 
+> 2026-12 update: this document describes `internal/engine`, used by the desktop workspace, SWE-bench, and Eval. The decoupled frontend/backend path uses the new `internal/agentengine` + standard `AgentEvent` + HTTP/SSE; its event model, seq replay, and terminal guarantees are documented in [SSE Protocol Design](sse-protocol.md). Both engines share the Provider/Tool ecosystem but have different event contracts.
+
 ## 1. Architecture Overview
 
 The core of harness9 is a **standard ReAct loop** engine: each Turn executes one LLM call and decides whether to execute a tool or end the task based on the response. The engine orchestrates three core abstractions working together:
@@ -44,7 +46,7 @@ The core of harness9 is a **standard ReAct loop** engine: each Turn executes one
 | `AgentEngine.RunStream` | `internal/engine/stream.go` | Streaming ReAct main loop, token-by-token output |
 | `engine.Event` | `internal/engine/stream.go` | Client-facing streaming event type from the engine |
 | `runLoop phased implementation` | `internal/engine/loop_phases.go` | Private methods for each loop phase: initialization / turn preamble / preprocessing / generation / stall detection / Observation injection / teardown |
-| `With* options` | `internal/engine/options.go` | Functional options and runtime `SetSession` |
+| `With* options` | `internal/engine/options.go` | Functional options |
 | `generateWithRetry` | `internal/engine/retry.go` | Dual-tier LLM retry (default budget / network-transport budget) + network error classification |
 | `History load & persist` | `internal/engine/history.go` | Session history load/save, system prompt building, compaction adapter |
 | `Nudge injection & stall detection` | `internal/engine/nudge.go` | appendUserNudge (shared by memory/stall nudges and plan injection) + progress-tool set detection |
@@ -186,6 +188,29 @@ Turn 2:
   action_delta × N    ← Final reply (no tool call)
   done                ← Loop ended
 ```
+
+#### New path: `internal/agentengine` and standard `AgentEvent`
+
+The `engine.Event` table above is the **internal event model** for the desktop workspace, SWE-bench, and Eval. The decoupled path uses a separate `internal/agentengine` that emits only nine standard `AgentEvent` types:
+
+| Old `engine.Event` | New `AgentEvent` |
+|--------------------|------------------|
+| `action_delta` | `text.delta(kind=content)` |
+| `thinking_delta` | `text.delta(kind=thinking)` |
+| `tool_start` | `tool.started` |
+| `tool_result` | `tool.completed` |
+| `token_update` / actual usage | `model.usage` |
+| `done` | `run.completed` |
+| `error` | `run.failed` |
+| ctx cancellation | `run.cancelled` |
+| — | `task.started` / `model.finished` |
+
+Key differences:
+
+- `runs.Manager` assigns a per-run monotonic `seq_id`, enabling replay and resume;
+- events travel over HTTP/SSE instead of in-process channels / Wails bindings;
+- every run has exactly one terminal event (`run.completed` / `run.failed` / `run.cancelled`);
+- see [SSE Protocol Design](sse-protocol.md) for the full protocol and payloads.
 
 ## 4. Agent Loop Cycle Flow
 
@@ -388,8 +413,8 @@ for i, toolCall := range toolCalls {
                                             ▼
                                    ┌──────────────────┐
                                    │  Client consumer  │
-                                   │   (TUI / CLI /    │
-                                   │    SSE handler)   │
+                                   │   (desktop / evals)       │
+                                   │  Wails workspace) │
                                    └──────────────────┘
 ```
 
@@ -565,7 +590,7 @@ eng := engine.NewAgentEngine(p, r, workDir,
 | `WithMaxConcurrentTools(n)` | `int` | 0 | Maximum concurrent tools within the same Turn, 0 = unlimited |
 | `WithSession(s)` | `memory.Session` | nil | Injects session storage, enabling persistence of historical messages |
 | `WithCompactor(c)` | `memory.Compactor` | nil | Injects a context compactor, controlling context window size |
-| `WithContextWindow(n)` | `int` | 0 | Model's context window (tokens), used for TUI token usage display |
+| `WithContextWindow(n)` | `int` | 0 | Model's context window (tokens), used for desktop app token usage display |
 | `WithPromptBuilder(pb)` | `PromptBuilder` | nil | Custom system prompt builder; when nil, the built-in default text is used |
 | `WithPlanStore(s)` | `*planning.PlanStore` | nil | Binds a plan store: restored from the Session at startup, write-time checkpointing on plan_write, active plan injected into the sent view each turn |
 | `WithStallNudge(n, text)` | `int, string` | 0, "" | Injects a one-off stall hint after n consecutive turns without progress-tool calls, 0 disables it |
@@ -575,7 +600,7 @@ eng := engine.NewAgentEngine(p, r, workDir,
 | `WithEngineObserver(o)` | `EngineObserver` | noopObserver | Injects a lifecycle observer (OTEL Tracing, etc.); degrades to noop if nil |
 | `WithMemoryNudge(n, text)` | `int, string` | 0, "" | Injects a Long-Term Memory hint into the defensive copy every n turns, 0 disables it |
 
-At runtime, `eng.SetSession(sess)` can switch sessions (concurrency-safe, using `sync.RWMutex` internally, but has no effect on a `runLoop` currently in progress).
+The session is bound at engine construction via `WithSession`; a running `runLoop` uses its entry snapshot and is unaffected by external concurrent changes.
 
 **Dual-mode invocation:**
 
@@ -730,9 +755,9 @@ Both Providers' message conversion logic is factored out into `convertMessages` 
 |------|---------|---------|
 | **Context window control** | Implemented: `SummarizationCompactor` (default, LLM summarization + incremental update), `TokenBudgetCompactor` (fallback), `SlidingWindowCompactor` (message-count window) | Further optimize summary quality; support custom summary templates |
 | **Session history persistence** | Implemented: SQLiteSession (WAL mode, `~/.harness9/sessions.db`) + PlanStore cross-session persistence (`session_plans` table) | Multi-working-directory isolation; session tagging and search (FTS5) |
-| **Streaming output** | Implemented: `RunStream` + `GenerateStream`, supporting token-by-token deltas + EventTokenUpdate/EventCompaction | Extend to an SSE HTTP endpoint, connecting to external real-time push channels |
+| **Streaming output** | Implemented: `RunStream` + `GenerateStream`, `internal/agentengine` + standard AgentEvent, three HTTP/SSE endpoints, and seq replay | Composite subscriptions, cross-process event persistence, more client SDKs |
 | **Planning** | Implemented: native planning (PlanStore + plan_write write-time checkpointing + compaction immunity + sub-agent isolation) + auto-continuation + stagnation detection | Plan template library; cross-session plan merging |
-| **Permission control** | Implemented: HookDecision (allow/deny/ask) + PermissionHook JSON allowlist + 5-option TUI approval dialog | Unified PermissionChecker before tool execution, supporting finer-grained rules |
+| **Permission control** | Implemented: HookDecision (allow/deny/ask) + PermissionHook JSON allowlist + 5-option desktop app approval dialog | Unified PermissionChecker before tool execution, supporting finer-grained rules |
 | **Hook system** | None | PreToolUse / PostToolUse / Stop / TurnComplete event hooks |
 | **Multi-Agent orchestration** | Single-Agent mode | Sub-Agent scheduling, parallel Agents, dedicated role Agents |
 

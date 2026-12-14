@@ -7,14 +7,14 @@ hero:
   tagline: Feature-complete and production-ready, with minimal abstractions and code that stays out of your way.
   image:
     src: ''
-    alt: 'harness9 terminal demo'
+    alt: 'harness9 desktop workspace'
   actions:
     - theme: brand
       text: Quick Start →
       link: /docs/quick-start
     - theme: alt
       text: Read the Docs
-      link: /docs/tui
+      link: /docs/desktop-app
 
 features:
   - icon: 🎯
@@ -27,11 +27,11 @@ features:
     title: Production-Ready
     details: Error recovery, context management, timeout control, concurrent tool execution, and Path Traversal protection — not just a demo.
   - icon: 💻
-    title: Full-Screen TUI
-    details: Streaming output, spinner progress indicators, real-time token usage display, and Tab completion. Full-screen AltScreen rendering, with automatic fallback to CLI for non-TTY environments.
-  - icon: ⚡
-    title: Shell Execution
-    details: Prefix the input box with ! to run Bash commands directly. Output is appended to the conversation stream and automatically injected into the LLM context — no need to switch terminals.
+    title: macOS Desktop App
+    details: Wails + React workspace with sessions, streaming chat, approval dialogs, Plan/Diff review, and a native Seatbelt sandbox.
+  - icon: 🌐
+    title: Web / SSE Console
+    details: A standard HTTP/SSE web client with sequence dedup, rAF batching, reconnect, and a live execution timeline.
   - icon: 🧠
     title: Context Engineering
     details: LLM-based summarization compaction, SQLite session persistence, and automatic triggering at an 80% threshold — long conversations never lose their semantics.
@@ -44,23 +44,34 @@ features:
   - icon: 🔀
     title: Concurrent Tool Execution
     details: Multiple tools run concurrently within a single turn, each with independent timeout control. On failure, the error is passed straight back to the LLM to trigger automatic retries.
-  - icon: 💡
-    title: Reasoning Display
-    details: Both Anthropic extended thinking and OpenRouter's reasoning_content are routed through EventThinkingDelta, with the TUI streaming them as dark gray thinking blocks.
+  - icon: 🤖
+    title: Sub-Agent Delegation
+    details: Delegate well-scoped subtasks to isolated sub-agents with their own context and restricted tool sets, in foreground or background.
 ---
 
 ## Architecture Overview
 
-![harness9 overall architecture diagram](/harness9_architecture.png)
+```mermaid
+flowchart LR
+  Client[Desktop App / Web Console] --> Runtime[harness9-server / appservice]
+  Runtime --> Engine[engine / agentengine]
+  Engine --> Provider[Provider]
+  Engine --> Tools[Tools / Sandbox / MCP]
+  Engine --> Memory[Memory / LTM / Planning]
+```
 
 ---
 
 ## Quick Start
 
-### Install
+### Build the desktop app
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZhangShenao/harness9/master/scripts/install.sh | bash
+git clone https://github.com/ZhangShenao/harness9
+cd harness9
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+cd desktop && wails build
+open build/bin/harness9.app
 ```
 
 ### Configure API Keys
@@ -73,12 +84,12 @@ export OPENAI_API_KEY="sk-..."
 export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
-### Run
+### Launch the web console
 
 ```bash
-cd /your/project && harness9
+go run ./cmd/harness9-server --workdir /your/project
+# in another terminal
+cd web && npm install && npm run dev
 ```
 
-> Automatically launches the full-screen TUI in a TTY environment; falls back to the CLI REPL mode in pipes/CI environments.
->
 > For more configuration options, see the [Quick Start Guide](/docs/quick-start).

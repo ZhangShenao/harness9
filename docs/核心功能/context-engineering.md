@@ -21,7 +21,7 @@ Context Engineering 模块覆盖以下能力：
 | **精准压缩时机** | Token Budget 感知 LLM context window，80% 阈值触发 |
 | **孤立工具对修复** | 双向修复，保证 API 兼容性 |
 | **实际 Token 用量** | 从 API 响应的 usage 字段提取，事后更新显示 |
-| **用户可见** | TUI 实时展示 token 用量和颜色告警，压缩时发出通知 |
+| **用户可见** | 桌面端实时展示 token 用量和颜色告警，压缩时发出通知 |
 
 ---
 
@@ -39,9 +39,9 @@ Context Engineering 模块覆盖以下能力：
 │     1. loadHistoryWith()    ← Session 加载 + system prompt 注入   │
 │     2. EstimateTokens()     ← 预检：预估 token 用量              │
 │     3. applyCompactionWith()← 压缩（SummarizationCompactor）       │
-│     4. tokenUpdate(est)     ← 发出估算值给 TUI                    │
+│     4. tokenUpdate(est)     ← 发出估算值给 桌面端                   │
 │     5. em.generate()        ← LLM 调用，获取 *Usage              │
-│     6. tokenUpdate(actual)  ← 用实际值更新 TUI                   │
+│     6. tokenUpdate(actual)  ← 用实际值更新 桌面端                  │
 │     7. saveHistoryWith()    ← 新增消息写回 Session               │
 └──────────────┬───────────────────────────────────────────────────┘
                │
@@ -183,7 +183,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 
 **关键设计决策：**
 
-- **WAL 模式**：`journal_mode=WAL` 允许并发读写，适合 TUI + 引擎同时访问
+- **WAL 模式**：`journal_mode=WAL` 允许并发读写，适合 桌面端 + 引擎同时访问
 - **`tool_calls` 列**：存储 `[]schema.ToolCall` 的 JSON 序列化，读取时反序列化，与现有类型完全对齐
 - **System Prompt 不持久化**：system 消息每次由 `loadHistoryWith` 重新注入，不写入 DB，保持 prompt 可随配置更新而变化
 - **ON DELETE CASCADE**：删除会话时自动清理所有关联消息
@@ -507,7 +507,7 @@ func GetModelLimits(modelName string) ModelLimits
 
 ### 7.3 实际 Token 用量（API Response Usage）
 
-API 响应中包含实际 token 用量，比字符估算更准确。在 LLM 调用完成后，引擎用实际值更新 TUI 显示。
+API 响应中包含实际 token 用量，比字符估算更准确。在 LLM 调用完成后，引擎用实际值更新 桌面端显示。
 
 **schema.Usage 类型：**
 
@@ -544,7 +544,7 @@ Turn N:
   3. tokenUpdate(actual, window)      ← LLM 调用后：用实际值覆盖（若 usage != nil）
 ```
 
-TUI 用户会看到先显示估算值，LLM 响应返回后刷新为实际值，信息更准确。
+桌面端用户会看到先显示估算值，LLM 响应返回后刷新为实际值，信息更准确。
 
 ---
 
@@ -555,8 +555,8 @@ TUI 用户会看到先显示估算值，LLM 响应返回后刷新为实际值，
 ```go
 type AgentEngine struct {
     // ...现有字段
-    contextWindow int          // 模型 context window（tokens），用于 TUI 展示，0 表示未知
-    mu            sync.RWMutex // 保护 session 和 compactor，防止与 TUI goroutine 竞争
+    contextWindow int          // 模型 context window（tokens），用于客户端展示，0 表示未知
+    mu            sync.RWMutex // 保护 session 和 compactor，防止与调用方 goroutine 竞争
     session       memory.Session
     compactor     memory.Compactor
 }
@@ -564,16 +564,13 @@ type AgentEngine struct {
 func WithSession(s memory.Session) Option
 func WithCompactor(c memory.Compactor) Option
 func WithContextWindow(tokens int) Option
-
-// SetSession 替换当前会话，供 TUI /new、/resume 切换时调用。线程安全。
-func (e *AgentEngine) SetSession(s memory.Session)
 ```
 
 ### 8.2 runLoop 预检（Preflight Token Check）
 
 ```go
 func (e *AgentEngine) runLoop(ctx context.Context, userPrompt string, ...) error {
-    // 快照 session/compactor，避免与 TUI goroutine 的 SetSession 产生竞争
+    // 快照 session/compactor，避免与调用方 goroutine 产生竞争
     e.mu.RLock()
     sess, comp := e.session, e.compactor
     e.mu.RUnlock()
@@ -648,17 +645,9 @@ func (e *AgentEngine) runLoop(ctx context.Context, userPrompt string, ...) error
 
 ### 8.4 并发安全
 
-`SetSession` 由 TUI goroutine 调用，`runLoop` 由引擎 goroutine 调用，通过 `sync.RWMutex` 快照隔离：
+`runLoop` 开始时在锁内一次性快照 session/compactor，后续只操作快照，避免与调用方并发修改产生竞争：
 
 ```go
-// TUI goroutine（写）
-func (e *AgentEngine) SetSession(s memory.Session) {
-    e.mu.Lock()
-    e.session = s
-    e.mu.Unlock()
-}
-
-// runLoop 开始时快照（读）
 e.mu.RLock()
 sess := e.session
 e.mu.RUnlock()
@@ -716,80 +705,13 @@ type StreamChunk struct {
 
 ---
 
-## 10. TUI 集成
+## 10. 客户端展示
 
-### 10.1 Token 用量展示
-
-TUI 状态栏将原先的 `msgs: N` 替换为实时 token 用量展示：
-
-```
-[harness9] gpt-4o-mini  workdir: /your/project  │  session: f3a2c1b0...  ctx: 45.2K/128K (35%)
-```
-
-颜色编码（基于 `contextTokens / contextWindow` 使用率）：
-
-| 使用率 | 颜色 | 含义 |
-|--------|------|------|
-| < 50% | 绿色（color "10"）| 正常 |
-| 50–80% | 黄色（color "11"）| 警告 |
-| ≥ 80% | 红色（color "9"）| 高压，压缩即将触发 |
-
-**tuiModel 新增字段：**
-
-```go
-type tuiModel struct {
-    // ...现有字段
-    contextTokens int  // 当前 context 的 token 用量（由 EventTokenUpdate 更新）
-    contextWindow int  // 模型 context window（由首次 EventTokenUpdate 设置）
-    tokenOKStyle   lipgloss.Style  // 绿色
-    tokenWarnStyle lipgloss.Style  // 黄色
-    tokenHighStyle lipgloss.Style  // 红色
-}
-```
-
-### 10.2 压缩通知
-
-收到 `EventCompaction` 时，在对话区插入一条系统通知行：
-
-```
-⚡ 上下文已压缩 — 12.5K → 6.2K tokens（45 → 22 条消息）
-```
-
-```go
-case engine.EventCompaction:
-    data := msg.Event.Data.(engine.CompactionData)
-    line := fmt.Sprintf(
-        "⚡ 上下文已压缩 — %s → %s tokens（%d → %d 条消息）",
-        memory.FormatTokenCount(data.TokensBefore),
-        memory.FormatTokenCount(data.TokensAfter),
-        data.MsgsBefore, data.MsgsAfter,
-    )
-    m.conversationLines = append(m.conversationLines, line)
-```
-
-### 10.3 会话管理命令
-
-三条内置命令通过 `builtinCmds` 统一注册，Tab 键可补全：
-
-| 命令 | 行为 |
-|------|------|
-| `/new` | `manager.NewSession()`，替换 `session`，调用 `eng.SetSession()`，状态栏刷新 |
-| `/resume` | `manager.ListSessions()`，展示最近 10 条会话，进入序号选择模式 |
-| `/exit` | `tea.Quit` 退出 TUI |
-
-`/resume` 交互流：
-
-```
-可用会话（3 条）：
-  [1] f3a2c1b0-4d7e-4c3a-9f12-ab8d1e2c3f01  2026-05-17 14:30  23 条消息
-  [2] 9c1b77a2-8e5f-4b2d-a301-cd4e5f6a7b02  2026-05-16 09:15  41 条消息
-  [3] 8d4f2e01-1c3b-4a5d-b210-ef7a8b9c0d03  2026-05-15 21:00  7 条消息
-输入序号选择（非数字 Enter 取消）：
-```
+桌面端与 Web 控制台通过引擎事件读取 token 用量与压缩记录，并自行决定展示形式；引擎层不感知具体 UI。上下文接近上限时，压缩仍由 `SummarizationCompactor` 自动触发。
 
 ---
 
-## 11. main.go 初始化
+## 11. 服务端/桌面端初始化
 
 ```go
 // 获取模型 context window，构建 SummarizationCompactor（默认压缩策略）
@@ -806,7 +728,7 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
     engine.WithPromptBuilder(promptBuilder),
     engine.WithSession(sess),
     engine.WithCompactor(compactor),
-    engine.WithContextWindow(modelLimits.ContextTokens),  // 传给 TUI 做用量展示
+    engine.WithContextWindow(modelLimits.ContextTokens),  // 供客户端展示用量
 )
 ```
 
@@ -816,17 +738,17 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
 
 | 决策 | 原因 |
 |------|------|
-| **SQLite WAL 模式** | 进程重启可恢复，`/resume` 功能依赖持久化；WAL 支持并发读写 |
+| **SQLite WAL 模式** | 进程重启可恢复，桌面端历史会话恢复依赖持久化；WAL 支持并发读写 |
 | **纯 Go SQLite（modernc.org/sqlite）** | 无 CGo 依赖，与 harness9 零 CGo 目标一致，交叉编译友好 |
 | **System Prompt 不持久化** | Prompt 可随 PromptBuilder / AGENTS.md 更新而变化，不应被历史数据锁定 |
 | **SummarizationCompactor 为默认** | LLM 摘要保留语义，优于截断；内置 TokenBudgetCompactor 作为错误回退，保证可用性 |
 | **80% 触发阈值** | 预留 20% 给工具定义 token（可达 20-30K）和估算误差缓冲 |
 | **双向孤立工具对修复** | Anthropic API 严格要求 tool_call / tool_result 配对，单向回溯不够 |
-| **char÷4 估算 + API 实际值校正** | 无依赖估算用于压缩决策；实际值用于 TUI 展示精度 |
+| **char÷4 估算 + API 实际值校正** | 无依赖估算用于压缩决策；实际值用于客户端展示精度 |
 | **两阶段 tokenUpdate** | 调用前发估算值（即时响应），调用后发实际值（精确展示） |
-| **contextWindow 首次设置不覆盖** | 防止每轮更新导致 TUI 闪烁；0→N 只设置一次 |
+| **contextWindow 首次设置不覆盖** | 避免每轮更新造成客户端展示抖动；0→N 只设置一次 |
 | **写回式压缩（issue #117）** | 压缩生效时产物写回历史并持久化，一次压缩持续生效多轮；降级截断不写回，失败自动回滚 |
-| **sync.RWMutex 快照** | runLoop 开始时一次性快照 session/compactor，消除与 TUI goroutine 的竞争 |
+| **sync.RWMutex 快照** | runLoop 开始时一次性快照 session/compactor，消除与调用方 goroutine 的竞争 |
 | **失败 warning 不中断** | saveHistoryWith 失败不影响主流程；持久化是增强功能，不是核心依赖 |
 
 ---
@@ -837,5 +759,4 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
 |------|--------|------|
 | FTS5 全文会话搜索 | P3 | `/search` 命令，搜索历史对话内容 |
 | TTL 自动过期清理 | P3 | 定期清除旧会话，控制磁盘占用 |
-| CLI 模式 session 支持 | P3 | CLI 当前为无状态 REPL |
 | Token Budget 精确计数 | P2 | 接入官方 tokenizer，消除 char÷4 误差（当前已通过 API 响应实际值校正） |

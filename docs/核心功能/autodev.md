@@ -19,7 +19,7 @@ Dev Sub-Agent（Docker Sandbox + git worktree）
      └── gofmt → git commit → git push → gh pr create
      │
      ▼
-主 Agent 在 TUI 展示 PR URL
+主 Agent 在桌面端展示 PR URL
 ```
 
 ---
@@ -30,7 +30,7 @@ Dev Sub-Agent（Docker Sandbox + git worktree）
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     harness9 TUI                             │
+│                     harness9 桌面端                            │
 │                                                              │
 │  用户: /autodev 实现 X 功能                                   │
 │                                                              │
@@ -112,7 +112,7 @@ Dev Sub-Agent（Docker Sandbox + git worktree）
 - internal/<pkg>/<file>_test.go
 
 修改文件：
-- cmd/harness9/main.go（如需注册新工具）
+- cmd/harness9-server/main.go 或 internal/appservice/assembly.go（如需注册新工具）
 
 ### 验收标准
 - [ ] go build ./... 通过
@@ -123,7 +123,7 @@ Dev Sub-Agent（Docker Sandbox + git worktree）
 - <明确列出不做的事>
 ```
 
-**关键设计**：主 agent 展示 Spec 后**不调用任何工具，直接结束本轮回复**，TUI 自然等待用户输入。只有用户明确输入「确认」后才继续。若用户要求修改，重新生成 Spec 再等待确认，直到通过为止。
+**关键设计**：主 agent 展示 Spec 后**不调用任何工具，直接结束本轮回复**，桌面端自然等待用户输入。只有用户明确输入「确认」后才继续。若用户要求修改，重新生成 Spec 再等待确认，直到通过为止。
 
 ### Phase 3 — 前置检查 + 委派
 
@@ -243,7 +243,7 @@ SANDBOX_IMAGE=golang:1.25-bookworm
 
 | 条件 | 说明 |
 |------|------|
-| harness9 运行中 | 在项目根目录启动 `go run ./cmd/harness9` |
+| harness9 运行中 | 启动桌面端，或运行 `go run ./cmd/harness9-server` + Web 控制台 |
 | `gh` CLI 已登录 | `gh auth status` 显示 Logged in |
 | Go 已安装 | `go version` ≥ 1.25 |
 | `SANDBOX_IMAGE` 配置（可选） | 需要 Docker 隔离时设置为 `golang:1.25-bookworm` |
@@ -251,7 +251,7 @@ SANDBOX_IMAGE=golang:1.25-bookworm
 ### 7.2 使用示例
 
 ```
-# 在 harness9 TUI 中输入：
+# 在 harness9 桌面端中输入：
 /autodev 实现一个 token_count 工具，返回输入文本的 token 估算数量
 
 # 主 agent 开始澄清（示例对话）：
@@ -268,7 +268,7 @@ SANDBOX_IMAGE=golang:1.25-bookworm
 用户: 确认
 
 # 主 agent 创建 worktree，委派 dev sub-agent
-# Dev sub-agent 开始工作...（TUI 实时显示进度）
+# Dev sub-agent 开始工作...（桌面端实时显示进度）
 
 # 完成后：
 ✓ PR 已创建：https://github.com/ZhangShenao/harness9/pull/42

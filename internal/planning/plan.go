@@ -127,20 +127,3 @@ func (s *PlanStore) FormatPlan() string {
 	}
 	return planInjectionHeader + "\n" + strings.Join(lines, "\n")
 }
-
-// ActiveCount 返回 (active, total) 两个计数：
-//   - active：pending 和 in_progress 状态的条目数（即尚未完成的条目）
-//   - total：PlanStore 中的全部条目数
-//
-// TUI 续跑逻辑（autoExecuting）使用此方法判断是否仍有待执行的条目。
-func (s *PlanStore) ActiveCount() (active, total int) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	total = len(s.items)
-	for _, item := range s.items {
-		if item.Status == PlanPending || item.Status == PlanInProgress {
-			active++
-		}
-	}
-	return
-}

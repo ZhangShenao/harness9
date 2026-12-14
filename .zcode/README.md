@@ -8,7 +8,7 @@
 .zcode/
 ├── README.md          # 本文件：来源映射与维护约定
 ├── agents/            # 10 个子代理（ZCode 自动加载，@名字 或 task 委派调用）
-├── commands/          # 5 个斜杠命令（/commit /cr /pr /release-cli /sync-docs）
+├── commands/          # 4 个斜杠命令（/commit /cr /pr /sync-docs）
 └── skills/            # 4 个技能（按 description 自动触发，或 /名字 调用）
 ```
 
@@ -37,7 +37,7 @@
 
 | 命令 | 来源 |
 |---|---|
-| `/commit` `/cr` `/pr` `/release-cli` `/sync-docs` | `.opencode/commands/` 复制并去平台化（Codex→ZCode 措辞、`apply_patch`→通用说法），给 `/release-cli`、`/sync-docs` 追加 `argument-hint` 与 `$ARGUMENTS` 占位 |
+| `/commit` `/cr` `/pr` `/sync-docs` | `.opencode/commands/` 复制并去平台化（Codex→ZCode 措辞、`apply_patch`→通用说法），给 `/sync-docs` 追加 `argument-hint` 与 `$ARGUMENTS` 占位 |
 
 ### Skills（`.zcode/skills/`）
 
@@ -46,7 +46,7 @@
 | `architecture-overview` `debugging-guide` `go-coding-standards` | `skills/`（项目级，原样复制） | 知识型技能，无工具依赖 |
 | `autodev` | `skills/autodev/` | 正文 `read_file`→`Read`、task 委派措辞已适配 ZCode |
 
-`skills/`（仓库根目录）仍是 **harness9 二进制自身技能系统**的唯一信息源，两者内容可能有平台化差异，属预期行为。`commit`/`cr`/`pr`/`release-cli` 四个工作流在 ZCode 侧由 `commands/` 承担，不再复制为技能，避免双份漂移。
+`skills/`（仓库根目录）仍是 **harness9 二进制自身技能系统**的唯一信息源，两者内容可能有平台化差异，属预期行为。`commit`/`cr`/`pr` 三个工作流在 ZCode 侧由 `commands/` 承担，不再复制为技能，避免双份漂移。
 
 ## 未迁移项（有意跳过）
 

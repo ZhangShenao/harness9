@@ -53,11 +53,9 @@ trigger: "refactor, clean up, restructure, simplify"
 | `description` | string | **Yes** | Short description injected into the System Prompt index, helping the LLM decide when to use it |
 | `trigger` | string | No | Trigger keywords, documentation only, not used for automatic matching |
 
-## 4. Trigger Mechanisms
+## 4. Trigger Mechanism
 
-Skills support two trigger mechanisms:
-
-### 4.1 Tool-Calling (Primary Mechanism)
+Skills are loaded on demand through the `use_skill` tool:
 
 After seeing the skills index in the System Prompt, the LLM autonomously decides whether a given skill is needed and triggers it by calling the `use_skill` tool:
 
@@ -67,17 +65,6 @@ End of System Prompt (skills index) → LLM identifies an applicable skill
   → the framework loads the SKILL.md body and returns it as a tool_result
   → the LLM continues execution under the full skill instructions
 ```
-
-### 4.2 Slash Commands (CLI Shortcut Path)
-
-In CLI REPL mode, users can directly type `/skill-name` to trigger a skill; the framework loads the body directly, bypassing the LLM's judgment:
-
-```
-/go-refactor               → prompt = skill body
-/go-refactor 清理 main.go  → prompt = skill body + "\n\n" + "清理 main.go"
-```
-
-> Slash commands are only supported in CLI mode (non-TTY pipe environments); in TUI mode, skills are activated via the `/skill` command or direct conversation.
 
 ## 5. System Prompt Injection Result
 
@@ -126,12 +113,4 @@ The tool returns the full body content of that skill file (everything after the 
 | Subdirectory missing `SKILL.md` | Skips the directory, prints a warn log |
 | Skill file missing `name` or `description` | Skips the file, prints a warn log |
 | `use_skill` called with a nonexistent skill | Returns an error message containing the list of available names, allowing the LLM to self-heal |
-| CLI slash command points to a nonexistent skill | Prints the error to stderr, continues the REPL loop |
 | `AGENTS.md` does not exist | PromptBuilder skips this section |
-
-## 9. CLI Startup
-
-```bash
-cd /your/project
-harness9   # TTY → TUI, pipe/CI → CLI REPL
-```

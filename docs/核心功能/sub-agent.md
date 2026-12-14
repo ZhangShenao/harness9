@@ -17,10 +17,9 @@ internal/subagent/
 ├── runner.go       # Runner：构建隔离子引擎 + 运行 RunStream + 桥接审批与进度
 └── task_tool.go    # TaskTool：主代理调用的唯一委派入口（tools.BaseTool）
 
-cmd/harness9/
-├── main.go         # 接线：注册内置 general-purpose、LoadFromDir、NewRunner、NewTaskTool
-├── tui_update.go   # EventSubAgent 渲染 + dispatch() 中 TaskTracker.DrainCompleted 注入 + @agent 直跑 + 任务面板按键
-└── tui_view.go     # renderSubAgentProgress()、renderTaskPanel()、renderStatusBar() 后台任务状态栏
+internal/appservice/
+├── assembly.go     # 接线：注册内置 general-purpose、LoadFromDir、NewRunner、NewTaskTool
+└── events.go       # EventSubAgent 进度转发 + DrainCompleted 结果注入
 ```
 
 ---
@@ -47,7 +46,7 @@ harness9 内置了一个 **`general-purpose`（通用）子代理**，设计直�
 
 ### 编程式定义
 
-内置 `general-purpose` 在 `main.go` 中直接构造并注册到 `subagent.Registry`：
+内置 `general-purpose` 在 `internal/appservice/assembly.go` 中直接构造并注册到 `subagent.Registry`：
 
 ```go
 subAgentReg.Register(subagent.SubAgentDefinition{
@@ -140,7 +139,7 @@ task 工具调用
     ▼
 Runner.Run(..., background=false)
     │ 构建隔离子引擎，调用 RunStream，消费事件流
-    │ 审批请求 → parentApproval(ctx, ...) → 透传父 TUI 审批对话框
+    │ 审批请求 → parentApproval(ctx, ...) → 透传桌面端审批弹窗
     ▼
 阻塞直到子引擎 channel 关闭
     │
@@ -163,7 +162,7 @@ task 工具立即返回 <task id="task-general-purpose-1" state="running"/>
         审批请求 → 一律拒绝（fail-closed），返回"子代理无可用审批通道，已自动拒绝"
         子引擎事件流 → tracker.AppendLog(id, update)（全过程日志写入内存，加锁，不经 channel）
         子引擎执行完成 → tracker.Finish(id, finalText, isErr)
-            │ 触发 SetNotify 回调 → tea.Program.Send(subAgentNotifyMsg) → TUI 即时显示完成提示
+            │ 触发 SetNotify 回调 → appservice 事件桥 → 桌面端显示完成提示
 
 下一次 dispatch() 前：
     tracker.DrainCompleted() → 拼入 prompt 前缀 → 注入 LLM 上下文
@@ -198,30 +197,10 @@ task 工具立即返回 <task id="task-general-purpose-1" state="running"/>
 | 维度 | 前台（`background=false`） | 后台（`background=true`） |
 |------|--------------------------|--------------------------|
 | execCtx 来源 | 父调用方 `ctx`（工具超时 60s 以内） | 会话级 `baseCtx` 派生（独立于父 turn） |
-| 审批策略 | 透传父 `ApprovalFunc`，TUI 审批对话框可用 | 一律拒绝（fail-closed） |
+| 审批策略 | 透传父 `ApprovalFunc`，桌面端审批弹窗可用 | 一律拒绝（fail-closed） |
 | 结果交付 | tool result 同步返回 | `TaskTracker.Finish` 写入内存，下次 dispatch 时 `DrainCompleted` 注入 |
-| 进度日志 | 经 `EventSubAgent` 实时渲染到 subAgentLines | `TaskTracker.AppendLog` 缓冲到内存，可通过 `/tasks` 面板查看 |
+| 进度日志 | 经 `EventSubAgent` 实时渲染到桌面端进度区 | `TaskTracker.AppendLog` 缓冲到内存，可在桌面端任务面板查看 |
 | 取消传播 | 父 ctx 取消 → 子代理随之取消 | baseCtx 取消（进程关闭）才取消 |
-
----
-
-## TUI 实时进度渲染
-
-前台子代理执行期间，TUI 在工具进度区下方实时追加 `[agent-name]` 前缀的暗青色进度行：
-
-```
-  [general-purpose] 子代理启动…
-  [general-purpose] ▸ read_file
-  [general-purpose]   ✓
-  [general-purpose] ▸ bash
-  [general-purpose]   ✓
-  [general-purpose] 已定位问题根因，正在汇总结论...
-  [general-purpose] ✓ 完成
-```
-
-进度行最多保留最近 `maxSubAgentLines = 12` 行，防止长时间运行的子代理无界增长。`SubAgentThinking`（推理增量）故意不展示，减少噪声。
-
-进度数据流：`Runner.emit(SubAgentUpdate)` → `hooks.SubAgentProgressFunc`（注入 context）→ `RunStream` 转为 `EventSubAgent` 事件 → TUI `EventSubAgent` case → `m.subAgentLines` 追加。
 
 ---
 
@@ -235,7 +214,7 @@ task 工具立即返回 <task id="task-general-purpose-1" state="running"/>
 | 权限只叠加更严 | 子代理额外叠加 DisallowedTools + denyTaskHook | 只能比父代理更受限，不能扩权 |
 | Context 隔离 | 独立 `MemorySession`（纯内存） | 不含父对话历史，不含父 system prompt，无数据泄漏路径 |
 | 工具隔离 | `ResolveTools`（白名单∩全集 - 黑名单 - task） | 仅注册显式允许的工具实例 |
-| 后台审批 fail-closed | 后台子代理审批一律拒绝 | 无 TUI 通道时宁可拒绝，不自动放行危险操作 |
+| 后台审批 fail-closed | 后台子代理审批一律拒绝 | 无桌面端审批通道时宁可拒绝，不自动放行危险操作 |
 | 敏感路径 | sharedHooks 含 `dangerHook` | 19 条高危模式（`~/.ssh`、`~/.aws` 等）同样保护子代理 |
 
 ---
@@ -251,137 +230,20 @@ task 工具立即返回 <task id="task-general-purpose-1" state="running"/>
 | `Start(agentName, prompt) string` | 后台 goroutine 启动时 | 注册 Running 任务，返回唯一 `id`（格式 `task-{agent}-{seq}`） |
 | `AppendLog(id, SubAgentUpdate)` | 后台 goroutine 流式推进中 | 将进度事件追加到内存缓冲（加锁），不经任何 channel |
 | `Finish(id, finalText, isErr)` | 后台 goroutine 完成时 | 标记 Done/Failed，触发 `SetNotify` 回调（锁外调用） |
-| `DrainCompleted() []CompletedTask` | TUI `dispatch()` 前 | 返回已完成未注入结果，标记为 injected（幂等） |
-| `List() []TaskSnapshot` | TUI 任务面板 | 全量快照，按创建顺序 |
-| `Get(id) (TaskDetail, bool)` | TUI 任务详情 | 返回含全过程日志深拷贝的 `TaskDetail` |
-| `RunningCount() int` | TUI 状态栏 | 运行中任务数 |
-| `DoneCount() int` | TUI 状态栏 | 已结束（完成 + 失败）任务数 |
-| `SetNotify(fn func())` | TUI 初始化时 | 注册完成通知回调 |
+| `DrainCompleted() []CompletedTask` | 桌面端发送下一条消息前 | 返回已完成未注入结果，标记为 injected（幂等） |
+| `List() []TaskSnapshot` | 桌面端任务面板 | 全量快照，按创建顺序 |
+| `Get(id) (TaskDetail, bool)` | 桌面端任务详情 | 返回含全过程日志深拷贝的 `TaskDetail` |
+| `RunningCount() int` | 桌面端状态区 | 运行中任务数 |
+| `DoneCount() int` | 桌面端状态区 | 已结束（完成 + 失败）任务数 |
+| `SetNotify(fn func())` | 桌面端初始化时 | 注册完成通知回调 |
 
 ### 两条独立路径
 
 **注入路径**：`Finish` 将最终文本写入内存，父代理**下次 dispatch** 时 `DrainCompleted` 排空并前置拼入 LLM 上下文（`pendingSubAgentInject` 缓冲）。`DrainCompleted` 是幂等的，已注入的结果不会被再次取走。
 
-**提示路径**：`Finish` 同时触发 `SetNotify` 回调——TUI 在启动时将其注册为 `tea.Program.Send(subAgentNotifyMsg{})`，后台任务完成瞬间即向 scrollback 追加一条「✓ 后台子代理完成」提示（仅展示，不消费注入缓冲，二者互不干扰）。
+**提示路径**：`Finish` 同时触发 `SetNotify` 回调，appservice 把完成事件推送到前端；后台任务完成瞬间即展示「✓ 后台子代理完成」提示（仅展示，不消费注入缓冲，二者互不干扰）。
 
-**全过程日志**：`AppendLog` 直接写入内存缓冲（加锁），完全不经 channel，从根本上杜绝 send-on-closed-channel 风险。日志通过 `Get(id).Log` 暴露给 `/tasks` 面板详情页。
-
----
-
-## 后台任务查看器
-
-### 状态栏指示
-
-状态栏在存在后台任务时自动显示任务计数段：
-
-```
-⚙ 2 运行/3 完成
-```
-
-由 `renderStatusBar()` 调用 `TaskTracker.RunningCount()` 和 `DoneCount()` 实时读取，仅在至少有一个任务（运行中或已完成）时展示，零任务时不占用状态栏空间。
-
-### 打开面板
-
-两种等价方式：
-
-| 方式 | 说明 |
-|------|------|
-| `Ctrl+T` | 键盘快捷键切换（空闲态可用；运行中、审批、审查、恢复选择等模态冲突时忽略） |
-| `/tasks` + Enter | 斜杠命令，效果与 `Ctrl+T` 完全相同 |
-
-面板为**模态视图**：激活时 `taskPanelMode = true`，`View()` 将输入区替换为 `renderTaskPanel()` 渲染的面板内容，普通输入和其他快捷键全部由 `handleTaskPanelKey` 接管。
-
-### 列表视图
-
-面板打开时默认展示任务列表，每行格式：
-
-```
-{● 运行/✓ 完成/✗ 失败}  {agent}  {状态文字}  "{prompt 前 48 字节}"
-```
-
-当前选中行以 `▶` 高亮。按键说明：
-
-| 按键 | 行为 |
-|------|------|
-| `↑` / `↓` | 移动光标 |
-| `Enter` | 进入选中任务的详情视图 |
-| `Esc` 或 `Ctrl+T` | 关闭面板，返回正常输入模式 |
-
-### 详情视图
-
-按 `Enter` 选中任务后进入详情视图，展示该后台子代理的全过程日志（通过 `TaskTracker.Get(id)` 取 `TaskDetail.Log` 深拷贝）：
-
-```
-general-purpose — 完成  （↑↓ 滚动，Esc 返回）
-
-启动…
-▸ read_file(main.go)
-▸ bash(go vet ./...)
-  ✗ 工具执行失败
-发现 2 处安全问题…
-
-— 最终结果 —
-建议修复以下两处…
-```
-
-日志渲染由 `formatTaskLog` 完成，覆盖 `SubAgentStart / SubAgentToolStart / SubAgentDelta / SubAgentToolResult（仅失败）/ SubAgentError` 五种事件，`SubAgentDone` 及 `FinalText` 合并为结尾「最终结果」块。
-
-| 按键 | 行为 |
-|------|------|
-| `↑` / `↓` | 滚动日志（`taskDetailScroll` 偏移） |
-| `Esc` | 返回列表视图（`taskDetailID = ""`） |
-| `Ctrl+T` | 关闭整个面板 |
-
-### 实时刷新
-
-运行中的任务每次面板渲染时直接读取 `TaskTracker` 快照（`List()` / `Get()`），无需订阅通知，TUI 主循环驱动即可保持日志行数（`LogLines`）的实时更新。
-
----
-
-## @ 提及调用
-
-### 基本用法
-
-在输入框中以 `@<agent> <task>` 格式发送，**绕过主 LLM 的工具决策**，直接前台调用指定子代理：
-
-```
-@general-purpose 调查 internal/tools/bash.go 的超时处理逻辑并总结实现要点
-```
-
-发送后：
-1. TUI 立即追加用户消息行（`▶ You: @general-purpose …`）
-2. 子代理名称行（`◆ general-purpose:`）追加到 scrollback
-3. `running = true`，输入框禁用
-4. 子代理流式进度实时渲染到 `subAgentLines`（与 `task` 工具前台执行完全相同的渲染路径）
-5. 完成后，最终文本直接追加到 scrollback（作为 assistant 消息落入对话），`running = false`，输入框恢复
-
-### Tab 补全子代理名
-
-在输入框键入 `@` 后按 `Tab`，自动补全已注册的子代理名：
-
-```
-@gen[Tab] → @general-purpose 
-```
-
-补全逻辑在 `cycleCompletion()` 中处理，以 `@` 守卫与 `/` 斜杠命令补全并列，共享同一套 `typedPrefix / completions / completionIdx` 循环状态，多次 `Tab` 可在所有匹配名称中循环。
-
-### Ctrl+C 取消
-
-`@agent` 执行期间按 `Ctrl+C`：`cancelFn()` 取消派生的子 context，Runner 中 `execCtx.Done()` 触发，子引擎 `RunStream` 随之退出；`subAgentDirectMsg{done: true, err: ctx.Err()}` 经 channel 发回 TUI，`running = false`，输入框恢复。
-
-### 前台 vs 后台
-
-`@` 语法**仅支持前台执行**（`background=false`）。
-
-需要后台执行时，通过自然语言向主代理表达意图（如「在后台用 general-purpose 检查一下最新提交」），由主 LLM 决策调用 `task` 工具并附 `background=true`，结果出现在 `/tasks` 面板。
-
-| 维度 | `@agent task`（前台直跑） | 主 LLM → `task(background=true)` |
-|------|--------------------------|-----------------------------------|
-| 触发方 | 用户直接输入 | 主 LLM 工具决策 |
-| 主 LLM 是否介入 | 否，完全绕过 | 是，由 LLM 选择子代理和 prompt |
-| 执行模式 | 前台阻塞，流式进度可见 | 后台异步，结果存入 TaskTracker |
-| 结果落点 | 直接展示在 scrollback | `/tasks` 面板 + 下次 dispatch 注入 |
-| 取消 | `Ctrl+C` 即时取消 | baseCtx 取消（进程关闭）才取消 |
+**全过程日志**：`AppendLog` 直接写入内存缓冲（加锁），完全不经 channel，从根本上杜绝 send-on-closed-channel 风险。日志通过 `Get(id).Log` 暴露给桌面端任务面板详情页。
 
 ---
 
@@ -412,10 +274,10 @@ Runner.Run(ctx, def, prompt, background)
            │
            ▼
        事件流消费循环
-           ├─ EventActionDelta   → emit(SubAgentDelta)   → EventSubAgent → TUI 进度行
-           ├─ EventThinkingDelta → emit(SubAgentThinking)  （TUI 不展示）
-           ├─ EventToolStart     → emit(SubAgentToolStart) → TUI 进度行
-           ├─ EventToolResult    → emit(SubAgentToolResult)→ TUI 进度行
+           ├─ EventActionDelta   → emit(SubAgentDelta)   → EventSubAgent → 桌面端进度行
+           ├─ EventThinkingDelta → emit(SubAgentThinking)  （桌面端不展示）
+           ├─ EventToolStart     → emit(SubAgentToolStart) → 桌面端进度行
+           ├─ EventToolResult    → emit(SubAgentToolResult)→ 桌面端进度行
            ├─ EventApprovalRequired → 前台:透传父 ApprovalFunc / 后台:自动拒绝
            ├─ EventError         → emit(SubAgentError) → 返回 error
            └─ EventDone          → channel 关闭，循环自然结束
@@ -428,7 +290,7 @@ Runner.Run(ctx, def, prompt, background)
 
 ---
 
-## 接线示例（main.go）
+## 接线示例（appservice）
 
 ```go
 // 1. 子代理基础工具实例（沙箱根目录 = workDir）
@@ -485,6 +347,5 @@ registry.Register(taskTool)
 | `internal/schema/subagent.go` | `SubAgentUpdate` / `SubAgentUpdateKind` 类型定义 |
 | `internal/hooks/subagent_progress.go` | `SubAgentProgressFunc`：context 注入/提取 |
 | `internal/engine/stream.go` | `EventSubAgent`、`EventApprovalRequired`、进度 sink 注入 |
-| `cmd/harness9/main.go` | 完整接线：内置子代理注册、Runner 构建、task 工具注册 |
-| `cmd/harness9/tui_update.go` | `EventSubAgent` 处理、`dispatch()` 中 `TaskTracker.DrainCompleted` 注入、`dispatchMention`（@ 前台直跑）、`handleTaskPanelKey`（任务面板按键） |
-| `cmd/harness9/tui_view.go` | `renderSubAgentProgress()`（暗青色进度块）、`renderTaskPanel()`（面板列表/详情）、`renderStatusBar()` 中后台任务计数 |
+| `internal/appservice/assembly.go` | 完整接线：内置子代理注册、Runner 构建、task 工具注册 |
+| `internal/appservice/events.go` | `EventSubAgent` 进度转发与 `TaskTracker.DrainCompleted` 注入 |

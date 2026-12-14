@@ -21,7 +21,7 @@ The Context Engineering module covers the following capabilities:
 | **Precise compaction timing** | Token Budget aware of the LLM context window, triggered at an 80% threshold |
 | **Orphaned tool-pair repair** | Bidirectional repair, guaranteeing API compatibility |
 | **Actual token usage** | Extracted from the API response's usage field, updating the display after the fact |
-| **User visibility** | TUI shows real-time token usage with color-coded alerts, and issues a notification when compaction occurs |
+| **User visibility** | desktop app shows real-time token usage with color-coded alerts, and issues a notification when compaction occurs |
 
 ---
 
@@ -39,9 +39,9 @@ The Context Engineering module covers the following capabilities:
 │     1. loadHistoryWith()    ← Session load + system prompt inject │
 │     2. EstimateTokens()     ← Preflight: estimate token usage     │
 │     3. applyCompactionWith()← Compaction (SummarizationCompactor)  │
-│     4. tokenUpdate(est)     ← Emit estimated value to TUI          │
+│     4. tokenUpdate(est)     ← Emit estimated value to desktop app          │
 │     5. em.generate()        ← LLM call, obtain *Usage             │
-│     6. tokenUpdate(actual)  ← Update TUI with actual value         │
+│     6. tokenUpdate(actual)  ← Update desktop app with actual value         │
 │     7. saveHistoryWith()    ← Write new messages back to Session  │
 └──────────────┬───────────────────────────────────────────────────┘
                │
@@ -183,7 +183,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 
 **Key design decisions:**
 
-- **WAL mode**: `journal_mode=WAL` allows concurrent reads and writes, suited to simultaneous TUI + engine access
+- **WAL mode**: `journal_mode=WAL` allows concurrent reads and writes, suited to simultaneous desktop app + engine access
 - **The `tool_calls` column**: stores the JSON serialization of `[]schema.ToolCall`, deserialized on read, fully aligned with the existing type
 - **System prompt is not persisted**: the system message is re-injected by `loadHistoryWith` every time and is never written to the DB, so the prompt can change as configuration is updated
 - **ON DELETE CASCADE**: deleting a session automatically cleans up all associated messages
@@ -487,7 +487,7 @@ Coverage (as of 2026-05):
 
 ### 7.3 Actual Token Usage (API Response Usage)
 
-The API response contains the actual token usage, which is more accurate than the character-based estimate. After the LLM call completes, the engine updates the TUI display with the actual value.
+The API response contains the actual token usage, which is more accurate than the character-based estimate. After the LLM call completes, the engine updates the desktop app display with the actual value.
 
 **schema.Usage type:**
 
@@ -524,7 +524,7 @@ Turn N:
   3. tokenUpdate(actual, window)      ← After the LLM call: overwrite with the actual value (if usage != nil)
 ```
 
-The TUI user first sees the estimated value, then it refreshes to the actual value once the LLM response returns, giving more accurate information.
+The desktop app user first sees the estimated value, then it refreshes to the actual value once the LLM response returns, giving more accurate information.
 
 ---
 
@@ -535,8 +535,8 @@ The TUI user first sees the estimated value, then it refreshes to the actual val
 ```go
 type AgentEngine struct {
     // ...existing fields
-    contextWindow int          // model context window (tokens), used for TUI display, 0 means unknown
-    mu            sync.RWMutex // protects session and compactor, preventing races with the TUI goroutine
+    contextWindow int          // model context window (tokens), used for client display, 0 means unknown
+    mu            sync.RWMutex // protects session and compactor, preventing races with caller goroutines
     session       memory.Session
     compactor     memory.Compactor
 }
@@ -544,16 +544,13 @@ type AgentEngine struct {
 func WithSession(s memory.Session) Option
 func WithCompactor(c memory.Compactor) Option
 func WithContextWindow(tokens int) Option
-
-// SetSession replaces the current session, for the TUI to call when switching via /new or /resume. Thread-safe.
-func (e *AgentEngine) SetSession(s memory.Session)
 ```
 
 ### 8.2 runLoop Preflight (Preflight Token Check)
 
 ```go
 func (e *AgentEngine) runLoop(ctx context.Context, userPrompt string, ...) error {
-    // Snapshot session/compactor to avoid races with the TUI goroutine's SetSession
+    // Snapshot session/compactor to avoid races with caller goroutines
     e.mu.RLock()
     sess, comp := e.session, e.compactor
     e.mu.RUnlock()
@@ -635,17 +632,9 @@ func (e *AgentEngine) runLoop(ctx context.Context, userPrompt string, ...) error
 
 ### 8.4 Concurrency Safety
 
-`SetSession` is called by the TUI goroutine, and `runLoop` is called by the engine goroutine; isolation is achieved via a `sync.RWMutex` snapshot:
+`runLoop` takes a one-time snapshot of session/compactor under the lock and only operates on that snapshot afterwards, avoiding races with concurrent callers:
 
 ```go
-// TUI goroutine (write)
-func (e *AgentEngine) SetSession(s memory.Session) {
-    e.mu.Lock()
-    e.session = s
-    e.mu.Unlock()
-}
-
-// Snapshot at the start of runLoop (read)
 e.mu.RLock()
 sess := e.session
 e.mu.RUnlock()
@@ -703,80 +692,13 @@ type StreamChunk struct {
 
 ---
 
-## 10. TUI Integration
+## 10. Client Display
 
-### 10.1 Token Usage Display
-
-The TUI status bar replaces the original `msgs: N` with a real-time token usage display:
-
-```
-[harness9] gpt-4o-mini  workdir: /your/project  │  session: f3a2c1b0...  ctx: 45.2K/128K (35%)
-```
-
-Color coding (based on the `contextTokens / contextWindow` utilization rate):
-
-| Utilization | Color | Meaning |
-|--------|------|------|
-| < 50% | Green (color "10") | Normal |
-| 50–80% | Yellow (color "11") | Warning |
-| ≥ 80% | Red (color "9") | High pressure, compaction imminent |
-
-**New tuiModel fields:**
-
-```go
-type tuiModel struct {
-    // ...existing fields
-    contextTokens int  // current context token usage (updated by EventTokenUpdate)
-    contextWindow int  // model context window (set by the first EventTokenUpdate)
-    tokenOKStyle   lipgloss.Style  // green
-    tokenWarnStyle lipgloss.Style  // yellow
-    tokenHighStyle lipgloss.Style  // red
-}
-```
-
-### 10.2 Compaction Notification
-
-Upon receiving `EventCompaction`, a system notification line is inserted into the conversation area:
-
-```
-⚡ Context compacted — 12.5K → 6.2K tokens (45 → 22 messages)
-```
-
-```go
-case engine.EventCompaction:
-    data := msg.Event.Data.(engine.CompactionData)
-    line := fmt.Sprintf(
-        "⚡ Context compacted — %s → %s tokens (%d → %d messages)",
-        memory.FormatTokenCount(data.TokensBefore),
-        memory.FormatTokenCount(data.TokensAfter),
-        data.MsgsBefore, data.MsgsAfter,
-    )
-    m.conversationLines = append(m.conversationLines, line)
-```
-
-### 10.3 Session Management Commands
-
-Three built-in commands are registered uniformly via `builtinCmds`, with Tab-key completion:
-
-| Command | Behavior |
-|------|------|
-| `/new` | `manager.NewSession()`, replaces `session`, calls `eng.SetSession()`, refreshes the status bar |
-| `/resume` | `manager.ListSessions()`, displays the most recent 10 sessions, enters index-selection mode |
-| `/exit` | `tea.Quit` exits the TUI |
-
-`/resume` interaction flow:
-
-```
-Available sessions (3):
-  [1] f3a2c1b0-4d7e-4c3a-9f12-ab8d1e2c3f01  2026-05-17 14:30  23 messages
-  [2] 9c1b77a2-8e5f-4b2d-a301-cd4e5f6a7b02  2026-05-16 09:15  41 messages
-  [3] 8d4f2e01-1c3b-4a5d-b210-ef7a8b9c0d03  2026-05-15 21:00  7 messages
-Enter an index to select (press Enter with a non-numeric value to cancel):
-```
+The desktop app and web console consume engine events for token usage and compaction records and choose their own presentation; the engine itself is UI-agnostic. Compaction is still triggered automatically by `SummarizationCompactor` near the context limit.
 
 ---
 
-## 11. main.go Initialization
+## 11. Server / Desktop Initialization
 
 ```go
 // Get the model context window, build a SummarizationCompactor (the default compaction strategy)
@@ -793,7 +715,7 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
     engine.WithPromptBuilder(promptBuilder),
     engine.WithSession(sess),
     engine.WithCompactor(compactor),
-    engine.WithContextWindow(modelLimits.ContextTokens),  // passed to the TUI for usage display
+    engine.WithContextWindow(modelLimits.ContextTokens),  // used by clients for usage display
 )
 ```
 
@@ -803,17 +725,17 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
 
 | Decision | Rationale |
 |------|------|
-| **SQLite WAL mode** | Recoverable after a process restart; the `/resume` feature depends on persistence; WAL supports concurrent reads and writes |
+| **SQLite WAL mode** | Recoverable after a process restart; desktop session restore depends on persistence; WAL supports concurrent reads and writes |
 | **Pure-Go SQLite (modernc.org/sqlite)** | No CGo dependency, consistent with harness9's zero-CGo goal, friendly to cross-compilation |
 | **System prompt not persisted** | The prompt can change as the PromptBuilder / AGENTS.md is updated, and should not be locked in by historical data |
 | **SummarizationCompactor as the default** | LLM summarization preserves semantics, superior to truncation; the built-in TokenBudgetCompactor serves as an error fallback, ensuring availability |
 | **80% trigger threshold** | Reserves 20% for tool definition tokens (which can reach 20-30K) and an estimation error buffer |
 | **Bidirectional orphaned tool-pair repair** | The Anthropic API strictly requires tool_call / tool_result pairing; one-directional backtracking is insufficient |
-| **char÷4 estimation + API actual-value correction** | Dependency-free estimation is used for compaction decisions; the actual value is used for TUI display precision |
+| **char÷4 estimation + API actual-value correction** | Dependency-free estimation is used for compaction decisions; the actual value is used for client display precision |
 | **Two-phase tokenUpdate** | Emits the estimated value before the call (immediate feedback), and the actual value after the call (precise display) |
-| **contextWindow set only once, not overwritten** | Prevents TUI flicker from being updated every turn; 0→N is set only once |
+| **contextWindow set only once, not overwritten** | Avoids client display jitter from per-turn updates; 0→N is set only once |
 | **Write-back compaction (issue #117)** | On a real compaction the product is written back to the history and persisted; one compaction stays effective for many turns; degraded truncation is never persisted, failures roll back |
-| **sync.RWMutex snapshot** | runLoop takes a one-time snapshot of session/compactor at the start, eliminating races with the TUI goroutine |
+| **sync.RWMutex snapshot** | runLoop takes a one-time snapshot of session/compactor at the start, eliminating races with caller goroutines |
 | **Failure logs a warning without interrupting** | A saveHistoryWith failure does not affect the main flow; persistence is an enhancement, not a core dependency |
 
 ---
@@ -824,5 +746,4 @@ eng := engine.NewAgentEngine(llm, registry, workDir,
 |------|--------|------|
 | FTS5 full-text session search | P3 | `/search` command, search historical conversation content |
 | TTL automatic expiry cleanup | P3 | Periodically purge old sessions to control disk usage |
-| CLI mode session support | P3 | The CLI is currently a stateless REPL |
 | Precise Token Budget counting | P2 | Integrate an official tokenizer to eliminate char÷4 error (currently corrected via the actual value from the API response) |

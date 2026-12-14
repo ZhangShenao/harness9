@@ -2,6 +2,8 @@
 
 harness9 Desktop 是 harness9 的 macOS 桌面客户端（一期），对标 OpenAI Codex 桌面版的产品形态：会话工作台、流式对话、人类审批、Plan/Diff 审查闭环，底层完整复用 harness9 的 Go 引擎。一期只做 Mac；技术栈为 Wails v2（Go 进程内嵌 WKWebView）+ React/TypeScript。
 
+> 2026-12 更新：桌面端保留 Wails 主工作台，并新增内置 SSE 控制台（侧栏「⚡ SSE 控制台」/菜单「SSE」）。本文“事件协议”一节描述的是 Wails 主工作台的**进程内事件**；跨客户端标准协议（9 种 `AgentEvent`、seq 回放、SSE 三接口）见 [SSE 协议设计](sse-protocol.md)。
+
 ---
 
 ## 文件结构
@@ -12,13 +14,14 @@ desktop/                            # 嵌套 Go 模块（Wails 桌面端）
 ├── wails.json                      # Wails 工程配置（产品名/版本/前端构建命令）
 ├── main.go                         # 入口：Wails 运行时装配 + 日志重定向
 ├── app.go                          # 绑定层：appservice → 前端方法 + 事件桥
+├── sse_console.go                  # 内置 SSE 控制台：启动/复用 harness9-server 子进程
 ├── build/
 │   ├── appicon.png                 # 应用图标（1024x1024）
 │   └── bin/harness9.app            # 构建产物（自签名）
 └── frontend/                       # React + TypeScript + Vite
     └── src/
         ├── types.ts                # 与 Go DTO 一一对应的类型契约
-        ├── store.ts                # zustand 全局状态 + 事件装配（对标 TUI handleEvent）
+        ├── store.ts                # zustand 全局状态 + 事件装配（对标 桌面端handleEvent）
         ├── App.tsx                 # 布局骨架与初始化流程
         └── components/
             ├── Sidebar.tsx         # 会话列表 / 新建任务 / 沙箱与模型状态
@@ -35,7 +38,7 @@ internal/appservice/                # 应用服务层（核心，见下文）
 
 ## 架构：对标 Codex 的三层设计
 
-Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core，其上以 JSON-RPC app-server 协议对接多种客户端。harness9 借鉴这一分层，但一期选择更轻的进程内形态：
+Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core，其上以 JSON-RPC app-server 协议对接多种客户端。harness9 借鉴这一分层：Wails 主工作台仍采用进程内形态；2026-12 新增的 SSE 控制台则是独立的 HTTP/SSE 通道（见 [SSE 协议设计](sse-protocol.md)）。
 
 ```
 ┌─ harness9.app（Wails v2）─────────────────────────────┐
@@ -57,9 +60,9 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 关键取舍：
 
-- **`internal/appservice` 是唯一的装配事实源**。`cmd/harness9/main.go` 的装配序列（env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine）被参数化抽取，桌面端不再复制 main.go。
-- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/harness9 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 与 GoReleaser 零感知。
-- **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等），二期平移为 JSON-RPC over stdio 的独立 app-server 进程（完整对标 Codex）时接口无需重设计。
+- **`internal/appservice` 是唯一的装配事实源**。旧终端入口的装配序列（env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine）被参数化抽取，桌面端不再复制入口装配代码。
+- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/harness9 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 零感知。
+- **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等）。本次前后端分离已以 HTTP/SSE 独立服务落地（见 [SSE 协议设计](sse-protocol.md)）；如未来需要 JSON-RPC over stdio 的 app-server，这些 DTO 仍可直接复用。
 
 ### sharedStack 与 SessionStack
 
@@ -68,11 +71,11 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 | sharedStack | Service 级（随 workDir） | provider、OTEL、skills 索引、沙箱环境、memory.Manager、LTM Store/Precis、MCP Manager、公共 hooks（perm/danger/obs） |
 | SessionStack | 会话级（打开/新建时重建） | engine、HookRegistry、工具 registry（含 task 工具）、PlanStore、OffloadHook、CompactionOffloader、ProgressiveCompactor、SubAgent Runner |
 
-会话栈整体重建是刻意设计：OffloadHook / FilePlanWriter / CompactionOffloader 都绑定 sessionID，按会话重建保证了 offload 文件与压缩记录的归属永远正确（同时修复了 TUI 切换会话后 offload 仍写旧 sessionID 的隐患）。构造成本只是几次结构体初始化，provider 与沙箱容器等重资源保持共享。
+会话栈整体重建是刻意设计：OffloadHook / FilePlanWriter / CompactionOffloader 都绑定 sessionID，按会话重建保证了 offload 文件与压缩记录的归属永远正确。构造成本只是几次结构体初始化，provider 与沙箱容器等重资源保持共享。
 
 ---
 
-## 事件协议
+## Wails 主工作台事件协议（进程内）
 
 `Service.SendMessage` 以单飞语义启动 `engine.RunStream`，后台 goroutine 持续泵送事件到监听者（桌面端转发为 Wails `EventsEmit("agent:event", evt)`）：
 
@@ -88,18 +91,46 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 | `approval_required` | **`ApprovalData`**（服务层 DTO，非引擎原始结构） | 审批弹窗入队 |
 | `done` / `error` | nil / string | 收尾：固化流式缓冲、刷新 Plan 与 Diff |
 
-两个关键并发设计（与 TUI 的差异）：
+两个关键并发设计：
 
-1. **审批不阻塞泵**。引擎事件通道无缓冲，TUI 在弹窗期间暂停读取，依赖「同一时刻只有一个工具请求审批」的约定；appservice 的泵收到审批事件后登记到 `pendingApprovals` 即继续消费，多工具并发审批天然不死锁，UI 侧排队展示。
+1. **审批不阻塞泵**。引擎事件通道无缓冲；appservice 的泵收到审批事件后登记到 `pendingApprovals` 即继续消费，多工具并发审批天然不死锁，UI 侧排队展示。
 2. **应答恰好一次且不阻塞**。`RespondApproval(id, ...)` 把决策送回引擎的 `ResponseCh`；若 run 已被取消（接收方消失），应答在 30s 超时后丢弃，goroutine 随 Service ctx 退出。
 
 前端组装规则（`store.ts`）：流式 delta 进缓冲，工具边界（tool_start / done / error）触发 flush 固化为时间线条目；打开历史会话时由 `HistoryItem` 时间线直接还原（工具调用与结果归并到同一张卡片）。
+
+> 上表是桌面端主工作台的**内部事件**，只服务于 Wails 进程内渲染。新的前后端分离标准协议使用 `task.started` / `text.delta` / `tool.started` / `tool.completed` / `model.finished` / `model.usage` / `run.completed` / `run.failed` / `run.cancelled`，通过 HTTP/SSE 提供给任意客户端，详见 [SSE 协议设计](sse-protocol.md)。
+
+---
+
+## 内置 SSE 控制台（2026-12 新增）
+
+桌面端在侧栏底部提供「⚡ SSE 控制台」按钮，菜单栏提供「SSE → 打开 SSE 控制台」。点击后：
+
+1. 启动（或复用）App 包内置的 `Contents/Resources/harness9-server`；
+2. 随机选择 `127.0.0.1` 端口并等待 `/healthz`；
+3. 在默认浏览器打开 `http://127.0.0.1:<port>/`；
+4. URL 写入 `~/.harness9/desktop/logs/sse-console.url`，服务日志写入 `sse-server.log`；
+5. App 退出时终止子进程。
+
+调试参数：
+
+```bash
+open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
+```
+
+| 参数 | 说明 |
+|------|------|
+| `--sse-console` | 启动后自动打开控制台 |
+| `--sse-mock` | 使用确定性 Mock Provider（无需 API Key） |
+| `--sse-workdir` | SSE 服务的工作目录（读取该目录 `.env`） |
+
+不传 `--sse-mock` 时使用 `<workdir>/.env` 的真实 Provider 配置。
 
 ---
 
 ## 人类审批（Human-in-the-Loop）
 
-审批弹窗与 TUI 的五选项语义完全一致：
+审批弹窗采用五选项语义：
 
 | 选项 | 行为 |
 |------|------|
@@ -108,7 +139,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 | 拒绝 | `Approved: false`（工具以 IsError 结果回传 LLM） |
 | 拒绝并反馈 | `Approved: false, Feedback: "…"`（反馈原文回传 LLM，触发自愈） |
 
-「总是允许」的白名单持久化移植自 TUI 的 `writeApprovalToConfig`：bash 按命令首词构造 glob（如 `bash(*git*)`），其余工具按工具名整体放行，写入 `<workDir>/.harness9/settings.json`；`permission.NewFileHook` 每次工具调用重读该文件，规则即时生效。
+「总是允许」的白名单持久化：bash 按命令首词构造 glob（如 `bash(*git*)`），其余工具按工具名整体放行，写入 `<workDir>/.harness9/settings.json`；`permission.NewFileHook` 每次工具调用重读该文件，规则即时生效。
 
 弹窗顶部按 `RiskLevel`（来自 DangerHook 的 high/medium 或 permission 规则的默认 ask）着色，参数 JSON 以代码块预览。多个审批同时到达时排队逐个处理。
 
@@ -118,7 +149,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 对标 Codex 的 review 闭环：
 
-- **Plan 面板**：右侧标签页实时渲染 `PlanStore` 的条目状态（pending ○ / in_progress ◐ / completed ● / cancelled ⊘）与进度条；`done` 事件后自动刷新。plan_write 成功触发的自动续跑逻辑仍在引擎 + TUI 语义内，桌面端只做展示。
+- **Plan 面板**：右侧标签页实时渲染 `PlanStore` 的条目状态（pending ○ / in_progress ◐ / completed ● / cancelled ⊘）与进度条；`done` 事件后自动刷新。桌面端只做展示，规划与执行由引擎驱动。
 - **Diff 面板**：`GetSessionDiff` 在 workDir 执行 `git status --porcelain` + `git diff HEAD`（--stat + patch），前端按 `diff --git` 切分为每文件折叠块，+/- 行着色，未跟踪文件单独列出。一期语义是「整个 workDir 的未提交变更」（无 worktree 任务隔离；二期引入后 diff 将按任务分支精确圈定）。
 
 ---
@@ -145,7 +176,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 | 能力 | 实现 |
 |------|------|
 | 列表 | `memory.Manager.ListSessions`（updated_at 降序，含标题/消息数） |
-| 新建 | 每次启动与「＋新建任务」都创建新会话（对齐 TUI 语义） |
+| 新建 | 每次启动与「＋新建任务」都创建新会话 |
 | 恢复 | `OpenSession` 重建会话栈 + 返回 `HistoryItem` 时间线 |
 | 标题 | `sessions` 表新增 `title` 列（PRAGMA 探测 + ALTER TABLE 幂等迁移，旧库无损）；首条消息自动取首行截断 30 字符，双击侧栏可重命名 |
 | 删除 | `DeleteSession` 级联清理消息/计划/offload 目录/压缩记录；运行中的会话禁止删除 |

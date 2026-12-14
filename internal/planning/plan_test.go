@@ -90,22 +90,6 @@ func TestPlanStore_FormatPlan_Empty(t *testing.T) {
 	}
 }
 
-func TestPlanStore_ActiveCount(t *testing.T) {
-	s := planning.NewPlanStore()
-	s.Write([]planning.PlanItem{
-		{ID: "1", Content: "a", Status: planning.PlanCompleted},
-		{ID: "2", Content: "b", Status: planning.PlanInProgress},
-		{ID: "3", Content: "c", Status: planning.PlanPending},
-	})
-	active, total := s.ActiveCount()
-	if active != 2 {
-		t.Errorf("active want 2, got %d", active)
-	}
-	if total != 3 {
-		t.Errorf("total want 3, got %d", total)
-	}
-}
-
 func TestPlanStore_ConcurrentWrite(t *testing.T) {
 	s := planning.NewPlanStore()
 	var wg sync.WaitGroup

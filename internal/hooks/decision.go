@@ -25,7 +25,7 @@ const (
 type HookDecision struct {
 	Action       HookAction
 	Reason       string          // 向用户和 LLM 展示的原因（Deny/Ask 时填写）
-	RiskLevel    string          // "low" | "medium" | "high"（驱动 TUI 审批界面配色）
+	RiskLevel    string          // "low" | "medium" | "high"（驱动 桌面端 审批界面配色）
 	ModifiedArgs json.RawMessage // 可选：hook 修改后的工具参数（路径重写等）
 }
 

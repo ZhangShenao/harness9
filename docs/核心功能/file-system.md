@@ -231,7 +231,7 @@ tools.NewPlanWriteTool(planStore, tools.WithPlanWriter(planWriter))
 
 ### 5.1 问题
 
-用户通过 `/new` 或其他机制删除会话时，对应的 offload 文件（`~/.harness9/tool_results/{sessionID}/`）需同步清理，避免长期积累磁盘占用。
+用户通过桌面端删除会话时，对应的 offload 文件（`~/.harness9/tool_results/{sessionID}/`）需同步清理，避免长期积累磁盘占用。
 
 ### 5.2 实现
 
