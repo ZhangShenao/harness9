@@ -1,5 +1,7 @@
 # Agent Loop 核心实现原理
 
+> 2026-12 更新：本文描述 TUI / CLI / 桌面主工作台使用的 `internal/engine`。前后端分离链路使用新的 `internal/agentengine` + 标准 `AgentEvent` + HTTP/SSE，事件模型、seq 回放与终态保证见 [SSE 协议设计](sse-protocol.md)。两套引擎共享 Provider / Tool 生态，但事件契约不同。
+
 ## 1. 架构总览
 
 harness9 的核心是一个**标准 ReAct 循环**引擎，每个 Turn 执行一次 LLM 调用，根据响应决定执行工具或结束任务。引擎编排三个核心抽象协同工作：
@@ -185,6 +187,29 @@ Turn 2:
   action_delta × N    ← 最终回复（无工具调用）
   done                ← 循环结束
 ```
+
+#### 新链路：`internal/agentengine` 与标准 `AgentEvent`
+
+上面的 `engine.Event` 是 TUI / CLI / 桌面主工作台使用的**内部事件**。前后端分离链路使用独立的 `internal/agentengine`，只产生 9 种标准 `AgentEvent`：
+
+| 旧 `engine.Event` | 新 `AgentEvent` |
+|-------------------|-----------------|
+| `action_delta` | `text.delta(kind=content)` |
+| `thinking_delta` | `text.delta(kind=thinking)` |
+| `tool_start` | `tool.started` |
+| `tool_result` | `tool.completed` |
+| `token_update` / 实际 usage | `model.usage` |
+| `done` | `run.completed` |
+| `error` | `run.failed` |
+| ctx 取消 | `run.cancelled` |
+| — | `task.started` / `model.finished` |
+
+新链路的关键差异：
+
+- 事件由 `runs.Manager` 分配单 run 内单调递增的 `seq_id`，支持回放与断点续传；
+- HTTP/SSE 传输，不再依赖进程内 channel / Wails 绑定；
+- 每次 run 恰好一个终止事件（`run.completed` / `run.failed` / `run.cancelled`）；
+- 完整协议、事件载荷与前端渲染见 [SSE 协议设计](sse-protocol.md)。
 
 ## 4. Agent Loop 循环流程
 
@@ -383,7 +408,7 @@ for i, toolCall := range toolCalls {
                                    ┌──────────────────┐
                                    │   客户端消费者     │
                                    │   (TUI / CLI /    │
-                                   │    SSE handler)   │
+                                   │  Wails 主工作台)   │
                                    └──────────────────┘
 ```
 
@@ -724,7 +749,7 @@ Turn 2:
 |------|---------|---------|
 | **上下文窗口控制** | 已实现 `SummarizationCompactor`（默认，LLM 摘要 + 增量更新）、`TokenBudgetCompactor`（回退）、`SlidingWindowCompactor`（消息数窗口） | 进一步优化摘要质量；支持自定义摘要模板 |
 | **会话历史持久化** | 已实现 SQLiteSession（WAL 模式，`~/.harness9/sessions.db`）+ PlanStore 跨会话持久化（session_plans 表） | 多工作目录隔离；会话标签与搜索（FTS5） |
-| **流式输出** | 已实现 `RunStream` + `GenerateStream`，支持逐 token delta + EventTokenUpdate/EventCompaction | 扩展 SSE HTTP 端点，对接外部实时推送渠道 |
+| **流式输出** | 已实现 `RunStream` + `GenerateStream`、`internal/agentengine` + 标准 AgentEvent、HTTP/SSE 三接口与 seq 回放 | 复合事件订阅、跨进程事件持久化、更多客户端 SDK |
 | **Planning** | 已实现原生规划（PlanStore + plan_write 写时检查点 + 压缩免疫 + 子代理隔离）+ 自动续跑 + 停滞检测 | 计划模板库；跨会话计划合并 |
 | **权限控制** | 已实现 HookDecision（allow/deny/ask）+ PermissionHook JSON 白名单 + TUI 五选项审批对话框 | 工具执行前统一 PermissionChecker，支持更细粒度规则 |
 | **Hook 系统** | 无 | PreToolUse / PostToolUse / Stop / TurnComplete 事件钩子 |

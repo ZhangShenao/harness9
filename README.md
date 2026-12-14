@@ -65,6 +65,27 @@ open build/bin/harness9.app
 
 See the [Desktop App writeup](https://zhangshenao.github.io/harness9/docs/desktop-app) for the architecture.
 
+### Web / SSE Server (frontend-backend separation)
+
+The runtime is also available as a standard HTTP/SSE service, so any web client can create, subscribe to, and cancel agent runs without Wails bindings:
+
+```bash
+# Backend (127.0.0.1:8787)
+go run ./cmd/harness9-server
+
+# Web client (Vite dev server proxies /runs and /api)
+cd web && npm install && npm run dev
+
+# No API key? Exercise the full event stream with the deterministic mock provider
+go run ./cmd/harness9-server --mock
+```
+
+Core protocol: `POST /runs` → `GET /runs/{run_id}/events` (SSE) → `POST /runs/{run_id}/cancel`. Events carry a monotonic `seq_id`; the client deduplicates by it, batches token deltas with `requestAnimationFrame`, and reconnects with `last_event_id` after a dropped connection.
+
+The macOS desktop client also bundles this console: use the sidebar “⚡ SSE 控制台” button or the `SSE` menu.
+
+See the [SSE Protocol design](https://zhangshenao.github.io/harness9/docs/sse-protocol) for the full protocol, event table, and layering.
+
 ---
 
 ## Core Features
@@ -86,6 +107,7 @@ Each feature below links to its full technical writeup on the [documentation sit
 - **[AutoDev (`/autodev`)](https://zhangshenao.github.io/harness9/docs/autodev)** — a self-hosted development loop: clarify requirements → confirm a spec → delegate to a dev sub-agent that codes, tests, and opens the PR.
 - **[MCP integration](https://zhangshenao.github.io/harness9/docs/mcp)** — connect any Model Context Protocol server via `.mcp.json`; tools appear transparently in the registry.
 - **[Web search & fetch](https://zhangshenao.github.io/harness9/docs/web-search)** — `web_search`/`web_fetch` tools with SSRF hardening, no API key required.
+- **[Decoupled SSE protocol](https://zhangshenao.github.io/harness9/docs/sse-protocol)** — standard `POST /runs` + `GET /runs/{id}/events` + `POST /runs/{id}/cancel`, normalized `ModelProvider`, event-driven `AgentEngine`, sequence-based dedup and reconnect.
 - **Standard ReAct loop** — one LLM call per turn with the full tool list; concurrent tool execution and self-healing (tool errors round-trip back to the LLM as observations, triggering automatic retries).
 - **Dual run modes** — blocking `Run` and streaming `RunStream`, sharing the same engine instance.
 

@@ -2,6 +2,8 @@
 
 harness9 Desktop 是 harness9 的 macOS 桌面客户端（一期），对标 OpenAI Codex 桌面版的产品形态：会话工作台、流式对话、人类审批、Plan/Diff 审查闭环，底层完整复用 harness9 的 Go 引擎。一期只做 Mac；技术栈为 Wails v2（Go 进程内嵌 WKWebView）+ React/TypeScript。
 
+> 2026-12 更新：桌面端保留 Wails 主工作台，并新增内置 SSE 控制台（侧栏「⚡ SSE 控制台」/菜单「SSE」）。本文“事件协议”一节描述的是 Wails 主工作台的**进程内事件**；跨客户端标准协议（9 种 `AgentEvent`、seq 回放、SSE 三接口）见 [SSE 协议设计](sse-protocol.md)。
+
 ---
 
 ## 文件结构
@@ -12,6 +14,7 @@ desktop/                            # 嵌套 Go 模块（Wails 桌面端）
 ├── wails.json                      # Wails 工程配置（产品名/版本/前端构建命令）
 ├── main.go                         # 入口：Wails 运行时装配 + 日志重定向
 ├── app.go                          # 绑定层：appservice → 前端方法 + 事件桥
+├── sse_console.go                  # 内置 SSE 控制台：启动/复用 harness9-server 子进程
 ├── build/
 │   ├── appicon.png                 # 应用图标（1024x1024）
 │   └── bin/harness9.app            # 构建产物（自签名）
@@ -35,7 +38,7 @@ internal/appservice/                # 应用服务层（核心，见下文）
 
 ## 架构：对标 Codex 的三层设计
 
-Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core，其上以 JSON-RPC app-server 协议对接多种客户端。harness9 借鉴这一分层，但一期选择更轻的进程内形态：
+Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core，其上以 JSON-RPC app-server 协议对接多种客户端。harness9 借鉴这一分层：Wails 主工作台仍采用进程内形态；2026-12 新增的 SSE 控制台则是独立的 HTTP/SSE 通道（见 [SSE 协议设计](sse-protocol.md)）。
 
 ```
 ┌─ harness9.app（Wails v2）─────────────────────────────┐
@@ -59,7 +62,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 - **`internal/appservice` 是唯一的装配事实源**。`cmd/harness9/main.go` 的装配序列（env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine）被参数化抽取，桌面端不再复制 main.go。
 - **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/harness9 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 与 GoReleaser 零感知。
-- **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等），二期平移为 JSON-RPC over stdio 的独立 app-server 进程（完整对标 Codex）时接口无需重设计。
+- **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等）。本次前后端分离已以 HTTP/SSE 独立服务落地（见 [SSE 协议设计](sse-protocol.md)）；如未来需要 JSON-RPC over stdio 的 app-server，这些 DTO 仍可直接复用。
 
 ### sharedStack 与 SessionStack
 
@@ -72,7 +75,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 ---
 
-## 事件协议
+## Wails 主工作台事件协议（进程内）
 
 `Service.SendMessage` 以单飞语义启动 `engine.RunStream`，后台 goroutine 持续泵送事件到监听者（桌面端转发为 Wails `EventsEmit("agent:event", evt)`）：
 
@@ -94,6 +97,34 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 2. **应答恰好一次且不阻塞**。`RespondApproval(id, ...)` 把决策送回引擎的 `ResponseCh`；若 run 已被取消（接收方消失），应答在 30s 超时后丢弃，goroutine 随 Service ctx 退出。
 
 前端组装规则（`store.ts`）：流式 delta 进缓冲，工具边界（tool_start / done / error）触发 flush 固化为时间线条目；打开历史会话时由 `HistoryItem` 时间线直接还原（工具调用与结果归并到同一张卡片）。
+
+> 上表是桌面端主工作台的**内部事件**，只服务于 Wails 进程内渲染。新的前后端分离标准协议使用 `task.started` / `text.delta` / `tool.started` / `tool.completed` / `model.finished` / `model.usage` / `run.completed` / `run.failed` / `run.cancelled`，通过 HTTP/SSE 提供给任意客户端，详见 [SSE 协议设计](sse-protocol.md)。
+
+---
+
+## 内置 SSE 控制台（2026-12 新增）
+
+桌面端在侧栏底部提供「⚡ SSE 控制台」按钮，菜单栏提供「SSE → 打开 SSE 控制台」。点击后：
+
+1. 启动（或复用）App 包内置的 `Contents/Resources/harness9-server`；
+2. 随机选择 `127.0.0.1` 端口并等待 `/healthz`；
+3. 在默认浏览器打开 `http://127.0.0.1:<port>/`；
+4. URL 写入 `~/.harness9/desktop/logs/sse-console.url`，服务日志写入 `sse-server.log`；
+5. App 退出时终止子进程。
+
+调试参数：
+
+```bash
+open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
+```
+
+| 参数 | 说明 |
+|------|------|
+| `--sse-console` | 启动后自动打开控制台 |
+| `--sse-mock` | 使用确定性 Mock Provider（无需 API Key） |
+| `--sse-workdir` | SSE 服务的工作目录（读取该目录 `.env`） |
+
+不传 `--sse-mock` 时使用 `<workdir>/.env` 的真实 Provider 配置。
 
 ---
 

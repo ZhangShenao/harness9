@@ -179,6 +179,9 @@ harness9/
 │   │   ├── tui_test.go              # TUI Update 逻辑单元测试（含 thinking block 测试、Shell 执行测试、truncateUTF8 测试）
 │   │   ├── cli.go                   # 交互式 CLI REPL 实现
 │   │   └── upgrade.go               # 自动升级：GitHub Releases API + SHA256 校验 + 原子替换
+│   ├── harness9-server/             # 前后端分离 HTTP/SSE 服务入口
+│   │   ├── main.go                  # 装配 Provider/Tool/Engine/Manager/HTTP Server；--mock 联调；优雅退出
+│   │   └── mock.go                  # 确定性 Mock Provider（文本→工具→最终回答，无需 API Key）
 │   ├── swebench/                    # SWE-bench Lite benchmark runner（评估真实 Issue 修复能力）
 │   │   ├── main.go                  # CLI 入口：--dataset / --work-dir / --instance 等 flag；--mode export 分发官方提交物导出
 │   │   ├── dataset.go               # SWE-bench 数据集加载与实例解析（HuggingFace JSON）
@@ -195,6 +198,7 @@ harness9/
 │   ├── wails.json                   # Wails 工程配置（产品名/版本/前端构建命令）
 │   ├── main.go                      # 入口：Wails 运行时装配 + stdlib log 重定向到 ~/.harness9/desktop/logs/
 │   ├── app.go                       # 绑定层：appservice → 前端绑定方法 + agent:event 事件桥 + 关窗确认
+│   ├── sse_console.go               # 内置 SSE 控制台：启动/复用 harness9-server 子进程，菜单/前端按钮打开浏览器
 │   ├── build/appicon.png            # 应用图标（1024x1024）
 │   └── frontend/                    # React + TypeScript + Vite（深色工作台，中文 UI）
 │       └── src/
@@ -202,6 +206,12 @@ harness9/
 │           ├── store.ts             # zustand 全局状态 + 事件装配（对标 TUI handleEvent）
 │           ├── App.tsx              # 布局骨架：loading → welcome（选 workDir）→ ready（三栏）
 │           └── components/          # Sidebar / Chat / Composer / ApprovalModal / RightPanel / SettingsDialog / Welcome
+├── web/                             # 前后端分离 Web 客户端（React + TypeScript + Vite）
+│   ├── src/lib/sse.ts               # EventSource 订阅、终止关闭、指数退避重连、last_event_id 续传
+│   ├── src/lib/dedup.ts             # seq_id 去重
+│   ├── src/lib/rafBuffer.ts         # requestAnimationFrame 合批 token
+│   ├── src/hooks/useAgentRun.ts     # AgentEvent → 消息/工具/时间线状态机
+│   └── src/components/              # Header / ChatView / MessageBubble / ProcessPanel / Composer / EmptyState
 ├── internal/
 │   ├── appservice/                  # 应用服务层 — 对标 Codex app-server 的装配与运行时服务（桌面端事实源）
 │   │   ├── service.go               # Service：会话 CRUD/标题、SendMessage 单飞、Interrupt/Compact、查询接口
@@ -210,6 +220,11 @@ harness9/
 │   │   ├── diff.go                  # GetSessionDiff：git status/diff HEAD 采集（fail-soft）
 │   │   ├── settings.go              # ~/.harness9/desktop/settings.json 读写 + 权限模式互转
 │   │   └── service_test.go          # 服务层单元测试（含审批并发/白名单持久化/diff/settings）
+│   ├── agentevent/                  # 标准 AgentEvent 协议（9 种事件 + 载荷 + JSON 契约）
+│   ├── modelprovider/               # ModelProvider 归一化层（屏蔽 OpenAI/Anthropic 流式差异）
+│   ├── agentengine/                 # 事件驱动 AgentEngine（ReAct Loop + 工具并发 + 唯一终态保证）
+│   ├── runs/                        # run 生命周期、seq_id 分配、事件日志回放、取消与淘汰
+│   ├── httpapi/                     # POST /runs + GET /runs/{id}/events + POST /runs/{id}/cancel
 │   ├── engine/                      # Agent 核心引擎 — 标准 ReAct 主循环（按职责拆分为多个文件）
 │   │   ├── agent_loop.go            # 引擎结构 + NewAgentEngine + emitter 定义 + 阻塞式 Run + runLoop 阶段编排器
 │   │   ├── options.go               # With* 函数式配置选项 + 运行期 SetSession + PromptBuilder 接口
@@ -412,6 +427,7 @@ harness9/
 │   │   ├── shell-execution.md       # Shell 执行功能：! 前缀、异步机制、LLM 上下文注入、截断策略
 │   │   ├── long-term-memory.md      # Long-Term Memory：跨会话记忆、存储 schema、MEMORY.md、三路触发、冲突/强化机制
 │   │   ├── eval.md                  # 测试·评估·可观测体系：Test/Eval/Observability 完整体系、ScriptedProvider、黄金数据集、OTEL 链路追踪、Langfuse 接入
+│   │   ├── sse-protocol.md          # SSE 协议设计：三接口、9 种 AgentEvent、seq 回放、ModelProvider/AgentEngine 分层、前端 EventSource/rAF
 │   │   └── web_search.md            # 网页搜索与抓取：web_search/web_fetch 工具、SSRF 防护、HTML→Markdown 管线、DuckDuckGo 后端、当前日期注入
 │   └── core-features-en/            # docs/核心功能/ 的英文镜像，文件名一一对应，官网英文 locale 唯一信息源
 ├── website/                          # 官网（VitePress，中英双语）
@@ -481,8 +497,10 @@ harness9/
 | **cmd/harness9** | 主入口：TTY 自动检测选择 TUI / CLI；`--help` / `--version` flag；`upgrade` 子命令；初始化 Memory Manager + SummarizationCompactor + Session + OffloadHook + FilePlanWriter + HookRegistry | ✅ |
 | **tui** | 全屏 TUI（Bubbletea）：WelcomeBanner + 对话页双 Phase、Spinner 动词轮换、内置命令 Tab 补全 + Skills 补全、Markdown 渲染、会话管理、状态栏 token 用量实时展示（颜色告警）+ 压缩通知 + 计划渲染 + autoExecuting 自动续跑（plan_write 成功激活，停滞 3 次放弃，取消即停）；ToolResultData 携带引擎侧精确耗时；Thinking 块流式渲染（EventThinkingDelta → 深灰 │ 前缀行，flushPendingThinking 在工具/正文边界自动关闭）；Shell 执行模式（`!` 前缀 → dispatchShellCommand → tea.Cmd 异步 → shellResultMsg → pendingShellOutput 注入 LLM 上下文） | ✅ |
 | **engine** | 标准 ReAct 主循环（按职责拆分：agent_loop.go 编排器 + loop_phases.go 阶段方法 + options/retry/history/nudge/tools_exec 子模块），阻塞 + 流式双模式，并发工具调度，Session/Compactor 集成，EventTokenUpdate / EventCompaction / EventToolResult（ToolResultData）/ EventThinkingDelta 事件，WithContextWindow 选项，双档 LLM 重试（默认/网络预算），原生规划集成（PlanStore 跨会话持久化 + plan_write 写时检查点 + 每轮活跃 Plan 原样注入发送视图，Compactor 零改动），Compact 写回失败自动回滚，WithMemoryNudge（每 N 轮向防御性副本注入长期记忆提示，不持久化），WithStallNudge（连续 N 轮无进展工具（edit_file/write_file）调用时注入一次停滞提示打断空转，防御性副本，不持久化），provider 空响应防御（转为可重试错误而非 panic） | ✅ |
-| **desktop** | macOS 桌面客户端（Wails v2 嵌套 Go 模块 + React/TS 前端）：`app.go` 薄绑定层（appservice 方法暴露 + agent:event 事件桥 + 运行中关窗确认 + 日志重定向）；前端工作台（会话侧栏/流式对话/审批弹窗/Plan-Diff 面板/斜杠补全/设置页）；`wails build` 产出自签名 .app；对主模块 CI/GoReleaser 零侵入 | ✅ |
+| **desktop** | macOS 桌面客户端（Wails v2 嵌套 Go 模块 + React/TS 前端）：`app.go` 薄绑定层（appservice 方法暴露 + agent:event 事件桥 + 运行中关窗确认 + 日志重定向）；前端工作台（会话侧栏/流式对话/审批弹窗/Plan-Diff 面板/斜杠补全/设置页）；`sse_console.go` 启动内置 `harness9-server` 子进程并通过菜单/侧栏按钮打开新 SSE 控制台；`wails build` 产出自签名 .app；对主模块 CI/GoReleaser 零侵入 | ✅ |
 | **appservice** | 应用服务层（对标 Codex app-server 的分层接缝）：sharedStack（跨会话共享 provider/沙箱/数据库/LTM/MCP）+ SessionStack（会话级栈重建）；SendMessage 单飞 + 事件泵（审批入队不阻塞）；审批桥（五选项语义 + 白名单持久化移植）；会话 CRUD + title；git diff 采集；桌面设置持久化；DTO 全量可序列化（二期可平移为 JSON-RPC app-server） | ✅ |
+| **agentevent / modelprovider / agentengine / runs / httpapi** | 前后端分离 SSE 栈：9 种标准 `AgentEvent`；ModelProvider 归一化厂商流式差异；事件驱动 AgentEngine（唯一终态保证）；runs 分配 seq_id、回放事件、取消与淘汰；HTTP 层暴露 `POST /runs`、`GET /runs/{id}/events`、`POST /runs/{id}/cancel`，支持 Last-Event-ID 断点续传 | ✅ |
+| **harness9-server / web** | 独立 SSE 服务入口（含 `--mock` 联调模式）+ React/TypeScript/Vite Web 客户端：EventSource 订阅、seq_id 去重、rAF 合批、指数退避重连、执行过程时间线 | ✅ |
 | **hooks** | 文件系统能力：ToolHook 接口 + HookRegistry（洋葱模型）；OffloadHook（超大输出 offload 到 `~/.harness9/tool_results/`，fail-open）；FilePlanWriter（执行计划持久化为 markdown，git 项目写入 workDir/.harness9/plans/） | ✅ |
 | **planning** | Plan 是 Agent 原生能力：PlanStore（Session 级，线程安全，全量替换）、PlanItem/PlanStatus 状态机（pending/in_progress/completed/cancelled）、FormatPlan（活跃条目原样注入文本）、PlanWriter 接口（解耦 PlanWriteTool 与 FilePlanWriter）；plan_write 工具（tools 包）承担防作弊校验 | ✅ |
 | **subagent** | Sub-Agent 子代理委派：SubAgentDefinition（ResolveTools 白名单∩全集-黑名单-task）、Registry（编程式 + `.harness9/agents/*.md` 文件式定义）、Runner（构建隔离子引擎 + RunStream + 桥接审批与进度）、TaskTool（task 工具，前台/后台双模式）、TaskTracker（后台任务单一事实源）；内置 general-purpose 通用子代理（继承父全部可用工具与模型）；防递归 + 权限不扩权 + 上下文隔离 + Plan 双向隔离（每次委派构造独立 PlanStore + 独立 plan_write 实例，子代理拥有原生规划能力） | ✅ |
@@ -535,6 +553,12 @@ go build ./cmd/harness9
 
 # 启动（TTY 自动进入 TUI 模式，管道/CI 环境退回 CLI REPL）
 go run ./cmd/harness9
+
+# 前后端分离 SSE 服务（默认 127.0.0.1:8787）
+go run ./cmd/harness9-server
+
+# Web 客户端开发（Vite 代理 /runs 与 /api）
+cd web && npm install && npm run dev
 ```
 
 > `engine.Run`（阻塞模式）和 `engine.RunStream`（流式模式）作为内部 API 供 TUI/CLI 调用。

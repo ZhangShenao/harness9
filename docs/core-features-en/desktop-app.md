@@ -2,6 +2,8 @@
 
 harness9 Desktop is the macOS desktop client of harness9 (phase 1), benchmarked against the OpenAI Codex desktop app: a session workspace, streaming conversation, human approvals, and a Plan/Diff review loop — all on top of the same Go engine. Phase 1 is macOS-only; the stack is Wails v2 (Go embedding WKWebView in-process) + React/TypeScript.
 
+> 2026-12 update: the desktop app keeps the Wails workspace and now also bundles an SSE console (sidebar “⚡ SSE 控制台” / `SSE` menu). The “Event Protocol” section below describes the **in-process Wails events**; the cross-client standard protocol (nine `AgentEvent` types, seq replay, three SSE endpoints) is documented in [SSE Protocol Design](sse-protocol.md).
+
 ---
 
 ## File Layout
@@ -12,6 +14,7 @@ desktop/                            # Nested Go module (Wails desktop app)
 ├── wails.json                      # Wails project config (product name/version/frontend build)
 ├── main.go                         # Entry: Wails runtime assembly + log redirection
 ├── app.go                          # Binding layer: appservice → frontend methods + event bridge
+├── sse_console.go                  # Bundled SSE console: start/reuse the harness9-server child
 ├── build/
 │   ├── appicon.png                 # App icon (1024x1024)
 │   └── bin/harness9.app            # Build artifact (ad-hoc signed)
@@ -35,7 +38,7 @@ internal/appservice/                # Application service layer (core, see below
 
 ## Architecture: the Codex-style Three Layers
 
-Codex's product line (CLI / IDE extension / macOS app) shares one Rust core, with a JSON-RPC app-server protocol on top serving multiple clients. harness9 adopts the same layering, but phase 1 picks the lighter in-process form:
+Codex's product line (CLI / IDE extension / macOS app) shares one Rust core, with a JSON-RPC app-server protocol on top serving multiple clients. harness9 adopts the same layering: the Wails workspace remains in-process, while the SSE console added in 2026-12 uses an independent HTTP/SSE channel (see [SSE Protocol Design](sse-protocol.md)).
 
 ```
 ┌─ harness9.app (Wails v2) ─────────────────────────────┐
@@ -59,7 +62,7 @@ Key decisions:
 
 - **`internal/appservice` is the single source of assembly truth.** The assembly sequence in `cmd/harness9/main.go` (env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine) is parameterized and extracted; the desktop app no longer duplicates main.go.
 - **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/harness9 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI and GoReleaser are untouched.
-- **DTO first.** Every service-layer data structure crossing the boundary is JSON-serializable (`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult`…). When phase 2 moves the service into a standalone JSON-RPC-over-stdio app-server process (the full Codex shape), the interface carries over without redesign.
+- **DTO first.** Every service-layer data structure crossing the boundary is JSON-serializable (`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult`…). The 2026-12 frontend/backend split already shipped as a standalone HTTP/SSE service (see [SSE Protocol Design](sse-protocol.md)); a future JSON-RPC-over-stdio app-server can reuse the same DTOs.
 
 ### sharedStack vs SessionStack
 
@@ -72,7 +75,7 @@ Rebuilding the whole session stack is deliberate: OffloadHook / FilePlanWriter /
 
 ---
 
-## Event Protocol
+## Wails Workspace Event Protocol (in-process)
 
 `Service.SendMessage` starts `engine.RunStream` with single-flight semantics; a background goroutine pumps events to the listener (forwarded by the desktop app as Wails `EventsEmit("agent:event", evt)`):
 
@@ -94,6 +97,34 @@ Two concurrency decisions that differ from the TUI:
 2. **Exactly-once, non-blocking responses.** `RespondApproval(id, ...)` delivers the decision to the engine's `ResponseCh`; if the run was already cancelled (receiver gone), the response is dropped after a 30s timeout and the goroutine exits with the Service context.
 
 Frontend assembly rules (`store.ts`): streaming deltas accumulate into buffers; tool boundaries (tool_start / done / error) flush them into timeline entries. Opening a historical session renders directly from the `HistoryItem` timeline (tool calls and results merged into one card).
+
+> The table above is the desktop workspace's **internal event model**. The new decoupled protocol uses `task.started` / `text.delta` / `tool.started` / `tool.completed` / `model.finished` / `model.usage` / `run.completed` / `run.failed` / `run.cancelled` over HTTP/SSE; see [SSE Protocol Design](sse-protocol.md).
+
+---
+
+## Bundled SSE Console (added 2026-12)
+
+The sidebar has a “⚡ SSE 控制台” button and the menu bar has `SSE → 打开 SSE 控制台`. Clicking either entry:
+
+1. starts (or reuses) the bundled `Contents/Resources/harness9-server`;
+2. picks a random `127.0.0.1` port and waits for `/healthz`;
+3. opens `http://127.0.0.1:<port>/` in the default browser;
+4. writes the URL to `~/.harness9/desktop/logs/sse-console.url` and logs to `sse-server.log`;
+5. terminates the child process when the app exits.
+
+Debug flags:
+
+```bash
+open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
+```
+
+| Flag | Meaning |
+|------|---------|
+| `--sse-console` | open the console automatically on launch |
+| `--sse-mock` | use the deterministic mock provider (no API key) |
+| `--sse-workdir` | working directory for the SSE server (loads its `.env`) |
+
+Without `--sse-mock`, the real provider configuration from `<workdir>/.env` is used.
 
 ---
 

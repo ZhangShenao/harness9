@@ -23,6 +23,7 @@ const CORE_ORDER = [
   'tui',
   'shell-execution',
   'agent-loop',
+  'sse-protocol',
   'tool-calling',
   'context-engineering',
   'long-term-memory',

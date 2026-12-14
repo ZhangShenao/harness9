@@ -65,6 +65,27 @@ open build/bin/harness9.app
 
 架构详解见 [Desktop App 技术方案](https://zhangshenao.github.io/harness9/zh/docs/desktop-app)。
 
+### Web / SSE 服务（前后端分离）
+
+Agent 运行时同时以标准 HTTP/SSE 服务提供，任何 Web 客户端都可以在不依赖 Wails 绑定的情况下创建、订阅与取消任务：
+
+```bash
+# 后端（127.0.0.1:8787）
+go run ./cmd/harness9-server
+
+# Web 客户端（Vite dev server 代理 /runs 与 /api）
+cd web && npm install && npm run dev
+
+# 没有 API Key？用确定性 Mock Provider 联调完整事件流
+go run ./cmd/harness9-server --mock
+```
+
+核心协议：`POST /runs` → `GET /runs/{run_id}/events`（SSE）→ `POST /runs/{run_id}/cancel`。事件携带单调递增的 `seq_id`；客户端据此去重，用 `requestAnimationFrame` 合批 token 增量，断线后通过 `last_event_id` 精确续传。
+
+macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」按钮或菜单「SSE」即可打开。
+
+协议、事件表与分层设计见 [SSE 协议设计](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)。
+
 ---
 
 ## 核心特性
@@ -86,6 +107,7 @@ open build/bin/harness9.app
 - **[AutoDev（`/autodev`）](https://zhangshenao.github.io/harness9/zh/docs/autodev)** —— 自举开发闭环：需求澄清 → Spec 确认 → 委派 dev sub-agent 编码、测试、创建 PR。
 - **[MCP 工具集成](https://zhangshenao.github.io/harness9/zh/docs/mcp)** —— 通过 `.mcp.json` 接入任意 Model Context Protocol Server，工具透明注入注册表。
 - **[网页搜索与抓取](https://zhangshenao.github.io/harness9/zh/docs/web-search)** —— `web_search`/`web_fetch` 工具内置 SSRF 防护，无需任何 API Key。
+- **[前后端分离 SSE 协议](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)** —— 标准 `POST /runs` + `GET /runs/{id}/events` + `POST /runs/{id}/cancel`，ModelProvider 归一化，AgentEngine 事件驱动，按 seq 去重与断线续传。
 - **标准 ReAct 循环** —— 每个 Turn 携带完整工具列表调用一次 LLM；并发工具执行 + 自愈能力（工具错误原样回传给 LLM，触发自动重试）。
 - **双运行模式** —— 阻塞式 `Run` 与流式 `RunStream` 共享同一引擎实例。
 
