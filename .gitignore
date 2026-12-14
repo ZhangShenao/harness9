@@ -2,6 +2,7 @@
 .env
 # 编译产物：必须用前导 / 锚定到仓库根，避免误伤 cmd/harness9 目录
 /harness9
+/harness9-server
 # GoReleaser 构建输出目录
 dist/
 
@@ -72,3 +73,7 @@ desktop/build/bin/
 
 # wails 绑定生成阶段的临时产物
 desktop/desktop
+
+# 前后端分离 Web 客户端（React + Vite）
+web/node_modules/
+web/dist/
