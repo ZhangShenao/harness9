@@ -184,15 +184,15 @@ func TestRunEmitsStandardEventSequence(t *testing.T) {
 	}
 	toolStarted := events[5].Data.(agentevent.ToolStartedData)
 	if toolStarted.Name != "read_file" || string(toolStarted.Arguments) != `{"path":"a.txt"}` {
-		t.Errorf("tool.started 载荷错误: %+v", toolStarted)
+		t.Errorf("tool.started 载荷错误：%+v", toolStarted)
 	}
 	toolDone := events[6].Data.(agentevent.ToolCompletedData)
 	if toolDone.Output != "hello" || toolDone.IsError || toolDone.ToolCallID != "call_1" {
-		t.Errorf("tool.completed 载荷错误: %+v", toolDone)
+		t.Errorf("tool.completed 载荷错误：%+v", toolDone)
 	}
 	completed := events[len(events)-1].Data.(agentevent.RunCompletedData)
 	if completed.Turns != 2 || completed.Output != "完成" {
-		t.Errorf("run.completed 载荷错误: %+v", completed)
+		t.Errorf("run.completed 载荷错误：%+v", completed)
 	}
 
 	// 终止事件必须恰好一个。
@@ -249,7 +249,7 @@ func TestRunModelErrorEmitsRunFailed(t *testing.T) {
 		t.Fatalf("最后一个事件 = %s, want run.failed", last.Type)
 	}
 	if data, ok := last.Data.(agentevent.RunFailedData); !ok || data.Code != "model_error" {
-		t.Fatalf("run.failed 载荷错误: %+v", last.Data)
+		t.Fatalf("run.failed 载荷错误：%+v", last.Data)
 	}
 }
 
@@ -315,10 +315,10 @@ func TestBuildMessagesFiltersHistory(t *testing.T) {
 		t.Fatalf("消息数量 = %d, want 4: %+v", len(messages), messages)
 	}
 	if messages[0].Role != schema.RoleSystem || messages[0].Content != "sys" {
-		t.Errorf("system 消息错误: %+v", messages[0])
+		t.Errorf("system 消息错误：%+v", messages[0])
 	}
 	if messages[3].Content != "新问题" {
-		t.Errorf("末尾 user 消息错误: %+v", messages[3])
+		t.Errorf("末尾 user 消息错误：%+v", messages[3])
 	}
 }
 
@@ -338,7 +338,7 @@ func TestRunPanicProducesSingleRunFailed(t *testing.T) {
 	}
 	data, ok := events[1].Data.(agentevent.RunFailedData)
 	if !ok || data.Code != "panic" {
-		t.Fatalf("run.failed 载荷错误: %+v", events[1].Data)
+		t.Fatalf("run.failed 载荷错误：%+v", events[1].Data)
 	}
 	terminal := 0
 	for _, ev := range events {

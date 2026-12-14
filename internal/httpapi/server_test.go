@@ -189,7 +189,7 @@ func TestCreateAndSubscribeLifecycle(t *testing.T) {
 		t.Fatalf("解析 run 快照: %v", err)
 	}
 	if snap.Status != runs.StatusCompleted || snap.LastSeqID != 4 {
-		t.Fatalf("run 快照错误: %+v", snap)
+		t.Fatalf("run 快照错误：%+v", snap)
 	}
 	if snap.Model != "test" {
 		t.Errorf("未显式传 model 时快照应记录服务端模型，got %q", snap.Model)
@@ -225,7 +225,7 @@ func TestResumeFromLastEventIDAndQuery(t *testing.T) {
 	}
 	frames := readSSEFrames(t, resp)
 	if len(frames) != 2 || frames[0].Data.SeqID != 4 || frames[1].Data.SeqID != 5 {
-		t.Fatalf("Header 续传错误: %+v", frames)
+		t.Fatalf("Header 续传错误：%+v", frames)
 	}
 
 	// Query 断点续传：只要 seq 4、5。
@@ -234,7 +234,7 @@ func TestResumeFromLastEventIDAndQuery(t *testing.T) {
 		t.Fatalf("GET events with query: %v", err)
 	}
 	if frames = readSSEFrames(t, resp); len(frames) != 2 || frames[0].Data.SeqID != 4 {
-		t.Fatalf("Query 续传错误: %+v", frames)
+		t.Fatalf("Query 续传错误：%+v", frames)
 	}
 
 	// Header 与 query 同时存在时取较大值。
@@ -245,7 +245,7 @@ func TestResumeFromLastEventIDAndQuery(t *testing.T) {
 		t.Fatalf("GET events mixed: %v", err)
 	}
 	if frames = readSSEFrames(t, resp); len(frames) != 1 || frames[0].Data.SeqID != 5 {
-		t.Fatalf("混合游标续传错误: %+v", frames)
+		t.Fatalf("混合游标续传错误：%+v", frames)
 	}
 }
 
@@ -289,7 +289,7 @@ func TestCancelRun(t *testing.T) {
 	}
 	frames := readSSEFrames(t, resp)
 	if len(frames) < 2 {
-		t.Fatalf("取消后事件不足: %+v", frames)
+		t.Fatalf("取消后事件不足：%+v", frames)
 	}
 	last := frames[len(frames)-1]
 	if last.Type != string(agentevent.RunCancelled) {
@@ -442,11 +442,11 @@ func TestInfoAndHealth(t *testing.T) {
 		t.Fatalf("解析 info: %v", err)
 	}
 	if info["model"] != "m" || info["version"] != "v9" {
-		t.Errorf("info 错误: %+v", info)
+		t.Errorf("info 错误：%+v", info)
 	}
 	types, ok := info["event_types"].([]any)
 	if !ok || len(types) != 9 {
-		t.Errorf("event_types 数量错误: %+v", info["event_types"])
+		t.Errorf("event_types 数量错误：%+v", info["event_types"])
 	}
 
 	resp, err = ts.client.Get(ts.http.URL + "/healthz")

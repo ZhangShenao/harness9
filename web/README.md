@@ -1,4 +1,4 @@
-# harness9 Web（SSE Console）
+# harness9 Web (SSE Console)
 
 标准前后端分离的 Agent 客户端：React 18 + TypeScript + Vite。
 
@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:5173 。Vite 会把 `/runs`、`/api`、`/healthz` 代理到 `127.0.0.1:8787`。
+打开 http://localhost:5173。Vite 会把 `/runs`、`/api`、`/healthz` 代理到 `127.0.0.1:8787`。
 
 ## 生产构建
 

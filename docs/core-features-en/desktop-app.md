@@ -2,7 +2,7 @@
 
 harness9 Desktop is the macOS desktop client of harness9 (phase 1), benchmarked against the OpenAI Codex desktop app: a session workspace, streaming conversation, human approvals, and a Plan/Diff review loop — all on top of the same Go engine. Phase 1 is macOS-only; the stack is Wails v2 (Go embedding WKWebView in-process) + React/TypeScript.
 
-> 2026-12 update: the desktop app keeps the Wails workspace and now also bundles an SSE console (sidebar “⚡ SSE 控制台” / `SSE` menu). The “Event Protocol” section below describes the **in-process Wails events**; the cross-client standard protocol (nine `AgentEvent` types, seq replay, three SSE endpoints) is documented in [SSE Protocol Design](sse-protocol.md).
+> 2026-12 update: the desktop app keeps the Wails workspace and now also bundles an SSE console (sidebar“⚡ SSE 控制台” / `SSE` menu). The “Event Protocol” section below describes the **in-process Wails events**; the cross-client standard protocol (nine `AgentEvent` types, seq replay, three SSE endpoints) is documented in [SSE Protocol Design](sse-protocol.md).
 
 ---
 
@@ -104,7 +104,7 @@ Frontend assembly rules (`store.ts`): streaming deltas accumulate into buffers; 
 
 ## Bundled SSE Console (added 2026-12)
 
-The sidebar has a “⚡ SSE 控制台” button and the menu bar has `SSE → 打开 SSE 控制台`. Clicking either entry:
+The sidebar has a“⚡ SSE 控制台”button and the menu bar has `SSE → 打开 SSE 控制台`. Clicking either entry:
 
 1. starts (or reuses) the bundled `Contents/Resources/harness9-server`;
 2. picks a random `127.0.0.1` port and waits for `/healthz`;

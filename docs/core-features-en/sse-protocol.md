@@ -600,7 +600,7 @@ harness9.app/Contents/Resources/
 └── web/
 ```
 
-The sidebar “⚡ SSE 控制台” button and `SSE → 打开 SSE 控制台` menu start (or reuse) the child server on a random loopback port, wait for `/healthz`, then open the browser. The URL is written to `sse-console.url`; logs go to `sse-server.log`; the child is terminated on app exit.
+The sidebar“⚡ SSE 控制台”button and `SSE → 打开 SSE 控制台` menu start (or reuse) the child server on a random loopback port, wait for `/healthz`, then open the browser. The URL is written to `sse-console.url`; logs go to `sse-server.log`; the child is terminated on app exit.
 
 Flags: `--sse-console`, `--sse-mock`, `--sse-workdir`. Without `--sse-mock`, the server loads `<workdir>/.env` (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`, …).
 

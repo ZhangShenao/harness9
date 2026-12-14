@@ -441,7 +441,7 @@ modelprovider.Adapter
         │
         ├── EventTextDelta
         ├── EventThinkingDelta
-        ├── EventFinished  （完整 Message + Usage）
+        ├── EventFinished（完整 Message + Usage）
         └── EventError
         │
         ▼

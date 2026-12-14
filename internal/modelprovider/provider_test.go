@@ -59,16 +59,16 @@ func TestAdapterMapsTextThinkingDoneAndUsage(t *testing.T) {
 		t.Fatalf("事件数量 = %d, want 4: %+v", len(events), events)
 	}
 	if events[0].Type != EventThinkingDelta || events[0].Text != "思考" {
-		t.Errorf("thinking 事件错误: %+v", events[0])
+		t.Errorf("thinking 事件错误：%+v", events[0])
 	}
 	if events[1].Text+events[2].Text != "你好" {
-		t.Errorf("正文增量错误: %+v", events)
+		t.Errorf("正文增量错误：%+v", events)
 	}
 	if events[3].Type != EventFinished {
 		t.Fatalf("最后一个事件 = %s, want finished", events[3].Type)
 	}
 	if events[3].Usage != usage {
-		t.Errorf("Usage 未透传: %+v", events[3].Usage)
+		t.Errorf("Usage 未透传：%+v", events[3].Usage)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestAdapterMapsErrorChunk(t *testing.T) {
 	}
 	events := collect(t, stream)
 	if len(events) != 1 || events[0].Type != EventError {
-		t.Fatalf("want 单个 error 事件, got %+v", events)
+		t.Fatalf("want 单个 error 事件，got %+v", events)
 	}
 	if !strings.Contains(events[0].Error(), "boom") {
 		t.Errorf("错误文本丢失: %q", events[0].Error())

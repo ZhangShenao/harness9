@@ -82,7 +82,7 @@ go run ./cmd/harness9-server --mock
 
 Core protocol: `POST /runs` → `GET /runs/{run_id}/events` (SSE) → `POST /runs/{run_id}/cancel`. Events carry a monotonic `seq_id`; the client deduplicates by it, batches token deltas with `requestAnimationFrame`, and reconnects with `last_event_id` after a dropped connection.
 
-The macOS desktop client also bundles this console: use the sidebar “⚡ SSE 控制台” button or the `SSE` menu.
+The macOS desktop client also bundles this console: use the sidebar“⚡ SSE 控制台”button or the `SSE` menu.
 
 See the [SSE Protocol design](https://zhangshenao.github.io/harness9/docs/sse-protocol) for the full protocol, event table, and layering.
 

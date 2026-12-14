@@ -61,7 +61,7 @@ func TestCreateAssignsRunIDAndSeq(t *testing.T) {
 	}
 	snap := run.Snapshot()
 	if snap.Status != StatusCompleted || snap.LastSeqID != 4 || snap.EventCount != 4 {
-		t.Fatalf("快照错误: %+v", snap)
+		t.Fatalf("快照错误：%+v", snap)
 	}
 	if snap.FinishedAt == nil {
 		t.Error("终态 run 缺少 finished_at")
@@ -89,7 +89,7 @@ func TestStreamReplaysFromLastSeq(t *testing.T) {
 		t.Fatalf("断点续传事件数 = %d, want 2: %+v", len(replay), replay)
 	}
 	if replay[0].SeqID != 5 || replay[1].SeqID != 6 {
-		t.Errorf("断点续传 seq 错误: %d, %d", replay[0].SeqID, replay[1].SeqID)
+		t.Errorf("断点续传 seq 错误：%d, %d", replay[0].SeqID, replay[1].SeqID)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestStreamLateSubscriberReceivesAllEvents(t *testing.T) {
 	close(release)
 	events := collectRun(t, run, 0)
 	if len(events) != 2 || events[0].Type != agentevent.TaskStarted || events[1].Type != agentevent.RunCompleted {
-		t.Fatalf("晚订阅回放错误: %+v", events)
+		t.Fatalf("晚订阅回放错误：%+v", events)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestCreateDetachesRequestContext(t *testing.T) {
 	}
 	events := collectRun(t, run, 0)
 	if events[len(events)-1].Type != agentevent.RunCompleted {
-		t.Fatalf("任务未正常完成: %+v", events)
+		t.Fatalf("任务未正常完成：%+v", events)
 	}
 }
 
@@ -205,7 +205,7 @@ func TestConcurrentSubscribers(t *testing.T) {
 			defer wg.Done()
 			events := collectRun(t, run, 0)
 			if len(events) != 51 {
-				t.Errorf("订阅者收到 %d 个事件, want 51", len(events))
+				t.Errorf("订阅者收到 %d 个事件，want 51", len(events))
 			}
 		}()
 	}
@@ -234,9 +234,9 @@ func TestEventBufferOverflowEmitsRunFailed(t *testing.T) {
 	}
 	data, ok := last.Data.(agentevent.RunFailedData)
 	if !ok || data.Code != "event_buffer_overflow" {
-		t.Fatalf("run.failed 载荷错误: %+v", last.Data)
+		t.Fatalf("run.failed 载荷错误：%+v", last.Data)
 	}
 	if snap := run.Snapshot(); snap.Status != StatusFailed || snap.LastSeqID != 3 {
-		t.Fatalf("快照错误: %+v", snap)
+		t.Fatalf("快照错误：%+v", snap)
 	}
 }
