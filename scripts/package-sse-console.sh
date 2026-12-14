@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 把新的前后端分离 SSE 控制台打入 macOS App 包：
-#   Contents/Resources/harness9-server  （SSE 服务）
+#   Contents/Resources/harness9-server（SSE 服务）
 #   Contents/Resources/web/             （React 构建产物）
 #
 # 用法：
