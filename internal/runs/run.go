@@ -100,7 +100,15 @@ func (r *Run) Prompt() string { return r.prompt }
 // tool.completed。终态之后的事件一律丢弃，保证 seq 连续且终止事件唯一。
 func (r *Run) Emit(ev agentevent.Event) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	// 溢出收尾需要在释放锁之后取消底层执行：cancel 会让引擎 goroutine
+	// 停止调用并尝试 Emit，此时不能再持有 r.mu。
+	var cancelAfterUnlock context.CancelFunc
+	defer func() {
+		r.mu.Unlock()
+		if cancelAfterUnlock != nil {
+			cancelAfterUnlock()
+		}
+	}()
 	if r.closed || r.status.Terminal() {
 		return
 	}
@@ -111,6 +119,7 @@ func (r *Run) Emit(ev agentevent.Event) {
 	// 事件缓冲区有界，防止异常长任务无限占用内存。
 	// 溢出时用一个终止事件收尾，让订阅者得到明确结果。
 	if r.maxEvents > 0 && len(r.events) >= r.maxEvents && !ev.Type.Terminal() {
+		cancelAfterUnlock = r.cancel
 		ev = agentevent.Event{
 			Type: agentevent.RunFailed,
 			Turn: ev.Turn,

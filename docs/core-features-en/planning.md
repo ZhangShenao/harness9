@@ -319,4 +319,4 @@ Planning is fully automatic with no confirmation gate: the agent plans and then 
 ## Tests and Evaluation
 
 - **Unit tests**: `planning/plan_test.go` (write/read, snapshot isolation, FormatPlan, ActiveCount, concurrency), `tools/plan_write_test.go` (anti-cheat rules, read mode, PlanWriter invocation), `engine` (checkpoint ordering, post-compaction injection with view isolation, restore injection, skip when inactive), `memory` (GetPlan/SavePlan persistence + cross-session isolation), `subagent` (child plan writes never affect the parent store)
-- **Golden dataset** (24 cases): planning × 5 (plan generated / explore-then-plan / plan-then-execute / exploration only / no plan for simple tasks) + compaction × 4 (including plan_survives compaction immunity)
+- **Golden dataset** (29 cases; this module covers): planning × 5 (plan generated / explore-then-plan / plan-then-execute / exploration only / no plan for simple tasks) + compaction × 4 (including plan_survives compaction immunity)

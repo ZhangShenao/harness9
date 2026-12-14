@@ -472,7 +472,7 @@ Key behavior:
 
 `Stream(ctx, afterSeq)` finds the first event with `SeqID > afterSeq`, sends the current batch, returns if closed, otherwise waits for `notify` or ctx.
 
-Retention: 100 runs by default, 100,000 events per run. Overflow emits `run.failed(code=event_buffer_overflow)`. Eviction removes the oldest terminal runs; open subscribers are unaffected, and old run IDs become 404.
+Retention: 100 runs by default, 100,000 events per run. Overflow emits `run.failed(code=event_buffer_overflow)` **and cancels the runner context** so no further model/tool work continues. Eviction removes the oldest terminal runs; open subscribers are unaffected, and old run IDs become 404.
 
 ### 6.4 httpapi
 
@@ -519,7 +519,7 @@ Backoff: 1s → 2s → 4s → 8s → 15s, with 0–250ms jitter. The next URL in
 
 ### 7.5 State assembly
 
-`useAgentRun` maps events into messages, streaming content, tool cards, timeline, usage, `firstSeq`/`seq`, stream status, and errors.
+`useAgentRun` maps events into messages, streaming content, tool cards, timeline, usage, `firstSeq`/`seq`, stream status, and errors. It also invalidates an in-flight `createRun` response on reset (cancelling the orphaned run), and bounds outgoing history to the server limits: the latest 200 messages, 45,000 chars per message, and a 300,000-char budget.
 
 ### 7.6 seq display
 
@@ -541,7 +541,7 @@ Backoff: 1s → 2s → 4s → 8s → 15s, with 0–250ms jitter. The next URL in
 | Model error | stop | `run.failed(model_error)` | error banner |
 | MaxTurns exceeded | stop | `run.failed(max_turns_exceeded)` | error banner |
 | Engine panic | recover | `run.failed(panic)` | error banner |
-| Event buffer overflow | synthesize failure | `run.failed(event_buffer_overflow)` | error banner |
+| Event buffer overflow | synthesize failure + cancel runner | `run.failed(event_buffer_overflow)` | error banner |
 | Client disconnect | run continues | none | reconnect and replay |
 | Server restart | runs lost | connection closes | 404 / error |
 | Duplicate replay | send `seq > after` | normal | dedup drops |

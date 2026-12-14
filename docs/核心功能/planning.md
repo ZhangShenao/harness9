@@ -320,4 +320,4 @@ opts := []engine.Option{
 ## 测试与评估
 
 - **单元测试**：`planning/plan_test.go`（写读/快照隔离/FormatPlan/ActiveCount/并发）、`tools/plan_write_test.go`（防作弊校验/读模式/PlanWriter 触发）、`engine`（写时检查点时序、压缩后注入与视图隔离、恢复注入、无活跃条目跳过）、`memory`（GetPlan/SavePlan 持久化 + 跨会话隔离）、`subagent`（子代理写 Plan 不影响父存储）
-- **黄金数据集**（24 用例）：planning 5 例（生成计划/探索后规划/先规划后执行/只读探索/简单任务不规划）+ compaction 4 例（含 plan_survives 压缩免疫）
+- **黄金数据集**（29 用例，本模块相关）：planning 5 例（生成计划/探索后规划/先规划后执行/只读探索/简单任务不规划）+ compaction 4 例（含 plan_survives 压缩免疫）

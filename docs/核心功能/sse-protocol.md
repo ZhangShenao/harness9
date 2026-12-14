@@ -568,7 +568,7 @@ type Run struct {
 淘汰策略：
 
 - `MaxRetainedRuns` 默认 100，优先淘汰最老的终态 run；
-- `MaxEventsPerRun` 默认 100000，溢出时用 `run.failed(code=event_buffer_overflow)` 收尾；
+- `MaxEventsPerRun` 默认 100000，溢出时用 `run.failed(code=event_buffer_overflow)` 收尾，**同时取消底层 runner context**，停止后续模型请求与工具执行；
 - 淘汰只从 Manager map 删除，已打开的订阅不受影响；之后按旧 run_id 重连会 404。
 
 ### 6.4 httpapi：SSE 编码
@@ -670,7 +670,8 @@ stateDiagram-v2
 - `text.delta`：只进 rAF 缓冲；
 - `tool.*` / `model.*` / `run.*`：先 flush 再更新时间线；
 - 终态：把 `streaming` 固化为 assistant 消息，`busy=false`；
-- `reset`：停止订阅、清空状态、`firstSeq=0`、`seq=0`。
+- `reset`：停止订阅、清空状态、`firstSeq=0`、`seq=0`，并让在途的 `createRun` 响应失效（同时取消已创建的孤儿 run）；
+- 发送历史：按服务端限制压缩为最近 200 条、单条最多 45000 字符、总字符预算 300000，避免 `history_too_large` 后无法恢复。
 
 ### 7.6 seq 展示
 
@@ -692,7 +693,7 @@ stateDiagram-v2
 | 模型返回错误 | 拒绝继续 | `run.failed(code=model_error)` | 错误条 + 失败终态 |
 | 超过 MaxTurns | 停止 | `run.failed(code=max_turns_exceeded)` | 错误条 |
 | 引擎 panic | recover | `run.failed(code=panic)` | 错误条 |
-| 事件日志溢出 | 合成失败事件 | `run.failed(code=event_buffer_overflow)` | 错误条 |
+| 事件日志溢出 | 合成失败事件并取消 runner | `run.failed(code=event_buffer_overflow)` | 错误条 |
 | 客户端断线 | run 继续执行 | 无（run 不受影响） | 重连后按 seq 回放 |
 | 服务端重启 | 内存 run 丢失 | 连接关闭 | 404/重连失败，旧 run 不可恢复 |
 | 重复回放 | 发送 `seq > after` | 正常 | 客户端去重丢弃 |

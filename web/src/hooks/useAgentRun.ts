@@ -18,7 +18,8 @@ import type {
   ToolCompletedData,
   ToolStartedData,
 } from "../types";
-import { cancelRun, createRun, getInfo, type HistoryMessage } from "../lib/api";
+import { cancelRun, createRun, getInfo } from "../lib/api";
+import { buildHistory } from "../lib/history";
 import { RafDeltaBuffer } from "../lib/rafBuffer";
 import { RunEventStream } from "../lib/sse";
 
@@ -490,6 +491,8 @@ export function useAgentRun() {
 
   const streamRef = useRef<RunEventStream | null>(null);
   const sendingRef = useRef(false);
+  // 会话代际：reset/卸载会让在途的 createRun 响应失效，避免旧 run 污染新会话。
+  const generationRef = useRef(0);
 
   useEffect(() => {
     if (!bufferRef.current) {
@@ -528,6 +531,7 @@ export function useAgentRun() {
     });
     streamRef.current = stream;
     return () => {
+      generationRef.current += 1;
       stream.stop();
       streamRef.current = null;
     };
@@ -563,11 +567,10 @@ export function useAgentRun() {
     const current = stateRef.current;
     const prompt = input.trim();
     if (!prompt || current.busy || sendingRef.current) return;
+    const generation = ++generationRef.current;
     sendingRef.current = true;
 
-    const history: HistoryMessage[] = current.messages
-      .filter((message) => message.content)
-      .map((message) => ({ role: message.role, content: message.content }));
+    const history = buildHistory(current.messages);
 
     dispatch({
       type: "send",
@@ -581,16 +584,24 @@ export function useAgentRun() {
 
     try {
       const created = await createRun(prompt, history);
+      if (generation !== generationRef.current) {
+        // 新对话已经重置会话：取消这个刚创建但已无归属的 run。
+        void cancelRun(created.run_id).catch(() => {});
+        return;
+      }
       dispatch({ type: "run_created", runID: created.run_id });
       streamRef.current?.start(created.run_id, 0);
     } catch (error) {
+      if (generation !== generationRef.current) return;
       dispatch({
         type: "error",
         message: errorText(error),
         stopBusy: true,
       });
     } finally {
-      sendingRef.current = false;
+      if (generation === generationRef.current) {
+        sendingRef.current = false;
+      }
     }
   }, []);
 
@@ -605,6 +616,8 @@ export function useAgentRun() {
   }, []);
 
   const reset = useCallback(() => {
+    generationRef.current += 1;
+    sendingRef.current = false;
     streamRef.current?.stop();
     bufferRef.current?.flushNow();
     lastSeqRef.current = 0;

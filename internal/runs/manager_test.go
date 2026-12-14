@@ -213,12 +213,16 @@ func TestConcurrentSubscribers(t *testing.T) {
 }
 
 func TestEventBufferOverflowEmitsRunFailed(t *testing.T) {
-	manager := NewManager(runnerFunc(func(_ context.Context, _ agentengine.Request, emit agentengine.EmitFunc) error {
+	cancelled := make(chan struct{})
+	manager := NewManager(runnerFunc(func(ctx context.Context, _ agentengine.Request, emit agentengine.EmitFunc) error {
 		emit(agentevent.Event{Type: agentevent.TaskStarted})
 		emit(agentevent.Event{Type: agentevent.TextDelta, Data: agentevent.TextDeltaData{Text: "a"}})
 		emit(agentevent.Event{Type: agentevent.TextDelta, Data: agentevent.TextDeltaData{Text: "b"}})
+		// 溢出后必须取消底层执行，runner 不应继续产生后续事件。
+		<-ctx.Done()
+		close(cancelled)
 		emit(agentevent.Event{Type: agentevent.RunCompleted})
-		return nil
+		return ctx.Err()
 	}), Config{MaxEventsPerRun: 2})
 	run, err := manager.Create(context.Background(), CreateRequest{Prompt: "overflow"})
 	if err != nil {
@@ -238,5 +242,10 @@ func TestEventBufferOverflowEmitsRunFailed(t *testing.T) {
 	}
 	if snap := run.Snapshot(); snap.Status != StatusFailed || snap.LastSeqID != 3 {
 		t.Fatalf("快照错误：%+v", snap)
+	}
+	select {
+	case <-cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("事件溢出后未取消底层 runner")
 	}
 }

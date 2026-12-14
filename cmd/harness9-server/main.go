@@ -39,7 +39,7 @@ import (
 var version = "dev"
 
 func main() {
-	addr := flag.String("addr", envOr("HARNESS9_ADDR", "127.0.0.1:8787"), "HTTP 监听地址")
+	addr := flag.String("addr", "", "HTTP 监听地址（默认 HARNESS9_ADDR 或 127.0.0.1:8787）")
 	workDir := flag.String("workdir", "", "Agent 工作目录（默认当前目录）")
 	model := flag.String("model", "", "模型名称（默认读取 LLM_MODEL / Provider 默认值）")
 	staticDir := flag.String("static", "", "前端构建产物目录（默认自动探测 web/dist）")
@@ -55,7 +55,6 @@ func main() {
 		fmt.Println("harness9-server " + version)
 		return
 	}
-	warnNonLoopbackAddr(*addr)
 
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -73,6 +72,10 @@ func main() {
 	if err := env.Load(filepath.Join(absWorkDir, ".env")); err != nil {
 		log.Print(logfmt.FormatMsg("server", fmt.Sprintf("加载 .env 失败（忽略）：%v", err)))
 	}
+	// 地址必须在 .env 加载后解析：HARNESS9_ADDR 可能只存在于 workspace/.env。
+	// 显式 --addr 仍然优先。
+	*addr = resolveListenAddr(*addr)
+	warnNonLoopbackAddr(*addr)
 
 	if *model == "" {
 		*model = os.Getenv("LLM_MODEL")
@@ -252,6 +255,14 @@ func envOr(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// resolveListenAddr 解析监听地址：显式 --addr > HARNESS9_ADDR > 默认 loopback。
+func resolveListenAddr(explicit string) string {
+	if value := strings.TrimSpace(explicit); value != "" {
+		return value
+	}
+	return envOr("HARNESS9_ADDR", "127.0.0.1:8787")
 }
 
 func displayOrDash(value string) string {

@@ -4,7 +4,7 @@ harness9's quality assurance system consists of three mutually independent but c
 
 ```
 Development stage ──→ Test (deterministic testing)      ScriptedProvider + Assertion
-CI stage           ──→ Eval (golden dataset evaluation)  26 cases + Quality Gate
+CI stage           ──→ Eval (golden dataset evaluation)  29 cases + Quality Gate
 Production stage   ──→ Observability (tracing)           OTEL Traces + Metrics → Langfuse
 ```
 
@@ -33,7 +33,7 @@ Traditional software unit testing assumes: given the same input, you always get 
                              │
           ┌───────────────────▼──────────────────┐
           │ Eval                                 │  ← CI/CD: golden dataset Quality Gate
-          │ Quantify Agent capability boundaries │    26 cases, PR-triggered, failure blocks merge
+          │ Quantify Agent capability boundaries │    29 cases, PR-triggered, failure blocks merge
           └───────────────────┬──────────────────┘
                              │
           ┌───────────────────▼──────────────────┐
@@ -192,7 +192,7 @@ func TestMyFeature(t *testing.T) {
 
 ## III. Eval Subsystem: Golden Dataset
 
-### 3.1 Current Golden Dataset (26 cases)
+### 3.1 Current Golden Dataset (29 cases)
 
 | Category | Case | Verification target |
 |------|------|---------|
@@ -222,11 +222,14 @@ func TestMyFeature(t *testing.T) {
 | `compaction` | `offload_retrieval` | After compaction the LLM can retrieve offloaded content via tools |
 | `compaction` | `progressive_tiers` | LLM behavior stays coherent after compressing a long conversation (progressive tiers) |
 | `compaction` | `plan_survives` | After compaction the active plan still appears verbatim at the end of the sent view (compaction immunity) |
+| `agentengine` | `text_completion` | New AgentEngine text convergence with exactly one run.completed |
+| `agentengine` | `tool_observation` | New AgentEngine tool call and Observation injection |
+| `agentengine` | `cancellation` | New AgentEngine cancellation converges to run.cancelled |
 
 ### 3.2 Running Eval
 
 ```bash
-# Run the full golden dataset (26 cases, no API Key required)
+# Run the full golden dataset (29 cases, no API Key required)
 go test ./internal/evals/... ./internal/evals/dataset/... -v
 
 # Run only a specific category
@@ -236,6 +239,7 @@ go test ./internal/evals/dataset/... -v -run TestContextEngineering
 go test ./internal/evals/dataset/... -v -run TestErrorHandling
 go test ./internal/evals/dataset/... -v -run TestMemory
 go test ./internal/evals/dataset/... -v -run TestCompaction
+go test ./internal/evals/dataset/... -v -run TestAgentEngineGolden
 
 # Generate JSON + Markdown reports
 results := suite.Run(ctx)
@@ -251,7 +255,7 @@ Once feature development is complete, a corresponding golden case **must** be ad
 - Every feature must cover at least a **positive case** (the feature works correctly) and a **negative case** (the constraint is correctly enforced)
 - `SetupHermeticEnv` must be called first; `NoErrorAssertion` or `ErrorAssertion` is mandatory
 - Extending the dataset only requires adding a new `_test.go` file — no framework code changes needed
-- The current 26 cases are the baseline; they may only be added to, never removed or have coverage reduced
+- The current 29 cases are the baseline; they may only be added to, never removed or have coverage reduced
 
 ---
 
