@@ -27,10 +27,9 @@ internal/engine/
 internal/tools/
 └── safe_path.go     # Hardcoded sensitive path interception (~/.ssh, ~/.aws, etc.)
 
-cmd/harness9/
-├── tui.go           # Approval dialog state fields + style variables
-├── tui_update.go    # handleApprovalKey / confirmApproval / writeApprovalToConfig
-└── tui_view.go      # renderApprovalDialog()
+internal/appservice/
+├── events.go        # approval queue that does not block the event pump
+└── service.go       # RespondApproval bridge and allowlist persistence
 ```
 
 ---
@@ -66,10 +65,10 @@ Tool call request
 │  ⟳ Blocks on ResponseCh awaiting user decision       │
 └─────────────────────────────────────────────────────┘
       │
-      │ TUI receives EventApprovalRequired
+      │ appservice receives EventApprovalRequired
       ▼
 ┌─────────────────────────────────────────────────────┐
-│  TUI approval dialog (does not resume readNextEvent) │
+│  desktop approval dialog queued by appservice                │
 │                                                     │
 │  [1] Allow (this time only)                          │
 │  [2] Allow (don't ask again this session)            │
@@ -239,49 +238,25 @@ approval: func(ctx context.Context, tc schema.ToolCall, reason, riskLevel string
 },
 ```
 
-**Concurrency safety:** `ch` (the event channel) is unbuffered; when multiple tool goroutines request approval simultaneously, the second goroutine blocks on `ch <- Event` until the TUI has finished processing the first approval and resumes consuming the channel. In the TUI implementation, `handleEvent` returns `nil` upon receiving `EventApprovalRequired` (without calling `readNextEvent`), and is driven only by keyboard events, so it does not block channel consumption while the dialog is open.
+**Concurrency safety:** `ch` (the event channel) is unbuffered; when multiple tool goroutines request approval simultaneously, the second goroutine blocks on `ch <- Event`. The appservice event pump registers `EventApprovalRequired` into `pendingApprovals` and keeps consuming; the UI queues dialogs, so concurrent approvals cannot deadlock.
 
 **Non-interactive mode (`Run`):** `emitter.approval` is `nil`; when `HookActionAsk` finds no `ApprovalFunc` to call in `HookRegistry.Execute`, it is automatically treated as Allow, preserving backward compatibility.
 
 ---
 
-## TUI Approval Dialog
+## Desktop Approval Dialog
 
-The dialog replaces the normal input line rendering when `approvalPending == true`, and is displayed above the status bar:
+The desktop app opens a five-option dialog on `EventApprovalRequired`:
 
-```
-╭─────────────────────────────────────────────────────╮
-│  ⚠  Tool Approval Request [High Risk]                │
-│                                                     │
-│  Tool: bash                                         │
-│  Reason: forced recursive delete of files/directories │
-│                                                     │
-│  ▶ [1] Allow (this time only)                       │
-│    [2] Allow (don't ask again this session)          │
-│    [3] Always allow (write to allowlist)             │
-│    [4] Deny                                         │
-│    [5] Deny and provide feedback...                  │
-│                                                     │
-│  ↑↓ move  Enter/1-5 confirm  Esc deny               │
-╰─────────────────────────────────────────────────────╯
-```
-
-**Keyboard interaction:**
-
-| Key | Action |
+| Option | Behavior |
 |------|------|
-| `↑` / `↓` | move cursor |
-| `1`-`5` | directly select the corresponding option |
-| `Enter` | confirm the currently highlighted option (option 5 enters feedback input mode) |
-| `Esc` | deny directly (equivalent to option 4) |
-| `Ctrl+C` / `Ctrl+D` | deny and interrupt |
+| Allow once | `Approved: true` |
+| Allow for this session | allow the same rule for this session |
+| Always allow | write the rule to `<workDir>/.harness9/settings.json` |
+| Deny | `Approved: false`; the tool returns an IsError result |
+| Deny with feedback | `Approved: false, Feedback: "..."`; feedback is passed to the LLM |
 
-**Risk level color coding:**
-- `high` → red (`#160`)
-- `medium` → orange (`#208`)
-- `low` / unknown → yellow (`#220`)
-
-**Option 5 feedback input mode:** after entering this mode, ordinary character input is appended to the feedback text; `Enter` submits, `Esc` cancels and returns to option-selection mode; the feedback text is passed back to the LLM via `ApprovalResponse.Feedback`.
+The dialog is colored by `RiskLevel` (high / medium / low); concurrent approvals are queued one at a time. Option 5 accepts feedback text.
 
 ---
 
@@ -302,7 +277,7 @@ eng := engine.NewAgentEngine(llm, hookReg, workDir,
 )
 ```
 
-Modes other than Default (except BypassAll) are currently shown in the TUI status bar.
+Modes other than Default (except BypassAll) are shown in the desktop settings/status area.
 
 ---
 

@@ -38,7 +38,7 @@ go test -race ./...
 
 查看完整 goroutine stack：
 ```bash
-go run ./cmd/harness9 2>&1 | head -100
+go run ./cmd/harness9-server 2>&1 | head -100
 ```
 
 nil pointer panic 通常来自：

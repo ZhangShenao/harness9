@@ -193,7 +193,7 @@ func (t *PlanWriteTool) Execute(_ context.Context, args json.RawMessage) (string
 //     放弃某条目的正规途径是显式标记 cancelled）。
 //  2. 追加新列表中快照没有的条目（新增条目）在末尾，保持 LLM 提交顺序。
 //
-// 顺序稳定性：既有条目始终按首次创建顺序排列，TUI 编号跨更新不跳变，
+// 顺序稳定性：既有条目始终按首次创建顺序排列，桌面端 编号跨更新不跳变，
 // 也与 LLM 自行分配的条目 ID 保持一致。合并只增不改语义——防作弊校验仍
 // 仅针对 LLM 本次提交的条目，保留的历史条目不会绕过校验。
 func mergeWithPreservedCompleted(prev, next []planning.PlanItem) []planning.PlanItem {

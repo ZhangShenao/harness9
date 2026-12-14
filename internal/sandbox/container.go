@@ -27,7 +27,7 @@ const (
 	StateFailed                           // 发生不可恢复错误
 )
 
-// String 返回状态的可读名称，供 TUI 展示。
+// String 返回状态的可读名称，供 桌面端 展示。
 func (s ContainerState) String() string {
 	switch s {
 	case StatePending:

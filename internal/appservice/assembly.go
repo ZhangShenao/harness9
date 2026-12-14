@@ -26,7 +26,7 @@ import (
 )
 
 // generalPurposeSystemPrompt 是内置 general-purpose 子代理的 system prompt，
-// 与 cmd/harness9/main.go 保持同一份文案（internal 包不能反向 import cmd，
+// 与服务端入口保持同一份文案（internal 包不能反向 import cmd，
 // 二期重构时可把该常量下沉到 subagent 包作为唯一事实源）。
 const generalPurposeSystemPrompt = `你是一个通用型子代理（general-purpose sub-agent），在与主代理隔离的独立上下文中完成被委派的任务。
 
@@ -115,7 +115,7 @@ func (ss *sharedStack) sandboxStatus() []sandbox.SandboxInfo {
 	}
 }
 
-// buildSharedStack 按与 cmd/harness9/main.go 一致的顺序装配共享组件。
+// buildSharedStack 按服务端/桌面端共享的装配顺序构建共享组件。
 func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 	cfg := s.cfg
 	workDir := cfg.WorkDir
@@ -306,7 +306,7 @@ func (ss *sharedStack) injectMCPToolsOnce(stack *SessionStack) {
 }
 
 // formatCompletedTasks 把已完成的后台子代理任务格式化为注入块，
-// 语义对标 TUI 的 pendingSubAgentInject（后台结果必须回流到主对话）。
+// 语义对标 桌面端 的 pendingSubAgentInject（后台结果必须回流到主对话）。
 func formatCompletedTasks(completed []subagent.CompletedTask) []string {
 	blocks := make([]string, 0, len(completed))
 	for _, c := range completed {
@@ -343,7 +343,7 @@ type SessionStack struct {
 	hookReg   tools.Registry
 	engine    *engine.AgentEngine
 	taskTool  *subagent.TaskTool
-	// tracker 是本会话后台子代理任务的单一事实源；桌面端没有 TUI 的轮询面板，
+	// tracker 是本会话后台子代理任务的单一事实源；桌面端没有 桌面端 的轮询面板，
 	// 完成结果靠事件泵收割进 pendingInject、下一条消息前置注入（见 events.go）。
 	tracker *subagent.TaskTracker
 	// pendingInject 是待注入下一条 prompt 的文本块（s.mu 保护）。

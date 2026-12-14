@@ -1,6 +1,4 @@
 [
-  { "paths": ["cmd/harness9/main.go", "cmd/harness9/cli.go", "cmd/harness9/upgrade.go"], "docs": ["docs/核心功能/cli.md"] },
-  { "paths": ["cmd/harness9/tui.go", "cmd/harness9/tui_*.go"], "docs": ["docs/核心功能/tui.md", "docs/核心功能/shell-execution.md"] },
   { "paths": ["cmd/harness9-server"], "docs": ["docs/核心功能/sse-protocol.md"] },
   { "paths": ["cmd/swebench"], "docs": ["docs/核心功能/benchmark.md"] },
   { "paths": ["internal/context"], "docs": ["docs/核心功能/context-engineering.md"] },

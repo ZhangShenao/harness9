@@ -19,7 +19,7 @@ Dev Sub-Agent (Docker Sandbox + git worktree)
      └── gofmt → git commit → git push → gh pr create
      │
      ▼
-Main agent shows the PR URL in the TUI
+Main agent shows the PR URL in the desktop app
 ```
 
 ---
@@ -30,7 +30,7 @@ Main agent shows the PR URL in the TUI
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     harness9 TUI                             │
+│                     harness9 desktop app                             │
 │                                                              │
 │  User: /autodev implement feature X                          │
 │                                                              │
@@ -112,7 +112,7 @@ New files:
 - internal/<pkg>/<file>_test.go
 
 Modified files:
-- cmd/harness9/main.go (if a new tool needs to be registered)
+- cmd/harness9-server/main.go or internal/appservice/assembly.go (if a new tool needs to be registered)
 
 ### Acceptance Criteria
 - [ ] go build ./... passes
@@ -123,7 +123,7 @@ Modified files:
 - <explicitly list what will not be done>
 ```
 
-**Key design**: after presenting the Spec, the main agent **calls no tools and ends its turn immediately**, and the TUI naturally waits for user input. Only once the user explicitly enters "confirm" does it proceed. If the user requests changes, the Spec is regenerated and presented again for confirmation, repeating until it is approved.
+**Key design**: after presenting the Spec, the main agent **calls no tools and ends its turn immediately**, and the desktop app naturally waits for user input. Only once the user explicitly enters "confirm" does it proceed. If the user requests changes, the Spec is regenerated and presented again for confirmation, repeating until it is approved.
 
 ### Phase 3 — Pre-Flight Checks + Delegation
 
@@ -243,7 +243,7 @@ If Docker is not used (`SANDBOX_ENABLED=false` or unset), the dev Sub-Agent runs
 
 | Condition | Description |
 |------|------|
-| harness9 running | Start `go run ./cmd/harness9` in the project root directory |
+| harness9 running | Start the desktop app, or run `go run ./cmd/harness9-server` with the web console |
 | `gh` CLI logged in | `gh auth status` shows Logged in |
 | Go installed | `go version` >= 1.25 |
 | `SANDBOX_IMAGE` configured (optional) | Set to `golang:1.25-bookworm` when Docker isolation is needed |
@@ -251,7 +251,7 @@ If Docker is not used (`SANDBOX_ENABLED=false` or unset), the dev Sub-Agent runs
 ### 7.2 Usage Example
 
 ```
-# In the harness9 TUI, enter:
+# In the harness9 desktop app, enter:
 /autodev implement a token_count tool that returns an estimated token count for the input text
 
 # The main agent begins clarifying (example dialogue):
@@ -268,7 +268,7 @@ User: Yes, count Chinese by character and English by word
 User: confirm
 
 # The main agent creates the worktree and delegates to the dev Sub-Agent
-# The dev Sub-Agent starts working... (the TUI shows progress in real time)
+# The dev Sub-Agent starts working... (the desktop app shows progress in real time)
 
 # Once complete:
 ✓ PR created: https://github.com/ZhangShenao/harness9/pull/42

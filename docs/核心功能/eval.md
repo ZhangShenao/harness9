@@ -400,7 +400,7 @@ Setup(ctx, cfg)
         ├── 显式拼接 /v1/traces（不依赖 SDK 自动追加，版本间行为差异）
         ├── 显式传 WithHeaders（不依赖 SDK 读 env var，保证可靠性）
         ├── https:// → TLS，http:// → 不加密
-        └── 全局 OTEL error handler 写 stderr（绕过 TUI io.Discard）
+        └── 全局 OTEL error handler 写 stderr（绕过 桌面端io.Discard）
 ```
 
 | 环境变量 | 默认值 | 说明 |

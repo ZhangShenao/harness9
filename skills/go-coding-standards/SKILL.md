@@ -86,7 +86,7 @@ wg.Wait()
 1. 在 `internal/tools/` 下创建 `xxx.go`，实现 `BaseTool` 接口
 2. 使用 `safePath()` 校验所有文件路径参数
 3. 在 `internal/tools/xxx_test.go` 中添加表驱动测试
-4. 在 `cmd/harness9/main.go` 中注册工具
+4. 在 `cmd/harness9-server/main.go` 或 `internal/appservice/assembly.go` 中注册工具
 
 ```go
 type MyTool struct {

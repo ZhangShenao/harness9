@@ -40,7 +40,7 @@ trigger: /autodev, autodev
 - internal/<pkg>/<file>_test.go
 
 修改文件：
-- cmd/harness9/main.go（如需注册新工具）
+- cmd/harness9-server/main.go 或 internal/appservice/assembly.go（如需注册新工具）
 
 ### 验收标准
 - [ ] go build ./... 通过
@@ -51,7 +51,7 @@ trigger: /autodev, autodev
 - <明确列出不做的事>
 ```
 
-展示完成后，输出以下提示，**不要调用任何工具，直接结束本轮回复**（TUI 会自动等待用户输入）：
+展示完成后，输出以下提示，**不要调用任何工具，直接结束本轮回复**（桌面端会自动等待用户输入）：
 
 > **请确认 spec（输入「确认」继续实现），或告知需要修改的地方。**
 

@@ -58,7 +58,7 @@ func truncateUTF8Safe(s string, maxRunes int) string {
 
 // pump 持续消费引擎事件通道并转发给监听者，直到通道关闭。
 //
-// 关键并发设计（区别于 TUI）：事件通道是无缓冲的，TUI 在审批弹窗打开期间
+// 关键并发设计（区别于 桌面端）：事件通道是无缓冲的，桌面端 在审批弹窗打开期间
 // 暂停读取通道，依赖"同一时刻只有一个工具会请求审批"的约定；appservice 的泵
 // 与 UI 解耦——审批请求被登记到 pendingApprovals 后立即继续泵送后续事件，
 // 多工具并发审批天然不死锁，UI 侧的多个审批弹窗排队展示即可。
@@ -114,8 +114,8 @@ func (s *Service) registerApproval(req engine.ApprovalRequest) ApprovalData {
 
 // RespondApproval 把 UI 的审批决策送达引擎（每个请求恰好应答一次）。
 //
-// remember && approved 时，把该工具写入白名单规则文件（对标 TUI"总是允许"，
-// 移植自 cmd/harness9/tui_update.go 的 writeApprovalToConfig）：bash 取命令
+// remember && approved 时，把该工具写入白名单规则文件（桌面端"总是允许"）：
+// bash 取命令
 // 首个单词构造 glob 模式，其余工具按工具名整体放行。
 func (s *Service) RespondApproval(id string, approved bool, feedback string, remember bool) error {
 	s.mu.Lock()
@@ -163,7 +163,7 @@ func (s *Service) PendingApprovals() []ApprovalData {
 }
 
 // writeApprovalPattern 把已批准的工具模式持久化到白名单规则文件。
-// 移植自 TUI writeApprovalToConfig（cmd/harness9/tui_update.go:1770）。
+// 桌面端审批桥的白名单写入逻辑。
 func (s *Service) writeApprovalPattern(req *engine.ApprovalRequest) {
 	settingsPath := s.shared.settingsPath
 	if settingsPath == "" {

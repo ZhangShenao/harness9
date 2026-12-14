@@ -15,7 +15,7 @@ This document is the protocol-level design for harness9's frontend/backend split
 The desktop client used Wails bindings to call `appservice.Service` in-process, with events pushed through `EventsEmit("agent:event", evt)`. That had four structural problems:
 
 1. **Client/runtime coupling** — non-Wails clients could not connect.
-2. **No unified event contract** — desktop, TUI and CLI consumed different `internal/engine` event types.
+2. **No unified event contract** — the desktop app consumed `internal/engine` event types, while the web client had no stable cross-process contract.
 3. **Provider differences leaked** — vendor stream shapes were still visible to the engine.
 4. **No resumable stream** — a dropped channel meant restarting the whole run.
 
@@ -36,7 +36,7 @@ The desktop client used Wails bindings to call `appservice.Service` in-process, 
 
 - No multi-tenant auth; the server binds to loopback and targets a local machine.
 - No database persistence for run event logs; the most recent 100 runs live in memory.
-- The TUI/CLI are not migrated to HTTP; `internal/engine` and `internal/agentengine` coexist.
+- The desktop app keeps using the in-process `internal/engine`; the web console uses HTTP/SSE, so `internal/engine` and `internal/agentengine` coexist.
 - No `tool.delta` extension; tool output is delivered in one `tool.completed`.
 
 ---

@@ -7,14 +7,14 @@ hero:
   tagline: 功能完备、生产可用。极简抽象，代码直白。
   image:
     src: ''
-    alt: 'harness9 terminal demo'
+    alt: 'harness9 desktop workspace'
   actions:
     - theme: brand
       text: 快速开始 →
       link: /zh/docs/quick-start
     - theme: alt
       text: 查看文档
-      link: /zh/docs/tui
+      link: /zh/docs/desktop-app
 
 features:
   - icon: 🎯
@@ -27,11 +27,11 @@ features:
     title: 生产可用
     details: 错误恢复、上下文管理、超时控制、并发工具执行、Path Traversal 防护，不只是 demo。
   - icon: 💻
-    title: 全屏 TUI
-    details: 流式输出、Spinner 进度、Token 用量实时展示、Tab 补全。AltScreen 全屏渲染，非 TTY 自动退回 CLI。
-  - icon: ⚡
-    title: Shell 执行
-    details: 输入框 ! 前缀直接运行 Bash 命令，输出追加到对话流并自动注入 LLM 上下文，无需切换终端。
+    title: macOS 桌面客户端
+    details: Wails + React 工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查与 Seatbelt 原生沙箱。
+  - icon: 🌐
+    title: Web / SSE 控制台
+    details: 标准 HTTP/SSE 协议驱动的 Web 客户端，支持 seq 去重、rAF 合批、断线续传与执行过程可视化。
   - icon: 🧠
     title: Context Engineering
     details: LLM 摘要压缩、SQLite 会话持久化、80% 阈值自动触发，长对话不丢语义。
@@ -44,23 +44,34 @@ features:
   - icon: 🔀
     title: 并发工具执行
     details: 同 Turn 内多工具并发执行，每工具独立超时控制。执行失败时错误原样回传 LLM，触发自动重试。
-  - icon: 💡
-    title: 推理内容展示
-    details: Anthropic extended thinking 和 OpenRouter reasoning_content 均路由为 EventThinkingDelta，TUI 流式渲染深灰色思维块。
+  - icon: 🤖
+    title: 子代理委派
+    details: 把边界清晰的子任务交给隔离子代理，独立上下文、受限工具集，支持前台/后台并行。
 ---
 
 ## 架构总览
 
-![harness9 整体架构图](/harness9_architecture.png)
+```mermaid
+flowchart LR
+  Client[桌面端 / Web 控制台] --> Runtime[harness9-server / appservice]
+  Runtime --> Engine[engine / agentengine]
+  Engine --> Provider[Provider]
+  Engine --> Tools[Tools / Sandbox / MCP]
+  Engine --> Memory[Memory / LTM / Planning]
+```
 
 ---
 
 ## 快速开始
 
-### 安装
+### 构建桌面客户端
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZhangShenao/harness9/master/scripts/install.sh | bash
+git clone https://github.com/ZhangShenao/harness9
+cd harness9
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+cd desktop && wails build
+open build/bin/harness9.app
 ```
 
 ### 配置 API Key
@@ -73,12 +84,12 @@ export OPENAI_API_KEY="sk-..."
 export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
-### 启动
+### 启动 Web 控制台
 
 ```bash
-cd /your/project && harness9
+go run ./cmd/harness9-server --workdir /your/project
+# 另开终端
+cd web && npm install && npm run dev
 ```
 
-> 在 TTY 环境中自动进入全屏 TUI；管道/CI 环境退回 CLI REPL 模式。
->
 > 更多配置选项见 [快速启动指南](/zh/docs/quick-start)。

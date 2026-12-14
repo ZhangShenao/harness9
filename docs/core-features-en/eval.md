@@ -401,7 +401,7 @@ Setup(ctx, cfg)
         ├── Explicitly appends /v1/traces (does not rely on the SDK auto-appending it, since behavior differs across versions)
         ├── Explicitly passes WithHeaders (does not rely on the SDK reading env vars, to guarantee reliability)
         ├── https:// → TLS, http:// → unencrypted
-        └── Global OTEL error handler writes to stderr (bypasses the TUI's io.Discard)
+        └── Global OTEL error handler writes to stderr (bypasses the desktop app's io.Discard)
 ```
 
 | Environment variable | Default | Description |

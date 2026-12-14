@@ -1,6 +1,6 @@
 // Package engine — 手动上下文压缩支持。
 //
-// Compact 方法允许调用方（如 TUI /compact 命令）在不触发 LLM 推理循环的情况下，
+// Compact 方法允许调用方（如 桌面端 /compact 命令）在不触发 LLM 推理循环的情况下，
 // 对当前 session 的历史消息执行一次强制压缩，跳过常规的 80% 阈值检查。
 package engine
 
@@ -32,10 +32,10 @@ import (
 // compactor 前注入 system prompt，写回时再剥离，保证 compactor 的 msgs[0].Role==System 前提。
 //
 // 返回的 CompactionRecord 包含压缩前后的 token 数、消息条数、tier 等审计信息，
-// 供 TUI 在对话流中展示压缩通知消息。当 compactor 未实现 RecordedCompactor 时，
+// 供 桌面端 在对话流中展示压缩通知消息。当 compactor 未实现 RecordedCompactor 时，
 // 返回的 record 仅含零值字段（Tier=TierNone）。
 //
-// 线程安全：通过读锁快照 session 和 compactor，与 TUI goroutine 并发安全。
+// 线程安全：通过读锁快照 session 和 compactor，与 桌面端 goroutine 并发安全。
 func (e *AgentEngine) Compact(ctx context.Context) (memory.CompactionRecord, error) {
 	e.mu.RLock()
 	sess := e.session

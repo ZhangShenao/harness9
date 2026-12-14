@@ -35,7 +35,7 @@ import (
 	"github.com/harness9/internal/tools"
 )
 
-// version 由 goreleaser / -ldflags 注入；本地构建显示 dev。
+// version 由 -ldflags 注入；本地构建显示 dev。
 var version = "dev"
 
 func main() {

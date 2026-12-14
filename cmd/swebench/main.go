@@ -35,7 +35,7 @@ import (
 )
 
 func main() {
-	// 从当前工作目录加载 .env 文件（系统环境变量优先，与 cmd/harness9 保持一致）
+	// 从当前工作目录加载 .env 文件（系统环境变量优先，与 cmd/harness9-server 保持一致）
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "获取工作目录失败: %v\n", err)

@@ -23,17 +23,11 @@ docker info
 # 2. Enable Sandbox in .env
 echo "SANDBOX_ENABLED=true" >> .env
 
-# 3. Start harness9
-harness9
+# 3. Start the desktop app (or harness9-server)
+cd desktop && wails build && open build/bin/harness9.app
 ```
 
-Once enabled, a SandboxBar appears below the TUI StatusBar:
-
-```
-model: deepseek-v4-pro  |  ~/project  |  session: ...  |  ctx: 12K/256K (5%)
-[Sandbox] 3a2f (main) Running
-> > Enter a task...
-```
+Once enabled, the desktop app shows a SandboxBadge (running / starting / failed).
 
 ---
 
@@ -102,7 +96,7 @@ Manager (singleton)
   ├── Destroy(ctx, id)       → stop and remove the specified Container
   ├── DestroyAll(ctx)        → concurrently stop all Containers (called on defer exit)
   ├── ReapOrphans(ctx)       → clean up orphaned containers left over from a crash (called once at startup)
-  └── ListAll()              → []SandboxInfo read-only snapshot (data source for TUI SandboxBar)
+  └── ListAll()              → []SandboxInfo read-only snapshot (data source for the desktop SandboxBadge)
 ```
 
 ---
@@ -141,22 +135,9 @@ Sub-Agent B Sandbox (sub-2)           ← independent container, does not affect
 
 ---
 
-## TUI SandboxBar
+## Desktop SandboxBadge
 
-When there are active Sandboxes, the SandboxBar is automatically displayed below the TUI StatusBar:
-
-```
-[Sandbox] 3a2f (main) Running │ 7b1c (sub-1) Running │ 9d4e (sub-2) Pending
-```
-
-| Color | Status |
-|------|------|
-| Green | Running (operating normally) |
-| Yellow | Pending (starting up) |
-| Gray | Stopping / Terminated |
-| Red | Failed |
-
-The SandboxBar is automatically hidden when the terminal width is insufficient, to avoid line wrapping breaking the layout.
+When there are active Sandboxes, the desktop app shows a SandboxBadge for running, starting, stopped, or failed states. The status comes from `Manager.ListAll()`, with a visible degradation notice on failure.
 
 ---
 

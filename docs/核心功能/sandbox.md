@@ -23,17 +23,11 @@ docker info
 # 2. 在 .env 中启用 Sandbox
 echo "SANDBOX_ENABLED=true" >> .env
 
-# 3. 启动 harness9
-harness9
+# 3. 启动桌面端（或 harness9-server）
+cd desktop && wails build && open build/bin/harness9.app
 ```
 
-启用后，TUI StatusBar 下方出现 SandboxBar：
-
-```
-model: deepseek-v4-pro  |  ~/project  |  session: ...  |  ctx: 12K/256K (5%)
-[Sandbox] 3a2f (main) Running
-> > 输入任务...
-```
+启用后，桌面端会展示 SandboxBadge（运行中 / 启动中 / 失败）。
 
 ---
 
@@ -102,7 +96,7 @@ Manager（单例）
   ├── Destroy(ctx, id)       → 停止并移除指定 Container
   ├── DestroyAll(ctx)        → 并发停止所有 Container（defer 退出时调用）
   ├── ReapOrphans(ctx)       → 清理崩溃遗留的孤儿容器（启动时调用一次）
-  └── ListAll()              → []SandboxInfo 只读快照（TUI SandboxBar 数据源）
+  └── ListAll()              → []SandboxInfo 只读快照（桌面端SandboxBadge 数据源）
 ```
 
 ---
@@ -141,22 +135,9 @@ Sub-Agent B Sandbox（sub-2）           ← 独立容器，互不影响
 
 ---
 
-## TUI SandboxBar
+## 桌面端 SandboxBadge
 
-有活跃 Sandbox 时，TUI StatusBar 下方自动显示 SandboxBar：
-
-```
-[Sandbox] 3a2f (main) Running │ 7b1c (sub-1) Running │ 9d4e (sub-2) Pending
-```
-
-| 颜色 | 状态 |
-|------|------|
-| 绿色 | Running（正常运行） |
-| 黄色 | Pending（启动中） |
-| 灰色 | Stopping / Terminated |
-| 红色 | Failed |
-
-终端宽度不足时 SandboxBar 自动隐藏，避免折行破坏布局。
+有活跃 Sandbox 时，桌面端状态区展示 SandboxBadge：运行中、启动中、已停止或失败。状态来自 `Manager.ListAll()`，失败时同时给出降级提示。
 
 ---
 

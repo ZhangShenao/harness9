@@ -16,7 +16,7 @@ type SandboxConfig struct {
 	//   - "docker"（默认）：DockerEnvironment，容器级隔离，经 Manager 管理生命周期；
 	//   - "seatbelt"：SeatbeltEnvironment，macOS sandbox-exec 原生沙箱（无容器生命周期，
 	//     由构造方直接实例化，不经过 Manager）。
-	// 环境变量 SANDBOX_BACKEND 可设置。注意：当前 CLI 主路径（cmd/harness9/main.go）
+	// 环境变量 SANDBOX_BACKEND 可设置。注意：当前桌面端主路径（internal/appservice）
 	// 仅消费 docker 后端；seatbelt 由桌面服务层（internal/appservice）优先接入。
 	Backend string
 	// Enabled 是否启用 Docker Sandbox。false 时工具使用本地进程执行，行为与原始版本完全一致。

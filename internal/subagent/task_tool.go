@@ -102,7 +102,7 @@ func (t *TaskTool) Execute(ctx context.Context, args json.RawMessage) (string, e
 				}
 			}()
 			// 关键安全点 1：从 context.Background() 构造 bgCtx，而非复用 t.runner.baseCtx。
-			// 背景：后台子代理的生命周期可能超过整个会话（用户退出 TUI 后仍在运行）。
+			// 背景：后台子代理的生命周期可能超过整个会话（用户退出 桌面端 后仍在运行）。
 			// 若用 baseCtx，用户 Ctrl+C 会取消 baseCtx 进而强制中止后台子代理；
 			// context.Background() 使后台任务完全独立，持久到自然结束。
 			//

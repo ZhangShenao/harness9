@@ -1,4 +1,4 @@
-/* 覆盖 VitePress 品牌色为绿色，匹配 harness9 TUI 终端风格 */
+/* 覆盖 VitePress 品牌色为绿色，匹配 harness9 深色品牌风格 */
 :root {
   --vp-c-brand-1: #4ade80;
   --vp-c-brand-2: #22c55e;
@@ -15,7 +15,7 @@
   --vp-c-divider: #21262d;
 }
 
-/* Hero 区域：收窄高度，让 TerminalDemo 更突出 */
+/* Hero 区域：收窄高度 */
 .VPHero {
   padding-top: 48px !important;
   padding-bottom: 48px !important;

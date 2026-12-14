@@ -42,7 +42,7 @@ go vet ./...
 go test ./... 2>&1 | tail -30
 ```
 
-逐一阅读所有非测试 `.go` 文件（按包顺序：schema → env → logfmt → tools → provider → memory → planning → engine → cmd/harness9）。
+逐一阅读所有非测试 `.go` 文件（按包顺序：schema → env → logfmt → tools → provider → memory → planning → engine → cmd/harness9-server）。
 
 > **不要**使用 `git diff`、`git log`、`git show` 来决定审查哪些文件。每次调用都必须检查全部源文件。
 
@@ -206,12 +206,8 @@ internal/planning/mode.go
 internal/planning/todo.go
 internal/engine/agent_loop.go
 internal/engine/stream.go
-cmd/harness9/main.go
-cmd/harness9/tui.go
-cmd/harness9/tui_update.go
-cmd/harness9/tui_view.go
-cmd/harness9/tui_banner.go
-cmd/harness9/cli.go
+cmd/harness9-server/main.go
+cmd/harness9-server/mock.go
 ```
 
 ---
@@ -276,11 +272,6 @@ cmd/harness9/cli.go
 - `TodoStore` 状态机（pending→in_progress→completed 校验）
 - `todo_write` 工具的防作弊校验
 - 自动续跑与停滞检测逻辑
-
-#### tui.md 和 cli.md
-- 实际支持的命令列表（`/new`、`/resume`、`/sessions` 等）
-- 状态栏显示内容
-- Plan Mode 交互流程
 
 ### 3.5 发现新文档需求
 

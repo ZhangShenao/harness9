@@ -49,7 +49,7 @@ description: "子代理角色（用 subagent 委派）：撰写 harness9 微信�
 docs/核心功能/*.md           # 核心设计文档
 CLAUDE.md (= AGENTS.md)     # 项目设计理念与架构约束
 internal/<模块>/*.go         # 实际代码实现
-cmd/harness9/*.go            # TUI/CLI 入口逻辑
+cmd/harness9-server/*.go     # HTTP/SSE 服务入口
 ```
 
 **采集方式：**

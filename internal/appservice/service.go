@@ -1,7 +1,7 @@
 // Package appservice 提供 harness9 的应用服务层（application service layer）。
 //
 // 设计对标 Codex 的 app-server 架构：把「引擎 + 工具 + 沙箱 + 记忆 + 钩子」的
-// 装配逻辑从入口程序（cmd/harness9/main.go）中抽取为可编程的服务接口，
+// 装配逻辑从旧终端入口中抽取为可编程的服务接口，
 // 让多种客户端（桌面 GUI、未来的 JSON-RPC app-server、测试）共用同一套
 // 装配与运行时语义，避免每个前端各自复制一份 main.go。
 //
@@ -14,7 +14,7 @@
 //   - 查询：会话 CRUD、Plan、git diff、沙箱/MCP 状态、设置持久化
 //
 // 并发模型：单个 Service 实例同一时刻至多一个活跃 SessionStack、至多一个
-// 在跑的 agent run（与 TUI 的 m.running 单飞语义一致）。所有公开方法并发安全。
+// 在跑的 agent run（与 桌面端 的 m.running 单飞语义一致）。所有公开方法并发安全。
 //
 // 该层的所有对外 DTO 均为可 JSON 序列化的纯数据结构，为二期把服务平移为
 // JSON-RPC over stdio 的独立进程（对标 codex app-server）预留接缝。
@@ -51,7 +51,7 @@ var (
 	ErrServiceClosed = errors.New("服务已关闭")
 )
 
-// Config 是 Service 的构造配置。零值字段自动取与 cmd/harness9/main.go 相同的默认值。
+// Config 是 Service 的构造配置。零值字段自动取桌面端默认值。
 type Config struct {
 	// WorkDir 是 Agent 的沙箱根目录与配置锚点（.env / AGENTS.md / skills / .mcp.json / .harness9/）。必填。
 	WorkDir string
@@ -144,7 +144,7 @@ func (s *Service) emit(evt Event) {
 }
 
 // NewService 按序装配共享栈（env → observability → skills → provider → sandbox →
-// memory → ltm → mcp），顺序与 cmd/harness9/main.go 保持一致。
+// memory → ltm → mcp），顺序与服务端/桌面端共享的装配约定一致。
 // 调用方在拿到 Service 后需先 NewSession 或 OpenSession 才能发送消息。
 func NewService(parent context.Context, cfg Config) (*Service, error) {
 	if cfg.WorkDir == "" {
@@ -351,7 +351,7 @@ func (s *Service) SendMessage(prompt string) error {
 			}
 		}
 	}
-	// 收割已完成的后台子代理任务并前置注入（对标 TUI pendingSubAgentInject）：
+	// 收割已完成的后台子代理任务并前置注入（对标 桌面端 pendingSubAgentInject）：
 	// 桌面端没有任务面板轮询，完成结果必须回流到主对话，否则后台委派形同丢失。
 	if completed := stack.tracker.DrainCompleted(); len(completed) > 0 {
 		stack.pendingInject = append(stack.pendingInject, formatCompletedTasks(completed)...)
@@ -380,7 +380,7 @@ func (s *Service) SendMessage(prompt string) error {
 	return nil
 }
 
-// Interrupt 中断当前在跑的任务（等价 TUI 的 Ctrl+C：ctx 取消，部分轨迹不持久化）。
+// Interrupt 中断当前在跑的任务（等价 桌面端 的 Ctrl+C：ctx 取消，部分轨迹不持久化）。
 func (s *Service) Interrupt() {
 	s.mu.Lock()
 	cancel := s.runCancel

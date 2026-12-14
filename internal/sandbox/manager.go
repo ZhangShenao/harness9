@@ -13,7 +13,7 @@ import (
 	"github.com/harness9/internal/logfmt"
 )
 
-// SandboxInfo 是 Sandbox 状态的只读快照，用于 TUI 展示（ListAll 返回）。
+// SandboxInfo 是 Sandbox 状态的只读快照，用于 桌面端 展示（ListAll 返回）。
 type SandboxInfo struct {
 	ID       string // Sandbox UUID
 	DockerID string // Docker container ID（前 12 位短 hash）
@@ -44,7 +44,7 @@ func NewManager(cfg SandboxConfig) *Manager {
 	}
 }
 
-// WithUpdateNotify 设置状态变更通知回调，供 TUI 通过 channel 接收更新。
+// WithUpdateNotify 设置状态变更通知回调，供 桌面端 通过 channel 接收更新。
 // 必须在首次 Create 调用之前设置。内部用 m.mu 保护，并发安全。
 func (m *Manager) WithUpdateNotify(fn func([]SandboxInfo)) {
 	m.mu.Lock()

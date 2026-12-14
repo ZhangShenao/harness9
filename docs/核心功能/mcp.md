@@ -14,7 +14,7 @@ Config（Servers map）
     ↓ newTransport（stdio / http）
     ↓ Client.Connect（initialize → notifications/initialized → tools/list）
 ServerStatus + ToolDetails
-    ↓ sendNotify → mcpNotifyCh → TUI MCPBar / /mcp 面板
+    ↓ sendNotify → appservice 事件桥 → 桌面端MCP 设置面板
     ↓ Manager.InjectTools（MCPToolAdapter per tool）
 tools.Registry
     ↓ Engine.runLoop（LLM 调用携带完整工具列表）
@@ -258,7 +258,7 @@ MCP `tools/call` 返回的 `content` 是一个数组，每个元素可以是 `te
 
 ## Manager（`internal/mcp/manager.go`）
 
-Manager 是多 Server 生命周期的单一协调者，持有所有活跃 Client 实例，并向 TUI 通知状态变化。
+Manager 是多 Server 生命周期的单一协调者，持有所有活跃 Client 实例，并向 桌面端通知状态变化。
 
 ### 并发启动（Start）
 
@@ -270,7 +270,7 @@ func (m *Manager) Start(ctx context.Context) error {
         go func(name string, cfg ServerConfig) {  // 每个 server 独立 goroutine
             defer wg.Done()
 
-            // 先发出 pending 状态通知，TUI 立即显示"连接中"
+            // 先发出 pending 状态通知，桌面端立即显示"连接中"
             m.mu.Lock()
             m.status[name] = ServerStatus{Name: name, Status: StatusPending}
             m.mu.Unlock()
@@ -287,7 +287,7 @@ func (m *Manager) Start(ctx context.Context) error {
                 return
             }
 
-            // 成功：构建 ToolDetails 并通知 TUI
+            // 成功：构建 ToolDetails 并通知 桌面端
             toolDetails := buildToolDetails(name, client.Tools)
             m.status[name] = ServerStatus{..., Status: StatusConnected, ToolDetails: toolDetails}
             m.sendNotify()
@@ -300,7 +300,7 @@ func (m *Manager) Start(ctx context.Context) error {
 
 **设计决策：fail-soft**
 
-单个 Server 连接失败（如 npx 未安装、网络不通）不返回 error，不阻断其他 Server 的初始化，也不阻止 harness9 启动。失败状态会持续展示在 TUI MCPBar 中，用户可感知但不受阻。
+单个 Server 连接失败（如 npx 未安装、网络不通）不返回 error，不阻断其他 Server 的初始化，也不阻止 harness9 启动。失败状态会持续展示在桌面端 MCP 状态面板中，用户可感知但不受阻。
 
 **设计决策：异步调用**
 
@@ -313,7 +313,7 @@ go func() {
 }()
 ```
 
-这避免了 `npx` 类 Server 的冷启动（下载依赖可能需要数十秒）阻塞 TUI 渲染。用户打开 TUI 即可使用内置工具，MCP 工具在后台静默接入，MCPBar 状态实时更新。
+这避免了 `npx` 类 Server 的冷启动（下载依赖可能需要数十秒）阻塞 UI 渲染。用户打开桌面端即可使用内置工具，MCP 工具在后台静默接入，状态面板实时更新。
 
 ### InjectTools
 
@@ -424,86 +424,11 @@ MCPToolAdapter 满足 `tools.BaseTool` 接口后，Engine 主循环对其与 `Ba
 
 ---
 
-## TUI 集成
+## 桌面端集成
 
-### MCPBar（状态栏）
-
-MCPBar 显示在 SandboxBar 下方，仅在有配置的 MCP Server 时渲染：
-
-```
-[MCP] context7 ● 2 tools │ remote-api ✗ failed
-```
-
-状态颜色编码：
-
-| 状态 | 颜色 | 含义 |
-|------|------|------|
-| 绿色 `●` | Color("10") | 已连接，工具可用 |
-| 黄色 `○` | Color("11") | 连接中（pending） |
-| 红色 `✗` | Color("9")  | 连接失败 |
-
-### channel 驱动的实时更新
-
-状态更新通过 Go channel 从 Manager 推送到 TUI，复用 SandboxBar 的相同模式：
-
-```
-Manager.sendNotify()
-    → mcpNotifyCh <- statuses（main.go 中的 8-slot 带缓冲 channel）
-    → waitMCPUpdate(mcpCh) tea.Cmd（阻塞读 channel）
-    → mcpUpdateMsg{statuses}
-    → Update() case mcpUpdateMsg: m.mcpServers = msg.statuses
-    → View() renderMCPBar() / renderMCPPanel()
-```
-
-`mcpNotifyCh` 使用 8 个槽位的带缓冲 channel，`select { default: }` 非阻塞发送——Manager goroutine 不会因 TUI 背压而阻塞，最多丢弃一次中间状态（下次状态变化会刷新）。
-
-### `/mcp` 工具面板
-
-输入 `/mcp`（支持 Tab 补全）打开模态工具面板，展示完整工具列表：
-
-```
-MCP 工具管理
-
-● context7  2 工具
-  · mcp__context7__resolve_library_id
-    Resolves a library or package name to a Context7-compatible library ID
-  · mcp__context7__get_library_docs
-    Fetches up-to-date documentation for a library
-
-e 编辑配置  ↑↓/jk 滚动  Esc 关闭
-```
-
-**快捷键：**
-
-| 键 | 动作 |
-|----|------|
-| `e` / `E` | 暂停 TUI（`tea.ExecProcess`），打开 `.mcp.json` 配置文件 |
-| `↑` / `k` | 向上滚动工具列表 |
-| `↓` / `j` | 向下滚动工具列表 |
-| `Esc` | 关闭面板 |
-| `Ctrl+C` | 退出程序 |
-
-**编辑器打开逻辑：**
-
-```go
-func openMCPConfigCmd(path string) tea.Cmd {
-    editor := os.Getenv("EDITOR")
-    if editor != "" {
-        // $EDITOR 设置时（vim/nano/etc）：暂停 TUI，编辑器完全接管终端，退出后恢复 TUI
-        return tea.ExecProcess(exec.Command(editor, path), func(err error) tea.Msg {
-            return mcpEditorDoneMsg{err: err}
-        })
-    }
-    // 未设置 $EDITOR：macOS 用 open，Linux 用 xdg-open（后台打开，TUI 立即恢复）
-    openCmd := "open"
-    if runtime.GOOS == "linux" { openCmd = "xdg-open" }
-    return tea.ExecProcess(exec.Command(openCmd, path), func(err error) tea.Msg {
-        return mcpEditorDoneMsg{err: err}
-    })
-}
-```
-
-`tea.ExecProcess` 是 Bubbletea 专为外部程序集成设计的 API：调用时 TUI 主动释放终端控制权（`p.ReleaseTerminal()`），外部程序结束后重新接管（`p.RestoreTerminal()`）。这使得终端编辑器（vim/nano）可以完整接管屏幕，用户编辑完成后 TUI 无缝恢复。
+- **状态面板**：桌面端设置页展示 MCP Server 状态（connected / pending / failed）与工具列表，数据来自 `Manager.Statuses()`。
+- **实时更新**：`Manager.WithNotify` 回调把状态快照交给 appservice 事件桥，前端订阅后刷新面板；通知 channel 非阻塞发送，慢消费者不会卡住 Manager。
+- **配置编辑**：在设置页编辑 `.mcp.json`，保存后重启服务/桌面端生效。
 
 ---
 
@@ -526,11 +451,11 @@ harness9 MCP 实现参考了 6 个主流 Agent Harness 框架的设计，核心�
 
 ## 调试与常见问题
 
-**Server 连接失败（MCPBar 显示红色 `✗`）**
+**Server 连接失败（桌面端状态显示 failed）**
 
 查看启动日志中的 `[mcp]` 前缀行：
 ```bash
-go run ./cmd/harness9 2>&1 | grep '\[mcp\]'
+go run ./cmd/harness9-server 2>&1 | grep '\[mcp\]'
 # [mcp] server "context7" connect failed: start process npx: ...
 ```
 
@@ -541,8 +466,8 @@ go run ./cmd/harness9 2>&1 | grep '\[mcp\]'
 
 **工具注入但 LLM 不调用**
 
-MCP 工具的描述直接来自 MCP Server 的 `tools/list` 响应，质量参差不齐。如果 LLM 不调用某工具，可以通过 `/mcp` 面板查看工具描述，确认描述是否清晰。
+MCP 工具的描述直接来自 MCP Server 的 `tools/list` 响应，质量参差不齐。如果 LLM 不调用某工具，可以在桌面端 MCP 设置页查看工具描述，确认描述是否清晰。
 
 **编辑配置后立即生效**
 
-当前版本修改 `.mcp.json` 后需要重启 harness9 生效（Server 连接在启动时建立）。热重载（运行时重新连接）是未来可扩展方向，接入点在 `Manager.Reconnect` 方法（当前未暴露给 TUI）。
+当前版本修改 `.mcp.json` 后需要重启 harness9 生效（Server 连接在启动时建立）。热重载（运行时重新连接）是未来可扩展方向，接入点在 `Manager.Reconnect` 方法（当前未暴露给 桌面端）。

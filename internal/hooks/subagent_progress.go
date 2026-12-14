@@ -8,7 +8,7 @@ import (
 )
 
 // SubAgentProgressFunc 是子代理进度透传回调，由引擎（RunStream）注入 context，
-// 子代理 Runner 从 context 提取并在消费子引擎事件流时调用，实现父 TUI 实时渲染。
+// 子代理 Runner 从 context 提取并在消费子引擎事件流时调用，实现父 桌面端 实时渲染。
 type SubAgentProgressFunc func(schema.SubAgentUpdate)
 
 type subAgentProgressKey struct{}

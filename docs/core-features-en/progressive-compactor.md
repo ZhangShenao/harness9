@@ -73,7 +73,7 @@ func (c *ProgressiveCompactor) determineTier(msgs []schema.Message) CompactionTi
 }
 ```
 
-**Token estimation**: Uses `EstimateTokens(msgs)` = total characters ÷ 4 (industry-standard approximation, ±10% error). Actual token usage is extracted from the API response `usage` field after LLM calls, used for TUI display correction.
+**Token estimation**: Uses `EstimateTokens(msgs)` = total characters ÷ 4 (industry-standard approximation, ±10% error). Actual token usage is extracted from the API response `usage` field after LLM calls, used for client display correction.
 
 **Default thresholds and configurability**:
 
@@ -259,15 +259,9 @@ Each compression generates a complete `CompactionRecord` with fine-grained info:
 
 `EventCompaction` carries the complete `CompactionRecord`. Engine detects `RecordedCompactor` via type assertion in `applyCompactionWith`.
 
-### 5.4 TUI Display
+### 5.4 Client Display
 
-Two-line rich notification with tier labels:
-
-```
-TierFull:
-⚡ Context compressed [Full] 45.2K->8.1K tokens (82% compression ratio)
-   5 anchors | 3 offload(42KB) | 28 summarized | tail: 6 preserved
-```
+Clients render `EventCompaction` records (tier, before/after tokens, anchors/offload/summary counts) in their own UI.
 
 ### 5.5 Cascade GC
 
@@ -336,8 +330,7 @@ Each Turn: `applyCompactionWith` -> if record != nil, `writeBackCompaction` (on 
 | `internal/engine/stream.go` | EventCompaction carrying CompactionRecord |
 | `internal/engine/compact.go` | Manual /compact adapts to RecordedCompactor |
 | `internal/memory/manager.go` | WithCompactionRecordsDir + cascade GC |
-| `cmd/harness9/main.go` | Default ProgressiveCompactor + init RecordStore/Offloader |
-| `cmd/harness9/tui_update.go` | Two-line compression notification display |
+| `internal/appservice/assembly.go` | Default ProgressiveCompactor + init RecordStore/Offloader |
 
 ---
 

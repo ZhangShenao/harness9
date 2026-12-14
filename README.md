@@ -2,18 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go)](go.mod)
-[![Release](https://img.shields.io/github/v/release/ZhangShenao/harness9)](https://github.com/ZhangShenao/harness9/releases)
 [![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/)
 
 **Local-First · Lightweight · Complete · Production-Ready general-purpose Agent framework, written in Go.**
 
 English | [简体中文](README.zh-CN.md)
-
----
-
-![harness9 welcome screen](welcome.png)
-
-![harness9 conversation view](quickstart.png)
 
 ---
 
@@ -32,30 +25,14 @@ Most Agent frameworks are either bloated (screens of abstraction, hundreds of de
 
 ## Quick Start
 
-```bash
-# Install
-curl -fsSL https://raw.githubusercontent.com/ZhangShenao/harness9/master/scripts/install.sh | bash
-
-# Configure your API key
-export OPENAI_API_KEY="sk-..."
-
-# cd into your project and launch
-cd /your/project && harness9
-
-# See all CLI flags
-harness9 --help
-
-# Print the version
-harness9 --version
-```
-
-> For full install options, Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara configuration, AGENTS.md setup, and FAQ, see the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start).
-
 ### Desktop App (macOS)
 
-Prefer a GUI? harness9 ships a native macOS desktop client (Codex-style workspace: sessions, streaming chat, approvals, Plan/Diff review, native Seatbelt sandbox):
+harness9 ships a native macOS desktop client (Codex-style workspace: sessions, streaming chat, approvals, Plan/Diff review, native Seatbelt sandbox):
 
 ```bash
+# Configure the API key (or put it in the project's .env)
+export OPENAI_API_KEY="sk-..."
+
 # Prerequisites: Go 1.25+, Node 18+, Xcode CLT, wails CLI
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
@@ -65,7 +42,7 @@ open build/bin/harness9.app
 
 See the [Desktop App writeup](https://zhangshenao.github.io/harness9/docs/desktop-app) for the architecture.
 
-### Web / SSE Server (frontend-backend separation)
+### Web / SSE Console (frontend-backend separation)
 
 The runtime is also available as a standard HTTP/SSE service, so any web client can create, subscribe to, and cancel agent runs without Wails bindings:
 
@@ -86,14 +63,16 @@ The macOS desktop client also bundles this console: use the sidebar“⚡ SSE �
 
 See the [SSE Protocol design](https://zhangshenao.github.io/harness9/docs/sse-protocol) for the full protocol, event table, and layering.
 
+> For full install options, Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara configuration, AGENTS.md setup, and FAQ, see the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start).
+
 ---
 
 ## Core Features
 
 Each feature below links to its full technical writeup on the [documentation site](https://zhangshenao.github.io/harness9/).
 
-- **[Full-screen TUI](https://zhangshenao.github.io/harness9/docs/tui)** — Bubbletea-based, welcome/conversation dual-phase, streaming output, live tool spinners, Tab-completion.
-- **[Shell execution (`!` prefix)](https://zhangshenao.github.io/harness9/docs/shell-execution)** — run Bash commands straight from the input box; output is injected into the LLM context automatically.
+- **[macOS desktop app](https://zhangshenao.github.io/harness9/docs/desktop-app)** — Wails + React workspace: sessions, streaming chat, approvals, Plan/Diff review, and a native Seatbelt sandbox.
+- **[Web / SSE console](https://zhangshenao.github.io/harness9/docs/sse-protocol)** — standard HTTP/SSE console with reconnect, sequence dedup, and a live execution timeline.
 - **[Context Engineering](https://zhangshenao.github.io/harness9/docs/context-engineering)** — SQLite-backed session persistence, LLM-summarization compaction at an 80% threshold.
 - **[Long-Term Memory](https://zhangshenao.github.io/harness9/docs/long-term-memory)** — cross-session memory persisted to SQLite + FTS5, MEMORY.md materialized view injected into every prompt.
 - **[Agent Skills](https://zhangshenao.github.io/harness9/docs/agent-skills)** — Progressive Disclosure: domain knowledge loaded on demand, keeping the system prompt lean.
@@ -109,13 +88,20 @@ Each feature below links to its full technical writeup on the [documentation sit
 - **[Web search & fetch](https://zhangshenao.github.io/harness9/docs/web-search)** — `web_search`/`web_fetch` tools with SSRF hardening, no API key required.
 - **[Decoupled SSE protocol](https://zhangshenao.github.io/harness9/docs/sse-protocol)** — standard `POST /runs` + `GET /runs/{id}/events` + `POST /runs/{id}/cancel`, normalized `ModelProvider`, event-driven `AgentEngine`, sequence-based dedup and reconnect.
 - **Standard ReAct loop** — one LLM call per turn with the full tool list; concurrent tool execution and self-healing (tool errors round-trip back to the LLM as observations, triggering automatic retries).
-- **Dual run modes** — blocking `Run` and streaming `RunStream`, sharing the same engine instance.
+- **Dual run modes** — blocking `Run` and streaming `RunStream`, sharing the same engine instance for the desktop app and evaluation harnesses.
 
 ---
 
 ## Architecture Overview
 
-![harness9 architecture](harness9_architecture.png)
+```mermaid
+flowchart LR
+  Client[Desktop App / Web Console] --> Runtime[harness9-server / appservice]
+  Runtime --> Engine[engine / agentengine]
+  Engine --> Provider[Provider]
+  Engine --> Tools[Tools / Sandbox / MCP]
+  Engine --> Memory[Memory / LTM / Planning]
+```
 
 ---
 
@@ -123,12 +109,13 @@ Each feature below links to its full technical writeup on the [documentation sit
 
 | Module | Description |
 |---|---|
-| **TUI** | Full-screen Bubbletea TUI: dual-phase, streaming output, spinner + precise timing, Tab completion, live token usage, shell mode. |
+| **Desktop** | Native macOS workspace: sessions, streaming chat, approvals, Plan/Diff review, Seatbelt sandbox, and the bundled SSE console. |
+| **Web / SSE** | React + TypeScript console: EventSource subscription, sequence dedup, rAF batching, reconnect, and execution timeline. |
 | **Engine** | Standard ReAct main loop, blocking + streaming, event stream (token updates, compaction, tool results, thinking deltas). |
 | **Hooks** | Tool interceptors: HookRegistry (onion model) + OffloadHook + FilePlanWriter + DangerHook. |
 | **Permission** | Human-in-the-loop: PermissionHook (JSON rules) + 5-option approval dialog + dynamic allowlist + hard-protected sensitive paths. |
-| **Sub-Agent** | Task delegation: built-in general-purpose sub-agent, file-defined agents (`.harness9/agents/*.md`), foreground/background `task` tool, `@agent` direct invocation. |
-| **Planning** | Native planning capability: PlanStore (session-level state machine), `plan_write` tool with anti-cheat validation, write-time checkpointing, compaction immunity, sub-agent isolation, auto-continue + stagnation detection. |
+| **Sub-Agent** | Task delegation: built-in general-purpose sub-agent, file-defined agents (`.harness9/agents/*.md`), foreground/background `task` tool. |
+| **Planning** | Native planning capability: PlanStore (session-level state machine), `plan_write` tool with anti-cheat validation, write-time checkpointing, compaction immunity, sub-agent isolation. |
 | **Memory** | Session persistence (SQLite WAL), SummarizationCompactor (default) + TokenBudgetCompactor (fallback). |
 | **LTM** | Long-term memory store (SQLite + FTS5), MEMORY.md materialized view, extractor, Phase 3 seams (Provider/Embedder/Consolidator). |
 | **Context** | System prompt assembly: base + AGENTS.md + skills index + planning/offload/sandbox/LTM sections. |

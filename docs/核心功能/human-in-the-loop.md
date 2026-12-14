@@ -27,10 +27,9 @@ internal/engine/
 internal/tools/
 └── safe_path.go     # 硬编码敏感路径拦截（~/.ssh、~/.aws 等）
 
-cmd/harness9/
-├── tui.go           # 审批对话框状态字段 + 样式变量
-├── tui_update.go    # handleApprovalKey / confirmApproval / writeApprovalToConfig
-└── tui_view.go      # renderApprovalDialog()
+internal/appservice/
+├── events.go        # 审批入队不阻塞事件泵
+└── service.go       # RespondApproval 桥接与白名单持久化
 ```
 
 ---
@@ -66,10 +65,10 @@ cmd/harness9/
 │  ⟳ 阻塞在 ResponseCh 等待用户决策                    │
 └─────────────────────────────────────────────────────┘
       │
-      │ TUI 接收到 EventApprovalRequired
+      │ 桌面端接收到 EventApprovalRequired
       ▼
 ┌─────────────────────────────────────────────────────┐
-│  TUI 审批对话框（不恢复 readNextEvent）               │
+│  桌面端审批弹窗                                       │
 │                                                     │
 │  [1] 允许（仅本次）                                  │
 │  [2] 允许（本会话不再提示）                           │
@@ -239,49 +238,25 @@ approval: func(ctx context.Context, tc schema.ToolCall, reason, riskLevel string
 },
 ```
 
-**并发安全：** `ch`（event channel）无缓冲，多个工具 goroutine 同时请求审批时，第二个 goroutine 阻塞在 `ch <- Event`，直到 TUI 处理完第一个审批并恢复消费 channel。TUI 实现中，`handleEvent` 收到 `EventApprovalRequired` 后返回 `nil`（不调用 `readNextEvent`），仅通过键盘事件驱动，因此不会在持有对话框期间阻塞 channel 消费。
+**并发安全：** `ch`（event channel）无缓冲，多个工具 goroutine 同时请求审批时，第二个 goroutine 阻塞在 `ch <- Event`。appservice 的事件泵收到 `EventApprovalRequired` 后登记到 `pendingApprovals` 并继续消费 channel，UI 侧排队展示审批弹窗，因此并发审批不会死锁。
 
 **非交互模式（`Run`）：** `emitter.approval` 为 `nil`，`HookActionAsk` 在 `HookRegistry.Execute` 中无 `ApprovalFunc` 可调，自动视为 Allow，保持向后兼容。
 
 ---
 
-## TUI 审批对话框
+## 桌面端审批弹窗
 
-对话框在 `approvalPending == true` 时替换普通输入行渲染，显示在状态栏上方：
+桌面端在收到 `EventApprovalRequired` 后弹出五选项审批框：
 
-```
-╭─────────────────────────────────────────────────────╮
-│  ⚠  工具审批请求 [高风险]                             │
-│                                                     │
-│  工具：bash                                         │
-│  原因：强制递归删除文件/目录                          │
-│                                                     │
-│  ▶ [1] 允许（仅本次）                               │
-│    [2] 允许（本会话不再提示）                         │
-│    [3] 总是允许（写入白名单）                         │
-│    [4] 拒绝                                         │
-│    [5] 拒绝并提供反馈...                             │
-│                                                     │
-│  ↑↓ 移动  Enter/1-5 确认  Esc 拒绝                  │
-╰─────────────────────────────────────────────────────╯
-```
-
-**键盘交互：**
-
-| 按键 | 动作 |
+| 选项 | 行为 |
 |------|------|
-| `↑` / `↓` | 移动光标 |
-| `1`-`5` | 直接选择对应选项 |
-| `Enter` | 确认当前光标选项（选项 5 进入反馈输入模式） |
-| `Esc` | 直接拒绝（等同选项 4） |
-| `Ctrl+C` / `Ctrl+D` | 拒绝并中断 |
+| 允许（仅本次） | `Approved: true` |
+| 允许（本会话不再提示） | 本会话内放行同一规则 |
+| 总是允许（写入白名单） | 写入 `<workDir>/.harness9/settings.json` |
+| 拒绝 | `Approved: false`，工具返回 IsError |
+| 拒绝并提供反馈 | `Approved: false, Feedback: "..."`，反馈回传 LLM |
 
-**风险级别配色：**
-- `high` → 红色（`#160`）
-- `medium` → 橙色（`#208`）
-- `low` / 未知 → 黄色（`#220`）
-
-**选项 5 反馈输入模式：** 进入后普通字符输入追加到反馈文字，`Enter` 提交，`Esc` 取消返回选项模式，反馈文字随 `ApprovalResponse.Feedback` 回传给 LLM。
+弹窗按 `RiskLevel` 着色（high / medium / low），多个并发审批排队逐个展示；选项 5 支持输入反馈。
 
 ---
 
@@ -302,7 +277,7 @@ eng := engine.NewAgentEngine(llm, hookReg, workDir,
 )
 ```
 
-当前非 Default 模式（除 BypassAll 外）显示在 TUI 状态栏中。
+当前非 Default 模式（除 BypassAll 外）显示在桌面端设置页/状态区。
 
 ---
 

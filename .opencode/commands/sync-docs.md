@@ -65,7 +65,7 @@ Read the Chinese doc in full. Then create the English counterpart at `docs/core-
 - Content and structure must align with the Chinese version (same sections, same code blocks, same tables)
 - Follow English technical writing conventions: active voice, concise sentences, no unnecessary hedging
 - Code blocks, Go struct definitions, and CLI examples remain identical (they are language-neutral)
-- Chinese-specific UI strings shown in examples (e.g., TUI output) should be translated to English equivalents
+- Chinese-specific UI strings shown in examples (e.g., desktop output) should be translated to English equivalents
 - Comments in code blocks: translate Chinese comments to English
 
 **File header:** Start with an English `# Title` that translates the Chinese title.

@@ -1,4 +1,4 @@
-// ApprovalModal.tsx — 审批弹窗：五选项语义与 TUI 对齐
+// ApprovalModal.tsx — 审批弹窗：五选项语义
 //（允许一次 / 本次会话 / 总是允许 / 拒绝 / 拒绝并反馈）。
 // appservice 的泵不阻塞，多审批排队展示，逐个处理。
 import { useState } from "react";

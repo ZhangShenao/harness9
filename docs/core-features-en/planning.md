@@ -13,7 +13,7 @@ When facing complex tasks, a typical agent falls into a "step and peek" pattern 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Planning trigger | System prompt guidelines; LLM decides | Forcing plans on trivial tasks wastes tokens; missed plans on complex ones are covered by guidelines plus stall detection |
-| Plan scope | One plan per session | Aligns with session lifetime; natural `/resume` semantics |
+| Plan scope | One plan per session | Aligns with session lifetime; restoring a session in the desktop app restores its plan |
 | Persistence | Write-time checkpoint (persist on every successful plan_write) | Crash window shrinks from "an entire Run" to "within a single turn" |
 | Compaction immunity | Engine-level view injection (Compactors untouched) | A single code path covers compaction, recovery, and mid-run visibility, and guarantees verbatim injection rather than a summarizer's paraphrase |
 | Sub-agent isolation | Delegation-scoped PlanStore | Isolation by construction; no shared channel to leak through |
@@ -40,10 +40,6 @@ internal/memory/
 
 internal/subagent/
 └── runner.go     # Builds an isolated PlanStore + dedicated plan_write per delegation
-
-cmd/harness9/
-├── tui_update.go # autoExecuting activation on EventToolResult + continuation loop on EventDone
-└── tui_view.go   # renderPlanLines() (icon-rendered plan) + status bar progress
 ```
 
 ---
@@ -83,7 +79,6 @@ Core API:
 | `Write(items []PlanItem) []PlanItem` | Full replacement; returns a copy |
 | `Read() []PlanItem` | Snapshot copy |
 | `FormatPlan() string` | Formats active items (pending/in_progress) as injection text; empty string when nothing is active |
-| `ActiveCount() (active, total int)` | Drives TUI autoExecuting continuation |
 
 ---
 
@@ -113,11 +108,11 @@ LLMs exhibit a "progress forgery" failure mode — marking many items completed 
 
 ### Started-Item Preservation (Partial-Update Merge)
 
-When updating a plan incrementally, LLMs tend to submit only the items still being executed plus new ones. Treated as a pure full replacement, any started item would silently vanish from the authoritative state — losing completed items destroys history (progress counters shrink, the plan file keeps only the tail), and losing in_progress items drops work currently underway (starving the autoExecuting continuation). plan_write therefore merges before writing (`mergeWithPreservedCompleted`):
+When updating a plan incrementally, LLMs tend to submit only the items still being executed plus new ones. Treated as a pure full replacement, any started item would silently vanish from the authoritative state — losing completed items destroys history (progress counters shrink, the plan file keeps only the tail), and losing in_progress items drops work currently underway. plan_write therefore merges before writing (`mergeWithPreservedCompleted`):
 
 1. **Walk the prior snapshot in its original order**: an item present in the new list takes the new version; an absent item that is in_progress/completed is kept as-is; an absent item that is pending/cancelled is dropped (items never started may be pruned; the sanctioned way to abandon an item is an explicit `cancelled` mark)
 2. **Append brand-new items** at the end, preserving the submitted order
-3. **Stable ordering**: existing items always keep their creation order, so TUI numbering never jumps across updates
+3. **Stable ordering**: existing items always keep their creation order, so desktop app numbering never jumps across updates
 
 Anti-cheat validation still applies only to the items submitted in the current call — preserved historical items cannot bypass it.
 
@@ -196,7 +191,7 @@ CREATE TABLE IF NOT EXISTS session_plans (
 ### Recovery Path
 
 ```
-process crash ──► user restarts harness9 ──► /resume
+process crash ──► user restarts harness9 ──► restore the session from the desktop sidebar
   ──► beginInteraction: sess.GetPlan() → PlanStore restore (degrades to empty on failure)
   ──► first prepareTurnInput: active plan injected into the outbound view
   ──► user says "continue" ──► agent resumes from the unfinished items
@@ -284,25 +279,6 @@ opts := []engine.Option{
 
 ---
 
-## TUI Integration
-
-### Plan Rendering
-
-- **Conversation snapshot**: after a successful plan_write, an icon-rendered plan snapshot is appended below the tool line (`renderPlanLines`): `▶` in_progress (yellow) / `✔` completed (green) / `⊘` cancelled (gray) / `○` pending
-- **Status bar progress**: `N/M tasks` completion ratio
-
-### autoExecuting Continuation
-
-Planning is fully automatic with no confirmation gate: the agent plans and then executes; the user can interrupt at any time with Ctrl+C/ESC.
-
-- **Activation**: turns on automatically when a plan_write succeeds (`autoExecuting = true`)
-- **Continuation**: when a Run ends (EventDone) with unfinished plan items, a continuation prompt is dispatched automatically
-- **Stall protection**: three consecutive EventDone events without an increase in completed items count as idling; continuation stops and the user is asked to intervene
-- **Cancel stops everything**: Ctrl+C/ESC immediately disables autoExecuting
-- **Natural exit**: the mode ends when every item is completed
-
----
-
 ## Differences from the Previous Design
 
 | Dimension | Previous (removed) | Current |
@@ -314,9 +290,9 @@ Planning is fully automatic with no confirmation gate: the agent plans and then 
 | Persistence timing | Only on runLoop exit (defer) | Write-time checkpoint + deferred idempotent fallback |
 | Compaction injection | "Active Tasks" appended inside summarizers (partial coverage) | Engine-level verbatim injection every turn (all Compactors) |
 | Sub-agents | No planning capability (crippling isolation) | Independent PlanStore (two-way isolation) |
-| TUI | Shift+Tab / [PLAN] label / review dialog / amber theme | Removed; plan rendering and autoExecuting retained |
+| desktop app | Shift+Tab / [PLAN] label / review dialog / amber theme | Removed; Plan panel rendering retained |
 
 ## Tests and Evaluation
 
-- **Unit tests**: `planning/plan_test.go` (write/read, snapshot isolation, FormatPlan, ActiveCount, concurrency), `tools/plan_write_test.go` (anti-cheat rules, read mode, PlanWriter invocation), `engine` (checkpoint ordering, post-compaction injection with view isolation, restore injection, skip when inactive), `memory` (GetPlan/SavePlan persistence + cross-session isolation), `subagent` (child plan writes never affect the parent store)
+- **Unit tests**: `planning/plan_test.go` (write/read, snapshot isolation, FormatPlan, concurrency), `tools/plan_write_test.go` (anti-cheat rules, read mode, PlanWriter invocation), `engine` (checkpoint ordering, post-compaction injection with view isolation, restore injection, skip when inactive), `memory` (GetPlan/SavePlan persistence + cross-session isolation), `subagent` (child plan writes never affect the parent store)
 - **Golden dataset** (29 cases; this module covers): planning × 5 (plan generated / explore-then-plan / plan-then-execute / exploration only / no plan for simple tasks) + compaction × 4 (including plan_survives compaction immunity)

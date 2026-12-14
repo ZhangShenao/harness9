@@ -15,7 +15,7 @@
 重构前，桌面客户端通过 Wails 绑定在**同一进程内**直接调用 `appservice.Service`，事件通过 `EventsEmit("agent:event", evt)` 推送。这套形态存在四个结构性问题：
 
 1. **客户端与运行时强耦合**：客户端必须用 Wails/Go 绑定，无法用浏览器、移动端或其他语言接入。
-2. **事件协议不统一**：桌面端、TUI、CLI 各自消费 `internal/engine` 的 `EventType`（`action_delta`、`tool_start`、`done`……），没有跨客户端稳定契约。
+2. **事件协议不统一**：桌面端消费 `internal/engine` 的 `EventType`（`action_delta`、`tool_start`、`done`……），Web 客户端没有跨进程稳定契约。
 3. **Provider 差异外溢**：OpenAI / Anthropic / OrcaRouter / Nodecode / Atlara 的流式结构在引擎层仍有分支。
 4. **流式不可恢复**：一次进程内 channel 断开后只能整轮重来，没有 `seq`、没有回放、没有断点续传。
 
@@ -36,7 +36,7 @@
 
 - 不做公网多租户鉴权；默认只监听 loopback，定位为本机 Agent 服务。
 - 不持久化 run 事件到数据库；当前是进程内存保留最近 100 个 run。
-- 不把 TUI/CLI 迁移到 HTTP；`internal/engine` 与 `internal/agentengine` 并存。
+- 桌面端继续使用进程内 `internal/engine`；Web 控制台使用 HTTP/SSE，`internal/engine` 与 `internal/agentengine` 并存。
 - 不定义 `tool.delta`（工具流式输出）等扩展事件；工具输出以 `tool.completed` 一次性返回。
 
 ---

@@ -1,6 +1,6 @@
 # Agent Loop 核心实现原理
 
-> 2026-12 更新：本文描述 TUI / CLI / 桌面主工作台使用的 `internal/engine`。前后端分离链路使用新的 `internal/agentengine` + 标准 `AgentEvent` + HTTP/SSE，事件模型、seq 回放与终态保证见 [SSE 协议设计](sse-protocol.md)。两套引擎共享 Provider / Tool 生态，但事件契约不同。
+> 2026-12 更新：本文描述桌面工作台、SWE-bench 与 Eval 使用的 `internal/engine`。前后端分离链路使用新的 `internal/agentengine` + 标准 `AgentEvent` + HTTP/SSE，事件模型、seq 回放与终态保证见 [SSE 协议设计](sse-protocol.md)。两套引擎共享 Provider / Tool 生态，但事件契约不同。
 
 ## 1. 架构总览
 
@@ -45,7 +45,7 @@ harness9 的核心是一个**标准 ReAct 循环**引擎，每个 Turn 执行一
 | `AgentEngine.RunStream` | `internal/engine/stream.go` | 流式 ReAct 主循环，逐 token 输出 |
 | `engine.Event` | `internal/engine/stream.go` | 引擎面向客户端的流式事件类型 |
 | `runLoop 阶段化实现` | `internal/engine/loop_phases.go` | 主循环各阶段私有方法：初始化 / Turn 前置 / 预处理 / 生成 / 停滞检测 / Observation 注入 / 收尾 |
-| `With* 配置选项` | `internal/engine/options.go` | 函数式选项与运行期 `SetSession` |
+| `With* 配置选项` | `internal/engine/options.go` | 函数式选项 |
 | `generateWithRetry` | `internal/engine/retry.go` | LLM 调用双档重试（默认预算 / 网络传输预算）+ 网络错误分类 |
 | `历史加载与持久化` | `internal/engine/history.go` | Session 历史加载 / 保存、system prompt 构建、压缩适配 |
 | `nudge 注入与停滞检测` | `internal/engine/nudge.go` | appendUserNudge（记忆/停滞 nudge 与 Plan 注入共用）+ 进展工具集判定 |
@@ -190,7 +190,7 @@ Turn 2:
 
 #### 新链路：`internal/agentengine` 与标准 `AgentEvent`
 
-上面的 `engine.Event` 是 TUI / CLI / 桌面主工作台使用的**内部事件**。前后端分离链路使用独立的 `internal/agentengine`，只产生 9 种标准 `AgentEvent`：
+上面的 `engine.Event` 是桌面工作台、SWE-bench 与 Eval 使用的**内部事件**。前后端分离链路使用独立的 `internal/agentengine`，只产生 9 种标准 `AgentEvent`：
 
 | 旧 `engine.Event` | 新 `AgentEvent` |
 |-------------------|-----------------|
@@ -407,7 +407,7 @@ for i, toolCall := range toolCalls {
                                             ▼
                                    ┌──────────────────┐
                                    │   客户端消费者     │
-                                   │   (TUI / CLI /    │
+                                   │   (桌面端/ 评测)     │
                                    │  Wails 主工作台)   │
                                    └──────────────────┘
 ```
@@ -584,7 +584,7 @@ eng := engine.NewAgentEngine(p, r, workDir,
 | `WithMaxConcurrentTools(n)` | `int` | 0 | 同一 Turn 内最大并发工具数，0 = 不限制 |
 | `WithSession(s)` | `memory.Session` | nil | 注入会话存储，启用历史消息持久化 |
 | `WithCompactor(c)` | `memory.Compactor` | nil | 注入上下文压缩器，控制上下文窗口大小 |
-| `WithContextWindow(n)` | `int` | 0 | 模型 context window（tokens），用于 TUI token 使用率展示 |
+| `WithContextWindow(n)` | `int` | 0 | 模型 context window（tokens），用于 桌面端 token 使用率展示 |
 | `WithPromptBuilder(pb)` | `PromptBuilder` | nil | 自定义 system prompt 构建器，nil 时使用内置默认文案 |
 | `WithPlanStore(s)` | `*planning.PlanStore` | nil | 绑定计划存储：启动时从 Session 恢复、plan_write 写时检查点、每轮活跃 Plan 注入发送视图 |
 | `WithStallNudge(n, text)` | `int, string` | 0, "" | 连续 n 轮无进展工具调用时注入一次停滞提示，0 关闭 |
@@ -594,7 +594,7 @@ eng := engine.NewAgentEngine(p, r, workDir,
 | `WithEngineObserver(o)` | `EngineObserver` | noopObserver | 注入生命周期观察者（OTEL Tracing 等），nil 时退化为 noop |
 | `WithMemoryNudge(n, text)` | `int, string` | 0, "" | 每隔 n 轮向防御性副本注入长期记忆提示，0 关闭 |
 
-运行时可通过 `eng.SetSession(sess)` 切换会话（并发安全，内部使用 `sync.RWMutex`，但对当前正在运行的 `runLoop` 无影响）。
+会话在引擎构造时通过 `WithSession` 绑定；运行中的 `runLoop` 使用入口快照，不受外部并发修改影响。
 
 **双模式调用：**
 
@@ -751,7 +751,7 @@ Turn 2:
 | **会话历史持久化** | 已实现 SQLiteSession（WAL 模式，`~/.harness9/sessions.db`）+ PlanStore 跨会话持久化（session_plans 表） | 多工作目录隔离；会话标签与搜索（FTS5） |
 | **流式输出** | 已实现 `RunStream` + `GenerateStream`、`internal/agentengine` + 标准 AgentEvent、HTTP/SSE 三接口与 seq 回放 | 复合事件订阅、跨进程事件持久化、更多客户端 SDK |
 | **Planning** | 已实现原生规划（PlanStore + plan_write 写时检查点 + 压缩免疫 + 子代理隔离）+ 自动续跑 + 停滞检测 | 计划模板库；跨会话计划合并 |
-| **权限控制** | 已实现 HookDecision（allow/deny/ask）+ PermissionHook JSON 白名单 + TUI 五选项审批对话框 | 工具执行前统一 PermissionChecker，支持更细粒度规则 |
+| **权限控制** | 已实现 HookDecision（allow/deny/ask）+ PermissionHook JSON 白名单 + 桌面端五选项审批对话框 | 工具执行前统一 PermissionChecker，支持更细粒度规则 |
 | **Hook 系统** | 无 | PreToolUse / PostToolUse / Stop / TurnComplete 事件钩子 |
 | **多 Agent 编排** | 单 Agent 模式 | 子 Agent 调度、并行 Agent、专用角色 Agent |
 

@@ -17,10 +17,9 @@ internal/subagent/
 ├── runner.go       # Runner: builds an isolated sub-engine + runs RunStream + bridges approval and progress
 └── task_tool.go    # TaskTool: the sole delegation entry point called by the main agent (tools.BaseTool)
 
-cmd/harness9/
-├── main.go         # Wiring: registers built-in general-purpose, LoadFromDir, NewRunner, NewTaskTool
-├── tui_update.go   # EventSubAgent rendering + TaskTracker.DrainCompleted injection in dispatch() + @agent direct run + task panel keybindings
-└── tui_view.go     # renderSubAgentProgress(), renderTaskPanel(), background task status segment in renderStatusBar()
+internal/appservice/
+├── assembly.go     # Wiring: registers built-in general-purpose, LoadFromDir, NewRunner, NewTaskTool
+└── events.go       # EventSubAgent progress forwarding + DrainCompleted injection
 ```
 
 ---
@@ -47,7 +46,7 @@ Both share the same design core, which harness9 fully inherits:
 
 ### Programmatic Definition
 
-The built-in `general-purpose` is constructed directly in `main.go` and registered into `subagent.Registry`:
+The built-in `general-purpose` is constructed in `internal/appservice/assembly.go` and registered into `subagent.Registry`:
 
 ```go
 subAgentReg.Register(subagent.SubAgentDefinition{
@@ -140,7 +139,7 @@ task tool call
     ▼
 Runner.Run(..., background=false)
     │ Builds an isolated sub-engine, calls RunStream, consumes the event stream
-    │ Approval request → parentApproval(ctx, ...) → forwarded to the parent's TUI approval dialog
+    │ Approval request → parentApproval(ctx, ...) → forwarded to the desktop approval dialog
     ▼
 Blocks until the sub-engine's channel closes
     │
@@ -163,7 +162,7 @@ The task tool immediately returns <task id="task-general-purpose-1" state="runni
         Approval requests → always denied (fail-closed), returning "no approval channel available for the Sub-Agent, automatically denied"
         Sub-engine event stream → tracker.AppendLog(id, update) (full-process logs written to memory, locked, not routed through a channel)
         Sub-engine execution completes → tracker.Finish(id, finalText, isErr)
-            │ Triggers the SetNotify callback → tea.Program.Send(subAgentNotifyMsg) → TUI instantly displays a completion notice
+            │ Triggers the SetNotify callback → appservice event bridge → desktop app displays a completion notice
 
 Before the next dispatch():
     tracker.DrainCompleted() → prepended to the prompt → injected into the LLM context
@@ -198,30 +197,10 @@ The Sub-Agent **cannot see** the parent agent's conversation history or system p
 | Dimension | Foreground (`background=false`) | Background (`background=true`) |
 |------|--------------------------|--------------------------|
 | execCtx source | The parent caller's `ctx` (within the 60s tool timeout) | Derived from the session-level `baseCtx` (independent of the parent turn) |
-| Approval policy | Forwards the parent's `ApprovalFunc`, TUI approval dialog available | Always denied (fail-closed) |
+| Approval policy | Forwards the parent's `ApprovalFunc`, desktop approval dialog available | Always denied (fail-closed) |
 | Result delivery | tool result returned synchronously | `TaskTracker.Finish` writes to memory; injected via `DrainCompleted` at the next dispatch |
-| Progress log | Rendered live to subAgentLines via `EventSubAgent` | Buffered in memory via `TaskTracker.AppendLog`, viewable via the `/tasks` panel |
+| Progress log | Rendered live in the desktop progress area via `EventSubAgent` | Buffered in memory via `TaskTracker.AppendLog`, viewable in the desktop task panel |
 | Cancellation propagation | Parent ctx cancellation → Sub-Agent cancelled accordingly | Cancelled only when baseCtx is cancelled (process shutdown) |
-
----
-
-## TUI Live Progress Rendering
-
-While a foreground Sub-Agent is executing, the TUI appends `[agent-name]`-prefixed dark-cyan progress lines in real time below the tool progress area:
-
-```
-  [general-purpose] Sub-Agent starting...
-  [general-purpose] ▸ read_file
-  [general-purpose]   ✓
-  [general-purpose] ▸ bash
-  [general-purpose]   ✓
-  [general-purpose] Root cause located, summarizing conclusion...
-  [general-purpose] ✓ Done
-```
-
-At most `maxSubAgentLines = 12` of the most recent progress lines are retained, preventing unbounded growth from a long-running Sub-Agent. `SubAgentThinking` (reasoning delta) is intentionally not displayed, to reduce noise.
-
-Progress data flow: `Runner.emit(SubAgentUpdate)` → `hooks.SubAgentProgressFunc` (injected into context) → `RunStream` converts to `EventSubAgent` event → TUI `EventSubAgent` case → appended to `m.subAgentLines`.
 
 ---
 
@@ -235,7 +214,7 @@ Progress data flow: `Runner.emit(SubAgentUpdate)` → `hooks.SubAgentProgressFun
 | Permissions only additively stricter | Sub-Agent additionally layers on DisallowedTools + denyTaskHook | Can only be more restricted than the parent, never more permissive |
 | Context isolation | Independent `MemorySession` (in-memory only) | Contains neither the parent's conversation history nor the parent's system prompt — no data leak path |
 | Tool isolation | `ResolveTools` (allowlist ∩ full set - denylist - task) | Only explicitly allowed tool instances are registered |
-| Background approval fail-closed | Background Sub-Agent approvals are always denied | Without a TUI channel, dangerous operations are denied rather than auto-approved |
+| Background approval fail-closed | Background Sub-Agent approvals are always denied | Without a desktop approval channel, dangerous operations are denied rather than auto-approved |
 | Sensitive paths | sharedHooks includes `dangerHook` | 19 high-risk patterns (`~/.ssh`, `~/.aws`, etc.) protect Sub-Agents as well |
 
 ---
@@ -251,137 +230,20 @@ Progress data flow: `Runner.emit(SubAgentUpdate)` → `hooks.SubAgentProgressFun
 | `Start(agentName, prompt) string` | When a background goroutine starts | Registers a Running task, returns a unique `id` (format `task-{agent}-{seq}`) |
 | `AppendLog(id, SubAgentUpdate)` | While the background goroutine streams progress | Appends the progress event to the in-memory buffer (locked), not routed through any channel |
 | `Finish(id, finalText, isErr)` | When the background goroutine completes | Marks Done/Failed, triggers the `SetNotify` callback (called outside the lock) |
-| `DrainCompleted() []CompletedTask` | Before TUI `dispatch()` | Returns completed-but-not-yet-injected results, marking them as injected (idempotent) |
-| `List() []TaskSnapshot` | TUI task panel | Full snapshot, in creation order |
-| `Get(id) (TaskDetail, bool)` | TUI task detail | Returns a `TaskDetail` with a deep copy of the full-process log |
-| `RunningCount() int` | TUI status bar | Number of running tasks |
-| `DoneCount() int` | TUI status bar | Number of finished (completed + failed) tasks |
-| `SetNotify(fn func())` | At TUI initialization | Registers the completion notification callback |
+| `DrainCompleted() []CompletedTask` | Before the desktop app sends the next message | Returns completed-but-not-yet-injected results, marking them as injected (idempotent) |
+| `List() []TaskSnapshot` | Desktop task panel | Full snapshot, in creation order |
+| `Get(id) (TaskDetail, bool)` | Desktop task detail | Returns a `TaskDetail` with a deep copy of the full-process log |
+| `RunningCount() int` | Desktop status area | Number of running tasks |
+| `DoneCount() int` | Desktop status area | Number of finished (completed + failed) tasks |
+| `SetNotify(fn func())` | At desktop initialization | Registers the completion notification callback |
 
 ### Two Independent Paths
 
 **Injection path**: `Finish` writes the final text to memory; on the parent agent's **next dispatch**, `DrainCompleted` drains it and prepends it into the LLM context (the `pendingSubAgentInject` buffer). `DrainCompleted` is idempotent — an already-injected result will not be taken again.
 
-**Notification path**: `Finish` also triggers the `SetNotify` callback — at startup the TUI registers it as `tea.Program.Send(subAgentNotifyMsg{})`, and the moment a background task completes, a "✓ background Sub-Agent completed" notice is appended to the scrollback (display only, does not consume the injection buffer; the two paths do not interfere with each other).
+**Notification path**: `Finish` also triggers the `SetNotify` callback; appservice pushes the completion event to the frontend, which shows a "✓ background Sub-Agent completed" notice (display only, does not consume the injection buffer; the two paths do not interfere with each other).
 
-**Full-process log**: `AppendLog` writes directly to the in-memory buffer (locked), never going through a channel at all, fundamentally eliminating the risk of send-on-closed-channel. The log is exposed to the `/tasks` panel detail view via `Get(id).Log`.
-
----
-
-## Background Task Viewer
-
-### Status Bar Indicator
-
-The status bar automatically shows a task count segment when background tasks exist:
-
-```
-⚙ 2 running/3 done
-```
-
-Populated by `renderStatusBar()` calling `TaskTracker.RunningCount()` and `DoneCount()` in real time; shown only when at least one task exists (running or completed), taking up no status bar space when there are zero tasks.
-
-### Opening the Panel
-
-Two equivalent methods:
-
-| Method | Description |
-|------|------|
-| `Ctrl+T` | Keyboard shortcut toggle (available in idle state; ignored when in conflict with running, approval, review, resume-selection, or other modals) |
-| `/tasks` + Enter | Slash command, with an effect identical to `Ctrl+T` |
-
-The panel is a **modal view**: while active, `taskPanelMode = true`, and `View()` replaces the input area with the panel content rendered by `renderTaskPanel()`; ordinary input and all other shortcuts are taken over entirely by `handleTaskPanelKey`.
-
-### List View
-
-The panel shows the task list by default when opened, with each line formatted as:
-
-```
-{● running/✓ done/✗ failed}  {agent}  {status text}  "{first 48 bytes of prompt}"
-```
-
-The currently selected row is highlighted with `▶`. Key bindings:
-
-| Key | Action |
-|------|------|
-| `↑` / `↓` | Move the cursor |
-| `Enter` | Enter the detail view for the selected task |
-| `Esc` or `Ctrl+T` | Close the panel, return to normal input mode |
-
-### Detail View
-
-Pressing `Enter` on a selected task enters the detail view, showing that background Sub-Agent's full-process log (a deep copy of `TaskDetail.Log` obtained via `TaskTracker.Get(id)`):
-
-```
-general-purpose — Done  (↑↓ to scroll, Esc to return)
-
-Starting...
-▸ read_file(main.go)
-▸ bash(go vet ./...)
-  ✗ Tool execution failed
-Found 2 security issues...
-
-— Final Result —
-Suggested fixes for the following two issues...
-```
-
-Log rendering is done by `formatTaskLog`, covering five event kinds: `SubAgentStart / SubAgentToolStart / SubAgentDelta / SubAgentToolResult (failures only) / SubAgentError`, with `SubAgentDone` and `FinalText` merged into a trailing "Final Result" block.
-
-| Key | Action |
-|------|------|
-| `↑` / `↓` | Scroll the log (`taskDetailScroll` offset) |
-| `Esc` | Return to the list view (`taskDetailID = ""`) |
-| `Ctrl+T` | Close the entire panel |
-
-### Live Refresh
-
-Running tasks read the `TaskTracker` snapshot directly (`List()` / `Get()`) on every panel render, requiring no subscription to notifications — the TUI main loop alone keeps the log line count (`LogLines`) updated in real time.
-
----
-
-## @ Mention Invocation
-
-### Basic Usage
-
-Send in the input box using the format `@<agent> <task>`, which **bypasses the main LLM's tool decision** and directly invokes the specified Sub-Agent in the foreground:
-
-```
-@general-purpose Investigate the timeout handling logic in internal/tools/bash.go and summarize the implementation approach
-```
-
-After sending:
-1. The TUI immediately appends a user message line (`▶ You: @general-purpose …`)
-2. A Sub-Agent name line (`◆ general-purpose:`) is appended to the scrollback
-3. `running = true`, the input box is disabled
-4. Sub-Agent streaming progress is rendered live to `subAgentLines` (via exactly the same rendering path as the `task` tool's foreground execution)
-5. Upon completion, the final text is appended directly to the scrollback (landing in the conversation as an assistant message), `running = false`, and the input box is re-enabled
-
-### Tab Completion for Sub-Agent Names
-
-After typing `@` in the input box, pressing `Tab` auto-completes registered Sub-Agent names:
-
-```
-@gen[Tab] → @general-purpose 
-```
-
-The completion logic is handled in `cycleCompletion()`, guarded by `@` alongside `/` slash command completion, sharing the same `typedPrefix / completions / completionIdx` cycling state; multiple `Tab` presses cycle through all matching names.
-
-### Ctrl+C Cancellation
-
-Pressing `Ctrl+C` while `@agent` is executing: `cancelFn()` cancels the derived sub-context, `execCtx.Done()` fires inside the Runner, and the sub-engine's `RunStream` exits accordingly; `subAgentDirectMsg{done: true, err: ctx.Err()}` is sent back to the TUI via the channel, `running = false`, and the input box is re-enabled.
-
-### Foreground vs Background
-
-The `@` syntax **only supports foreground execution** (`background=false`).
-
-When background execution is needed, express the intent to the main agent in natural language (e.g. "check the latest commit in the background using general-purpose"), letting the main LLM decide to call the `task` tool with `background=true`, with the result appearing in the `/tasks` panel.
-
-| Dimension | `@agent task` (foreground direct run) | Main LLM → `task(background=true)` |
-|------|--------------------------|-----------------------------------|
-| Trigger | Direct user input | Main LLM tool decision |
-| Main LLM involvement | No, fully bypassed | Yes, the LLM chooses the Sub-Agent and prompt |
-| Execution mode | Foreground blocking, streaming progress visible | Background asynchronous, result stored in TaskTracker |
-| Result landing point | Shown directly in scrollback | `/tasks` panel + injected at next dispatch |
-| Cancellation | Instant cancellation via `Ctrl+C` | Cancelled only when baseCtx is cancelled (process shutdown) |
+**Full-process log**: `AppendLog` writes directly to the in-memory buffer (locked), never going through a channel at all, fundamentally eliminating the risk of send-on-closed-channel. The log is exposed to the desktop task panel detail view via `Get(id).Log`.
 
 ---
 
@@ -412,10 +274,10 @@ Runner.Run(ctx, def, prompt, background)
            │
            ▼
        Event stream consumption loop
-           ├─ EventActionDelta   → emit(SubAgentDelta)   → EventSubAgent → TUI progress line
-           ├─ EventThinkingDelta → emit(SubAgentThinking)  (not shown in TUI)
-           ├─ EventToolStart     → emit(SubAgentToolStart) → TUI progress line
-           ├─ EventToolResult    → emit(SubAgentToolResult)→ TUI progress line
+           ├─ EventActionDelta   → emit(SubAgentDelta)   → EventSubAgent → desktop progress line
+           ├─ EventThinkingDelta → emit(SubAgentThinking)  (not shown on desktop)
+           ├─ EventToolStart     → emit(SubAgentToolStart) → desktop progress line
+           ├─ EventToolResult    → emit(SubAgentToolResult)→ desktop progress line
            ├─ EventApprovalRequired → foreground: forwarded to parent ApprovalFunc / background: auto-denied
            ├─ EventError         → emit(SubAgentError) → returns error
            └─ EventDone          → channel closes, loop ends naturally
@@ -428,7 +290,7 @@ Runner.Run(ctx, def, prompt, background)
 
 ---
 
-## Wiring Example (main.go)
+## Wiring Example (appservice)
 
 ```go
 // 1. Sub-Agent base tool instances (sandbox root = workDir)
@@ -485,6 +347,5 @@ registry.Register(taskTool)
 | `internal/schema/subagent.go` | `SubAgentUpdate` / `SubAgentUpdateKind` type definitions |
 | `internal/hooks/subagent_progress.go` | `SubAgentProgressFunc`: context injection/extraction |
 | `internal/engine/stream.go` | `EventSubAgent`, `EventApprovalRequired`, progress sink injection |
-| `cmd/harness9/main.go` | Complete wiring: built-in Sub-Agent registration, Runner construction, task tool registration |
-| `cmd/harness9/tui_update.go` | `EventSubAgent` handling, `TaskTracker.DrainCompleted` injection in `dispatch()`, `dispatchMention` (@ foreground direct run), `handleTaskPanelKey` (task panel key bindings) |
-| `cmd/harness9/tui_view.go` | `renderSubAgentProgress()` (dark-cyan progress block), `renderTaskPanel()` (panel list/detail), background task count in `renderStatusBar()` |
+| `internal/appservice/assembly.go` | Complete wiring: built-in Sub-Agent registration, Runner construction, task tool registration |
+| `internal/appservice/events.go` | `EventSubAgent` progress forwarding and `TaskTracker.DrainCompleted` injection |

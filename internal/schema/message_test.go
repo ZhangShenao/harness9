@@ -117,7 +117,7 @@ func TestStreamChunkTypeValues(t *testing.T) {
 	}
 }
 
-// TestSubAgentUpdateKindValues 验证子代理进度更新枚举值与 TUI 侧 switch 分支一致。
+// TestSubAgentUpdateKindValues 验证子代理进度更新枚举值与 桌面端 侧 switch 分支一致。
 func TestSubAgentUpdateKindValues(t *testing.T) {
 	cases := map[SubAgentUpdateKind]string{
 		SubAgentStart:      "start",

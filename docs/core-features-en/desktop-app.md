@@ -21,7 +21,7 @@ desktop/                            # Nested Go module (Wails desktop app)
 └── frontend/                       # React + TypeScript + Vite
     └── src/
         ├── types.ts                # Type contract mirroring the Go DTOs
-        ├── store.ts                # zustand store + event assembly (mirrors TUI handleEvent)
+        ├── store.ts                # zustand store + event assembly (mirrors desktop app handleEvent)
         ├── App.tsx                 # Layout skeleton and bootstrap flow
         └── components/
             ├── Sidebar.tsx         # Session list / new task / sandbox & model status
@@ -60,8 +60,8 @@ Codex's product line (CLI / IDE extension / macOS app) shares one Rust core, wit
 
 Key decisions:
 
-- **`internal/appservice` is the single source of assembly truth.** The assembly sequence in `cmd/harness9/main.go` (env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine) is parameterized and extracted; the desktop app no longer duplicates main.go.
-- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/harness9 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI and GoReleaser are untouched.
+- **`internal/appservice` is the single source of assembly truth.** The old terminal entry's assembly sequence (env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine) is parameterized and extracted; the desktop app no longer duplicates entry wiring.
+- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/harness9 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI is untouched.
 - **DTO first.** Every service-layer data structure crossing the boundary is JSON-serializable (`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult`…). The 2026-12 frontend/backend split already shipped as a standalone HTTP/SSE service (see [SSE Protocol Design](sse-protocol.md)); a future JSON-RPC-over-stdio app-server can reuse the same DTOs.
 
 ### sharedStack vs SessionStack
@@ -71,7 +71,7 @@ Key decisions:
 | sharedStack | Service (per workDir) | provider, OTEL, skills index, sandbox environment, memory.Manager, LTM Store/Precis, MCP Manager, common hooks (perm/danger/obs) |
 | SessionStack | Session (rebuilt on open/create) | engine, HookRegistry, tool registry (incl. task tool), PlanStore, OffloadHook, CompactionOffloader, ProgressiveCompactor, SubAgent Runner |
 
-Rebuilding the whole session stack is deliberate: OffloadHook / FilePlanWriter / CompactionOffloader all bind to a sessionID, so per-session rebuilds keep offload files and compaction records attributed correctly (also fixing the TUI issue where switching sessions kept writing offloads under the old sessionID). The cost is a few struct initializations; heavyweight resources like the provider and sandbox containers stay shared.
+Rebuilding the whole session stack is deliberate: OffloadHook / FilePlanWriter / CompactionOffloader all bind to a sessionID, so per-session rebuilds keep offload files and compaction records attributed correctly. The cost is a few struct initializations; heavyweight resources like the provider and sandbox containers stay shared.
 
 ---
 
@@ -91,9 +91,9 @@ Rebuilding the whole session stack is deliberate: OffloadHook / FilePlanWriter /
 | `approval_required` | **`ApprovalData`** (service DTO, not the raw engine struct) | queued into the approval dialog |
 | `done` / `error` | nil / string | finalize: flush stream buffers, refresh Plan & Diff |
 
-Two concurrency decisions that differ from the TUI:
+Two key concurrency decisions:
 
-1. **Approvals never block the pump.** The engine's event channel is unbuffered; the TUI pauses reads while a dialog is open and relies on "only one tool requests approval at a time". The appservice pump registers approval requests into `pendingApprovals` and keeps consuming, so concurrent tool approvals cannot deadlock and the UI simply queues dialogs.
+1. **Approvals never block the pump.** The engine's event channel is unbuffered; the appservice pump registers approval requests into `pendingApprovals` and keeps consuming, so concurrent tool approvals cannot deadlock and the UI simply queues dialogs.
 2. **Exactly-once, non-blocking responses.** `RespondApproval(id, ...)` delivers the decision to the engine's `ResponseCh`; if the run was already cancelled (receiver gone), the response is dropped after a 30s timeout and the goroutine exits with the Service context.
 
 Frontend assembly rules (`store.ts`): streaming deltas accumulate into buffers; tool boundaries (tool_start / done / error) flush them into timeline entries. Opening a historical session renders directly from the `HistoryItem` timeline (tool calls and results merged into one card).
@@ -130,7 +130,7 @@ Without `--sse-mock`, the real provider configuration from `<workdir>/.env` is u
 
 ## Human-in-the-Loop Approvals
 
-The approval dialog matches the TUI's five-option semantics exactly:
+The approval dialog uses five-option semantics:
 
 | Option | Behavior |
 |--------|----------|
@@ -139,7 +139,7 @@ The approval dialog matches the TUI's five-option semantics exactly:
 | Deny | `Approved: false` (tool returns an IsError result to the LLM) |
 | Deny with feedback | `Approved: false, Feedback: "…"` (feedback returned verbatim, triggering self-healing) |
 
-"Always allow" persists a whitelist rule — ported from the TUI's `writeApprovalToConfig`: bash builds a glob from the command's first word (e.g. `bash(*git*)`), other tools are allowed by tool name, written to `<workDir>/.harness9/settings.json`. `permission.NewFileHook` re-reads the file on every tool call, so rules take effect immediately.
+"Always allow" persists a whitelist rule: bash builds a glob from the command's first word (e.g. `bash(*git*)`), other tools are allowed by tool name, written to `<workDir>/.harness9/settings.json`. `permission.NewFileHook` re-reads the file on every tool call, so rules take effect immediately.
 
 The dialog header is colored by `RiskLevel` (high/medium from DangerHook, or the default ask from permission rules) and previews the arguments JSON. Multiple simultaneous approvals are queued and handled one at a time.
 
@@ -149,7 +149,7 @@ The dialog header is colored by `RiskLevel` (high/medium from DangerHook, or the
 
 Benchmarked against Codex's review loop:
 
-- **Plan panel**: the right-hand tab renders the `PlanStore` item states (pending ○ / in_progress ◐ / completed ● / cancelled ⊘) with a progress bar; refreshed automatically after `done`. Plan auto-continuation (plan_write triggered) still lives in the engine + TUI semantics; the desktop app only displays.
+- **Plan panel**: the right-hand tab renders the `PlanStore` item states (pending ○ / in_progress ◐ / completed ● / cancelled ⊘) with a progress bar; refreshed automatically after `done`. The desktop app only displays; planning and execution are driven by the engine.
 - **Diff panel**: `GetSessionDiff` runs `git status --porcelain` + `git diff HEAD` (--stat + patch) in the workDir; the frontend splits the patch per file into collapsible blocks with +/- line coloring and lists untracked files separately. Phase-1 semantics are "all uncommitted changes in the workDir" (no worktree task isolation yet; once phase 2 lands, diffs will be scoped precisely to the task branch).
 
 ---
@@ -176,7 +176,7 @@ Desktop settings persist in `~/.harness9/desktop/settings.json` (model / permiss
 | Capability | Implementation |
 |------------|----------------|
 | List | `memory.Manager.ListSessions` (updated_at DESC, with title/message count) |
-| Create | Every launch and "＋ New Task" creates a new session (TUI semantics) |
+| Create | Every launch and "＋ New Task" creates a new session |
 | Resume | `OpenSession` rebuilds the session stack + returns the `HistoryItem` timeline |
 | Title | `sessions` table gains a `title` column (PRAGMA probe + idempotent ALTER TABLE, lossless for old DBs); auto-derived from the first line of the first message (30 chars); rename via double-click in the sidebar |
 | Delete | `DeleteSession` cascades messages/plans/offload dirs/compaction records; running sessions cannot be deleted |

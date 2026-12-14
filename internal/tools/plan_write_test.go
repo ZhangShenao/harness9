@@ -279,9 +279,9 @@ func TestPlanWriteTool_BulkNewItemCompleted(t *testing.T) {
 
 // TestPlanWriteTool_PartialUpdatePreservesCompleted 还原线上事故：LLM 增量更新计划时
 // 只发送仍需执行的条目（如 [7,8]），旧实现全量替换会把已完成的 1-6 丢失，
-// 权威状态缩水成 2 条（TUI 显示 1/2 而非 7/8）。
+// 权威状态缩水成 2 条（桌面端 显示 1/2 而非 7/8）。
 // 核心不变量：已完成条目是既成事实的历史记录，部分更新时必须自动保留，
-// 且保持首次创建时的相对顺序，使 TUI 编号跨更新稳定。
+// 且保持首次创建时的相对顺序，使 桌面端 编号跨更新稳定。
 func TestPlanWriteTool_PartialUpdatePreservesCompleted(t *testing.T) {
 	store := planning.NewPlanStore()
 	tool := tools.NewPlanWriteTool(store)
@@ -350,7 +350,7 @@ func TestPlanWriteTool_PartialUpdatePreservesCompleted(t *testing.T) {
 	if len(stored) != 8 {
 		t.Fatalf("部分更新后应保留全部 8 条（含已完成历史），实际 %d 条：%+v", len(stored), stored)
 	}
-	// 顺序必须稳定：1-8 保持首次创建顺序，TUI 编号不跳变
+	// 顺序必须稳定：1-8 保持首次创建顺序，桌面端 编号不跳变
 	for i, want := range []string{"1", "2", "3", "4", "5", "6", "7", "8"} {
 		if stored[i].ID != want {
 			t.Errorf("stored[%d].ID = %q, want %q", i, stored[i].ID, want)

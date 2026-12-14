@@ -73,7 +73,7 @@ func (c *ProgressiveCompactor) determineTier(msgs []schema.Message) CompactionTi
 }
 ```
 
-**token 估算**：使用 `EstimateTokens(msgs)` = 字符总数 ÷ 4（业界标准近似值，误差 ±10%）。实际 token 用量在 LLM 调用后从 API 响应 `usage` 字段提取，用于 TUI 展示校正。
+**token 估算**：使用 `EstimateTokens(msgs)` = 字符总数 ÷ 4（业界标准近似值，误差 ±10%）。实际 token 用量在 LLM 调用后从 API 响应 `usage` 字段提取，用于客户端展示校正。
 
 **阈值默认值与可配置性**：
 
@@ -446,23 +446,9 @@ func (e *AgentEngine) applyCompactionWith(comp memory.Compactor, msgs []schema.M
 }
 ```
 
-### 5.4 TUI 展示
+### 5.4 客户端展示
 
-TUI 收到 `EventCompaction` 后展示双行富信息通知，Tier 用文字标签区分：
-
-```
-TierFull:
-⚡ 上下文压缩 [Full] 45.2K→8.1K tokens（82% 压缩率）
-   5 锚点 | 3 offload(42KB) | 28 条摘要 | 保留尾部 6 条
-
-TierWarn:
-⚡ 上下文压缩 [Warn] 76.8K→72.3K tokens（6% 压缩率）
-   2 offload(18KB) | 无摘要
-
-TierEmergency:
-⚡ 上下文压缩 [Emergency] 98.5K→12.0K tokens（88% 压缩率）
-   ⚠ 紧急截断回退 | 保留尾部 1 条
-```
+客户端收到 `EventCompaction` 后展示压缩记录（Tier、压缩前后 token、锚点/offload/摘要统计），具体呈现由桌面端或 Web 控制台决定。
 
 ### 5.5 级联 GC
 
@@ -564,7 +550,7 @@ WithProgressiveSessionID(id string)                 // 会话 ID
            session: Clear + 写入压缩产物（失败则独立 ctx 回滚 + 保留原历史）
        if record.Tier != TierNone:
          em.compaction(*record)  → 发出 EventCompaction
-  4. em.tokenUpdate(totalTokens, contextWindow)  → TUI 展示
+  4. em.tokenUpdate(totalTokens, contextWindow)  → 客户端展示
   5. responseMsg = em.generate(compactedHistory, availableTools)  → LLM 调用
   6. if usage != nil: em.tokenUpdate(usage.InputTokens)  → 实际值校正
   7. contextHistory = append(contextHistory, responseMsg)  → 写回后的历史继续增长
@@ -618,8 +604,7 @@ func (e *AgentEngine) Compact(ctx context.Context) (memory.CompactionRecord, err
 | `internal/engine/stream.go` | EventCompaction 携带 CompactionRecord |
 | `internal/engine/compact.go` | 手动 /compact 适配 RecordedCompactor |
 | `internal/memory/manager.go` | WithCompactionRecordsDir + 级联 GC |
-| `cmd/harness9/main.go` | 默认使用 ProgressiveCompactor + 初始化 RecordStore/Offloader |
-| `cmd/harness9/tui_update.go` | 双行压缩通知展示 |
+| `internal/appservice/assembly.go` | 默认使用 ProgressiveCompactor + 初始化 RecordStore/Offloader |
 
 ---
 

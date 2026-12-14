@@ -2,7 +2,7 @@
 //
 // 架构：本文件与 app.go 只承担「壳」的职责——装配 Wails 运行时、把
 // internal/appservice 的方法暴露为前端绑定、把服务层事件转发为 Wails
-// EventsEmit。业务逻辑一律下沉到 appservice，保证 CLI / TUI / 桌面端
+// EventsEmit。业务逻辑一律下沉到 appservice，保证 CLI / 桌面端 / 桌面端
 // 三种客户端共用同一装配与运行时语义。
 //
 // 构建（需 wails CLI + Node）：
@@ -29,7 +29,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
-// appVersion 是桌面端版本号（独立于 CLI 的 goreleaser 版本链路）。
+// appVersion 是桌面端版本号。
 const appVersion = "0.1.0"
 
 //go:embed all:frontend/dist

@@ -155,7 +155,7 @@ When `availableTools` is `nil`, it means no tools are provided (Thinking phase);
 - `nil`: does not pass the tools parameter to the API (the model cannot call tools)
 - `[]`: passes an empty tools array (theoretically uncommon, but the engine uses `nil` to represent Thinking)
 
-`Generate` returns `*schema.Usage` (containing `InputTokens` and `OutputTokens`), which the engine uses to update the TUI's token usage display. `GenerateStream` returns actual usage via the `Usage` field in `StreamChunkDone`.
+`Generate` returns `*schema.Usage` (containing `InputTokens` and `OutputTokens`), which the engine uses to update the client's token usage display. `GenerateStream` returns actual usage via the `Usage` field in `StreamChunkDone`.
 
 ## Concurrent Execution Model
 
@@ -437,7 +437,7 @@ registry.Register(tools.NewBashTool(workDir))
 
 1. Create a new file under `internal/tools/` (e.g. `write_file.go`)
 2. Implement the three methods of the `BaseTool` interface
-3. Register it in `cmd/harness9/main.go`:
+3. Register it in `cmd/harness9-server/main.go` or `internal/appservice/assembly.go`:
 
 ```go
 writeTool := tools.NewWriteFileTool(workDir)

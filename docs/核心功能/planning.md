@@ -15,7 +15,7 @@ harness9 的 Planning 模块解决一个核心问题：**如何让 Agent 在开�
 | 决策 | 选择 | 理由 |
 |------|------|------|
 | 规划触发方式 | System Prompt 准则，LLM 自主判断 | 简单任务强制规划是开销浪费；复杂任务漏规划由准则 + 停滞检测兜底 |
-| Plan 粒度 | 一个 Session 一个 Plan | 与会话生命周期对齐，`/resume` 语义自然 |
+| Plan 粒度 | 一个 Session 一个 Plan | 与会话生命周期对齐，桌面端恢复会话时自然恢复 Plan |
 | 持久化机制 | 写时检查点（plan_write 成功即落盘） | 崩溃窗口从"整个 Run"缩小到"单轮之内" |
 | 压缩免疫 | 引擎级视图注入（Compactor 零改动） | 单一代码路径覆盖压缩/恢复/运行中三场景，且保证"原样注入"不被摘要器转述 |
 | Sub-Agent 隔离 | 委派级独立 PlanStore | 双向隔离靠构造实现，无共享通道可泄露 |
@@ -42,10 +42,6 @@ internal/memory/
 
 internal/subagent/
 └── runner.go     # 每次委派构造独立 PlanStore + 独立 plan_write 实例
-
-cmd/harness9/
-├── tui_update.go # EventToolResult 激活 autoExecuting + EventDone 续跑循环 + 停滞检测
-└── tui_view.go   # renderPlanLines()（带图标的计划渲染）+ 状态栏进度展示
 ```
 
 ---
@@ -85,7 +81,6 @@ PlanStore 采用**全量替换**（atomic replace）而非增量更新：LLM 每
 | `Write(items []PlanItem) []PlanItem` | 全量替换，返回替换后的副本 |
 | `Read() []PlanItem` | 当前快照副本 |
 | `FormatPlan() string` | 活跃条目（pending/in_progress）格式化为注入文本；无活跃条目返回空串 |
-| `ActiveCount() (active, total int)` | TUI autoExecuting 续跑判断 |
 
 ---
 
@@ -115,11 +110,11 @@ LLM 存在"伪造进度"的失败模式——不做实际工作却批量把条�
 
 ### 已开始条目保留（部分更新合并）
 
-LLM 增量更新计划时，常只提交仍在执行或新增的条目。若按纯全量替换处理，已开始的条目会从权威状态中丢失——已完成条目丢的是历史（进度计数缩水、计划文件只剩尾部条目），in_progress 条目丢的是正在进行的任务（autoExecuting 续跑失据）。为此 plan_write 在写入前执行合并（`mergeWithPreservedCompleted`）：
+LLM 增量更新计划时，常只提交仍在执行或新增的条目。若按纯全量替换处理，已开始的条目会从权威状态中丢失——已完成条目丢的是历史（进度计数缩水、计划文件只剩尾部条目），in_progress 条目丢的是正在进行的任务。为此 plan_write 在写入前执行合并（`mergeWithPreservedCompleted`）：
 
 1. **按快照原有顺序遍历**：条目在新列表中出现 → 采用新版本；未出现但状态为 in_progress/completed → 原样保留；未出现且为 pending/cancelled → 丢弃（尚未开始的条目允许裁剪，放弃条目的正规途径是显式标记 cancelled）
 2. **追加新条目**：新列表中快照没有的条目追加在末尾，保持提交顺序
-3. **顺序稳定**：既有条目始终按首次创建顺序排列，TUI 编号跨更新不跳变
+3. **顺序稳定**：既有条目始终按首次创建顺序排列，编号跨更新不跳变
 
 防作弊校验仍只针对 LLM 本次提交的条目——保留的历史条目不会绕过校验。
 
@@ -197,7 +192,7 @@ CREATE TABLE IF NOT EXISTS session_plans (
 ### 异常恢复路径
 
 ```
-进程崩溃 ──► 用户重启 harness9 ──► /resume 恢复会话
+进程崩溃 ──► 用户重启 harness9 ──► 桌面端侧栏恢复会话
   ──► beginInteraction：sess.GetPlan() → PlanStore 恢复（失败降级为空计划）
   ──► 首轮 prepareTurnInput：活跃计划注入发送视图
   ──► 用户发一句"继续" ──► Agent 基于未完成条目继续执行
@@ -285,25 +280,6 @@ opts := []engine.Option{
 
 ---
 
-## TUI 集成
-
-### Plan 渲染
-
-- **对话流快照**：plan_write 成功完成后，在工具完成行下方追加带图标的计划快照（`renderPlanLines`）：`▶` in_progress（黄）/ `✔` completed（绿）/ `⊘` cancelled（灰）/ `○` pending
-- **状态栏进度**：`N/M tasks` 展示完成比例
-
-### autoExecuting 自动续跑
-
-规划是全自动无确认的：Agent 规划后直接执行，用户可随时 Ctrl+C/ESC 打断。
-
-- **激活**：plan_write 成功写入后自动激活（`autoExecuting = true`）
-- **续跑**：Run 结束（EventDone）时若计划仍有未完成条目，自动 dispatch 续跑指令继续执行
-- **停滞保护**：连续 3 次 EventDone 后 completed 数无增加，判定为空转，停止续跑并提示用户手动介入
-- **取消即停**：Ctrl+C/ESC 取消时立即关闭 autoExecuting
-- **完成退出**：全部条目 completed 后自动退出续跑模式
-
----
-
 ## 与旧设计的差异
 
 | 维度 | 旧设计（已移除） | 新设计 |
@@ -315,9 +291,9 @@ opts := []engine.Option{
 | 持久化时机 | 仅 runLoop 退出时（defer） | 写时检查点 + defer 幂等兜底 |
 | 压缩注入 | 摘要器内拼接 Active Tasks（部分压缩器覆盖） | 引擎级每轮原样注入（全压缩器通吃） |
 | Sub-Agent | 无规划能力（阉割式隔离） | 独立 PlanStore（双向隔离） |
-| TUI | Shift+Tab / [PLAN] 标签 / 审查对话框 / 琥珀色调 | 移除；保留计划渲染与 autoExecuting |
+| 桌面端 | Shift+Tab / [PLAN] 标签 / 审查对话框 / 琥珀色调 | 移除；保留 Plan 面板渲染 |
 
 ## 测试与评估
 
-- **单元测试**：`planning/plan_test.go`（写读/快照隔离/FormatPlan/ActiveCount/并发）、`tools/plan_write_test.go`（防作弊校验/读模式/PlanWriter 触发）、`engine`（写时检查点时序、压缩后注入与视图隔离、恢复注入、无活跃条目跳过）、`memory`（GetPlan/SavePlan 持久化 + 跨会话隔离）、`subagent`（子代理写 Plan 不影响父存储）
+- **单元测试**：`planning/plan_test.go`（写读/快照隔离/FormatPlan/并发）、`tools/plan_write_test.go`（防作弊校验/读模式/PlanWriter 触发）、`engine`（写时检查点时序、压缩后注入与视图隔离、恢复注入、无活跃条目跳过）、`memory`（GetPlan/SavePlan 持久化 + 跨会话隔离）、`subagent`（子代理写 Plan 不影响父存储）
 - **黄金数据集**（29 用例，本模块相关）：planning 5 例（生成计划/探索后规划/先规划后执行/只读探索/简单任务不规划）+ compaction 4 例（含 plan_survives 压缩免疫）

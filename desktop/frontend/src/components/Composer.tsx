@@ -60,7 +60,7 @@ export function Composer() {
   const doSend = async () => {
     const prompt = text.trim();
     if (!prompt || running) return;
-    // /skill 展开：技能全文作为 prompt 前缀（对齐 TUI resolvePrompt 语义）
+    // /skill 展开：技能全文作为 prompt 前缀
     if (prompt.startsWith("/")) {
       const name = prompt.slice(1).split(" ")[0];
       const rest = prompt.slice(1 + name.length).trim();
