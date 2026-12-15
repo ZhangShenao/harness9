@@ -267,6 +267,8 @@ Cancellation is asynchronous: the endpoint signals context cancellation; the fin
 | `GET` | `/api/info` | model, workdir, provider, event types, endpoints |
 | `GET` | `/` | optional SPA static assets (`--static`) |
 
+The `provider` and `model` fields in `GET /api/info` show the startup configuration without calling the model. With only `KUNAVO_API_KEY` set, they are `kunavo` and `claude-haiku-4-5`.
+
 ### 4.5 Error model
 
 ```json

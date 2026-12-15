@@ -500,11 +500,12 @@ go run ./cmd/swebench --help
 
 | Variable | Description | Recommended value |
 |------|------|--------|
-| `OPENAI_API_KEY` | LLM API Key (required) | — |
+| `OPENAI_API_KEY` | API key for the OpenAI provider | — |
 | `OPENAI_BASE_URL` | Custom API endpoint (optional) | `https://openrouter.ai/api/v1` |
 | `NODECODE_API_KEY` | Nodecode API key (optional alternative to `OPENAI_API_KEY`) | - |
 | `ATLARA_API_KEY` | Atlara API key (optional alternative to `OPENAI_API_KEY`) | - |
-| `LLM_PROVIDER` | Explicit provider selector (optional) | `openai` / `orcarouter` / `nodecode` / `atlara` |
+| `KUNAVO_API_KEY` | Kunavo API key (optional alternative to `OPENAI_API_KEY`) | - |
+| `LLM_PROVIDER` | Explicit provider selector (optional) | `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` |
 | `LLM_MODEL` | Model name | `openai/gpt-4o` |
 | `LLM_REQUEST_TIMEOUT_SECS` | Timeout for a single LLM request (seconds) | `600` (default) |
 | `LLM_MAX_RETRIES` | SDK built-in retry count (429/5xx) | `5` (default) |

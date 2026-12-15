@@ -500,11 +500,12 @@ go run ./cmd/swebench --help
 
 | 变量 | 说明 | 推荐值 |
 |------|------|--------|
-| `OPENAI_API_KEY` | LLM API Key（必填）| — |
+| `OPENAI_API_KEY` | OpenAI 的 API Key| — |
 | `OPENAI_BASE_URL` | 自定义 API 地址（可选）| `https://openrouter.ai/api/v1` |
 | `NODECODE_API_KEY` | Nodecode API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `ATLARA_API_KEY` | Atlara API Key（可选，可替代 `OPENAI_API_KEY`）| - |
-| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` |
+| `KUNAVO_API_KEY` | Kunavo API Key（可选，可替代 `OPENAI_API_KEY`）| - |
+| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` |
 | `LLM_MODEL` | 模型名称 | `openai/gpt-4o` |
 | `LLM_REQUEST_TIMEOUT_SECS` | 单次 LLM 请求超时（秒）| `600`（默认）|
 | `LLM_MAX_RETRIES` | SDK 内置重试次数（429/5xx）| `5`（默认）|

@@ -7,9 +7,9 @@
 //
 // 环境变量（可通过 .env 文件或系统环境变量提供）：
 //
-//	OPENAI_API_KEY        LLM Provider API Key（必填）
+//	OPENAI_API_KEY        OpenAI 的 API Key（使用其他网关时改用对应的 Key）
 //	OPENAI_BASE_URL       自定义 OpenAI 兼容 API 地址（可选，用于 OpenRouter / Azure 等）
-//	LLM_MODEL             模型名称（默认：openai/gpt-4o-mini）
+//	LLM_MODEL             模型名称（默认值由 Provider 决定）
 //	SANDBOX_IMAGE         Docker 镜像（默认 python:3.11；高保真可设为官方每实例镜像
 //	                      swebench/sweb.eval.x86_64.<instance>，仓库与依赖已预装）
 //	SANDBOX_BOOTSTRAP_CMD 容器就绪后、Agent 启动前执行的依赖安装命令（默认自举：
@@ -258,8 +258,9 @@ func preflight(cfg Config) error {
 	if cfg.SampleN <= 0 {
 		return fmt.Errorf("--sample 必须 >= 1，当前值：%d", cfg.SampleN)
 	}
-	if os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("ORCAROUTER_API_KEY") == "" && os.Getenv("NODECODE_API_KEY") == "" && os.Getenv("ATLARA_API_KEY") == "" {
-		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY 或 ATLARA_API_KEY）")
+	if os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("ORCAROUTER_API_KEY") == "" &&
+		os.Getenv("NODECODE_API_KEY") == "" && os.Getenv("ATLARA_API_KEY") == "" && os.Getenv("KUNAVO_API_KEY") == "" {
+		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY、ATLARA_API_KEY 或 KUNAVO_API_KEY）")
 	}
 	if _, err := os.Stat(cfg.DatasetPath); err != nil {
 		return fmt.Errorf("dataset 文件不可读：%w", err)

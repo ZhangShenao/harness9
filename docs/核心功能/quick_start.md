@@ -96,6 +96,20 @@ export LLM_MODEL="DeepSeek-V4.1-Flash"
 
 当同时配置多个 Provider Key 时，用 `LLM_PROVIDER` 显式选择（`atlara`、`nodecode`、`orcarouter` 或 `openai`）；仅配置 `ATLARA_API_KEY` 时自动走 Atlara，无需额外设置。
 
+### 使用 Kunavo
+
+请按 [Kunavo 对话接口文档](https://kunavo.com/zh/docs/chat) 填写完整模型 ID，省略服务商前缀。如果从 `.env.example` 复制了配置，请替换其中的 `LLM_MODEL` 示例值。
+
+```bash
+export LLM_PROVIDER=kunavo
+export KUNAVO_API_KEY="<your-kunavo-key>"
+export LLM_MODEL=claude-haiku-4-5
+```
+
+仅配置 `KUNAVO_API_KEY` 时，harness9 自动选择 Kunavo，默认模型为 `claude-haiku-4-5`。如果还有其他密钥，请显式设置 `LLM_PROVIDER=kunavo`。自动选择时 OpenAI 优先，未配置 OpenAI 且存在多个网关密钥时需要明确指定服务商。
+
+默认接口地址为 `https://api.kunavo.com/v1`。仅在使用可信代理时覆盖 `KUNAVO_BASE_URL`。启动服务后，可先用 `GET /api/info` 核对 `provider` 和 `model`。
+
 ### 使用 Anthropic
 
 ```bash

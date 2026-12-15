@@ -296,6 +296,8 @@ Content-Type: application/json
 | `GET` | `/api/info` | 模型、工作目录、Provider、事件类型、端点列表 |
 | `GET` | `/` | 可选 SPA 静态资源（`--static`） |
 
+`GET /api/info` 返回启动时确定的 `provider` 和 `model`，无需调用模型。例如，仅设置 `KUNAVO_API_KEY` 时，二者分别为 `kunavo` 和 `claude-haiku-4-5`。
+
 ### 4.5 错误模型
 
 所有非 SSE 错误使用统一 JSON：

@@ -63,7 +63,7 @@ The macOS desktop client also bundles this console: use the sidebar“⚡ SSE �
 
 See the [SSE Protocol design](https://zhangshenao.github.io/harness9/docs/sse-protocol) for the full protocol, event table, and layering.
 
-> For full install options, Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara configuration, AGENTS.md setup, and FAQ, see the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start).
+> For full install options, Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara/Kunavo configuration, AGENTS.md setup, and FAQ, see the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start).
 
 ---
 

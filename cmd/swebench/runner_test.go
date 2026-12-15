@@ -95,3 +95,18 @@ func TestPlanWriteToolRegisteredForMetrics(t *testing.T) {
 		t.Fatalf("plan_write 工具名 = %q, want %q：streamOnce 的 PlanWrites 计数依赖此精确匹配，改名会使指标静默归零", got, "plan_write")
 	}
 }
+
+func TestKunavoBenchmarkSetup(t *testing.T) {
+	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("KUNAVO_API_KEY", "fixture")
+	if got := resolveModelName(""); got != "claude-haiku-4-5" {
+		t.Fatalf("model = %q, want claude-haiku-4-5", got)
+	}
+	// 数据集留空，应在密钥检查之后、访问 Docker 之前终止。
+	err := preflight(Config{Parallel: 1, SampleN: 1})
+	if err == nil || !strings.Contains(err.Error(), "dataset") {
+		t.Fatalf("expected dataset check, got %v", err)
+	}
+}

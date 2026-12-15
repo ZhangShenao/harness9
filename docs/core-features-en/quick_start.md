@@ -96,6 +96,20 @@ The endpoint defaults to `https://api.atlara.ai/v1` and the model defaults to `D
 
 When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`atlara`, `nodecode`, `orcarouter`, or `openai`); with only `ATLARA_API_KEY` set, Atlara is selected automatically.
 
+### Using Kunavo
+
+Use the full model ID from the [Kunavo Chat Completions guide](https://kunavo.com/docs/chat) without a provider prefix. If you copied `.env.example`, replace its sample `LLM_MODEL` value.
+
+```bash
+export LLM_PROVIDER=kunavo
+export KUNAVO_API_KEY="<your-kunavo-key>"
+export LLM_MODEL=claude-haiku-4-5
+```
+
+With only `KUNAVO_API_KEY` configured, harness9 selects Kunavo and defaults to `claude-haiku-4-5`. Set `LLM_PROVIDER=kunavo` explicitly if you also have other keys. Otherwise, OpenAI takes priority and multiple gateway keys without an OpenAI key require a choice.
+
+The default base URL is `https://api.kunavo.com/v1`. Only override `KUNAVO_BASE_URL` for a trusted proxy. After starting the server, check `provider` and `model` at `GET /api/info` before your first request.
+
 ### Using Anthropic
 
 ```bash
