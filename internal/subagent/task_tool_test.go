@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/hooks"
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/provider/providertest"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func newTaskToolForTest(t *testing.T, p provider.LLMProvider) *TaskTool {

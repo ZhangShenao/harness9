@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/evals"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func TestRunCase_SimpleBash(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // MCPCallerFn 是 MCP 工具调用的函数签名。

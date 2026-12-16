@@ -13,8 +13,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // ToolHook 是双向工具拦截器接口。

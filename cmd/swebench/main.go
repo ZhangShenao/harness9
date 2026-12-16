@@ -30,8 +30,8 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
-	"github.com/ZhangShenao/harness9/internal/env"
-	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/env"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 )
 
 func main() {

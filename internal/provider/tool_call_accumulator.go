@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // toolCallAccumulator 缓存单个工具调用在流式过程中分片到达的字段。

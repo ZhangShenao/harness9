@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/provider/providertest"
-	"github.com/ZhangShenao/harness9/internal/schema"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // noopRegistry 是 tools.Registry 的空实现，仅用于测试。

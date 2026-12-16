@@ -3,8 +3,8 @@ package memory_test
 import (
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func TestEstimateTokens_Empty(t *testing.T) {

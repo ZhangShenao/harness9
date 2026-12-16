@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/ZhangShenao/harness9/internal/observability"
+	"github.com/ZhangShenao/harness9/v2/internal/observability"
 )
 
 func TestOTELEngineObserver_LifecycleNoPanic(t *testing.T) {

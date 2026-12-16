@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // mockTransport 是 Transport 接口的确定性测试替身，避免启动真实子进程。

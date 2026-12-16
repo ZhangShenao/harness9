@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func TestCompactionOffloader_WritesFileAndReturnsPlaceholder(t *testing.T) {

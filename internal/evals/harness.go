@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/engine"
-	"github.com/ZhangShenao/harness9/internal/hooks"
-	"github.com/ZhangShenao/harness9/internal/planning"
-	"github.com/ZhangShenao/harness9/internal/schema"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // Suite 是多个 Case 的集合，提供批量运行能力。

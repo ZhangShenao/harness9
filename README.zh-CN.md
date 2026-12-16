@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg)](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2)
 [![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/zh/)
 
 **Local-First · 轻量级 · 功能完备 · 生产可用的通用 Agent 框架**
@@ -24,6 +25,42 @@
 ---
 
 ## 快速开始
+
+### Go SDK（直接嵌入你的 Go 服务）
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/ZhangShenao/harness9/v2"
+)
+
+func main() {
+	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	if err != nil {
+		log.Fatal(err)
+	}
+	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	if err != nil {
+		log.Fatal(err)
+	}
+	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Output)
+}
+```
+
+自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。
 
 ### 桌面客户端（macOS）
 

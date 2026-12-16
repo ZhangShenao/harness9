@@ -8,8 +8,8 @@ package engine
 import (
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
 )
 
 // Option 是 AgentEngine 的函数选项。

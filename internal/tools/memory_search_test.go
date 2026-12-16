@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/ltm"
+	"github.com/ZhangShenao/harness9/v2/internal/ltm"
 	_ "modernc.org/sqlite"
 )
 

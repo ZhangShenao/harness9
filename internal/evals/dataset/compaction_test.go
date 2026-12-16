@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/engine"
-	"github.com/ZhangShenao/harness9/internal/evals"
-	"github.com/ZhangShenao/harness9/internal/hooks"
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/planning"
-	"github.com/ZhangShenao/harness9/internal/provider/providertest"
-	"github.com/ZhangShenao/harness9/internal/schema"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // TestCompaction_AnchorPreservation 验证压缩后 LLM 仍能回答关于用户意图的问题。

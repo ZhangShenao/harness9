@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
 )
 
 // Status 是 run 的生命周期状态。

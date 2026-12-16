@@ -16,8 +16,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ZhangShenao/harness9/internal/sandbox"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // WriteFileTool 实现了 BaseTool 接口，提供受限工作区内的安全文件写入能力。

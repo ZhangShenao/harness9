@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/agentengine"
-	"github.com/ZhangShenao/harness9/internal/agentevent"
-	"github.com/ZhangShenao/harness9/internal/runs"
+	"github.com/ZhangShenao/harness9/v2/internal/agentengine"
+	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/runs"
 )
 
 type runnerFunc func(ctx context.Context, req agentengine.Request, emit agentengine.EmitFunc) error

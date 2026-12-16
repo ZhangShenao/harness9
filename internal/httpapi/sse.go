@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ZhangShenao/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
 )
 
 // handleEvents 把 run 的事件日志编码为标准 SSE 流。

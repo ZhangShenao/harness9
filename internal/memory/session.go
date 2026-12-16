@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/planning"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // Session 管理单个会话的消息历史与规划状态。

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/permission"
+	"github.com/ZhangShenao/harness9/v2/internal/permission"
 )
 
 func TestRules_Evaluate_Allow(t *testing.T) {

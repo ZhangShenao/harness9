@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
 )
 
 // LoadSkills 扫描 skillsDir 下各子目录，在每个子目录中读取 SKILL.md 构建 Index。

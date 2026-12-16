@@ -14,9 +14,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // buildSystemPrompt 返回 system prompt 字符串。

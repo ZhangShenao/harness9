@@ -3,7 +3,7 @@
 //
 // Install with:
 //
-//	go get github.com/ZhangShenao/harness9
+//	go get github.com/ZhangShenao/harness9/v2
 //
 // Basic usage:
 //
@@ -29,12 +29,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/agentengine"
-	"github.com/ZhangShenao/harness9/internal/agentevent"
-	"github.com/ZhangShenao/harness9/internal/modelprovider"
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/schema"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/agentengine"
+	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/modelprovider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // Role identifies the speaker role of a conversation message.

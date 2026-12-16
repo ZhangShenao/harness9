@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/appservice"
-	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/appservice"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 

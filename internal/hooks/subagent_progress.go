@@ -4,7 +4,7 @@ package hooks
 import (
 	"context"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // SubAgentProgressFunc 是子代理进度透传回调，由引擎（RunStream）注入 context，

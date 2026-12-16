@@ -1,4 +1,4 @@
-module github.com/ZhangShenao/harness9
+module github.com/ZhangShenao/harness9/v2
 
 go 1.25.3
 

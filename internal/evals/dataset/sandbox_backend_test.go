@@ -17,9 +17,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/evals"
-	"github.com/ZhangShenao/harness9/internal/sandbox"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func skipNoSeatbelt(t *testing.T) {

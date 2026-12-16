@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
 )
 
 // FilePlanWriter 将计划条目列表写入固定路径的 markdown 文件，每次调用覆写。

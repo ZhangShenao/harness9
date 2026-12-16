@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/engine"
-	"github.com/ZhangShenao/harness9/internal/permission"
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/provider/providertest"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/permission"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // newTestService 构造面向测试的 Service：mock provider、无沙箱、临时目录隔离。

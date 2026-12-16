@@ -25,14 +25,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/agentengine"
-	"github.com/ZhangShenao/harness9/internal/env"
-	"github.com/ZhangShenao/harness9/internal/httpapi"
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/modelprovider"
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/runs"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/agentengine"
+	"github.com/ZhangShenao/harness9/v2/internal/env"
+	"github.com/ZhangShenao/harness9/v2/internal/httpapi"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/modelprovider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/runs"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // version 由 -ldflags 注入；本地构建显示 dev。

@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg)](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2)
 [![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/)
 
 **Local-First · Lightweight · Complete · Production-Ready general-purpose Agent framework, written in Go.**
@@ -24,6 +25,42 @@ Most Agent frameworks are either bloated (screens of abstraction, hundreds of de
 ---
 
 ## Quick Start
+
+### Go SDK (Embed in Your Go Service)
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/ZhangShenao/harness9/v2"
+)
+
+func main() {
+	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	if err != nil {
+		log.Fatal(err)
+	}
+	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	if err != nil {
+		log.Fatal(err)
+	}
+	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Output)
+}
+```
+
+See [examples/quickstart/main.go](examples/quickstart/main.go) for custom tools and real-time event streaming (`RunStream`).
 
 ### Desktop App (macOS)
 
