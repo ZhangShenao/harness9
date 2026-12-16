@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/harness9/internal/agentengine"
-	"github.com/harness9/internal/agentevent"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/agentengine"
+	"github.com/ZhangShenao/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 var (

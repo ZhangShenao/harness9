@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // Registry 定义了工具注册表（Tool Registry）的接口，负责工具的注册、发现与执行。

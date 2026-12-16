@@ -8,9 +8,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/harness9/internal/engine"
-	"github.com/harness9/internal/evals"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/engine"
+	"github.com/ZhangShenao/harness9/internal/evals"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // TestContextEngineering 运行 Context Engineering 能力评估（3 个黄金用例）。

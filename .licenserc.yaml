@@ -1,0 +1,7 @@
+# Apache SkyWalking Eyes configuration for dependency license compliance.
+# See docs/apache-readiness/license-audit.md for the full ASF Category A/B/X audit.
+
+dependency:
+  files:
+    - go.mod
+    - desktop/go.mod

@@ -19,11 +19,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/provider/providertest"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // countingProvider 是一个可编程的 LLM Provider 桩实现，

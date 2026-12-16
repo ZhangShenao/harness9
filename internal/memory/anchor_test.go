@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/memory"
 )
 
 func TestParseAnchorsAndSummary_WellFormed(t *testing.T) {

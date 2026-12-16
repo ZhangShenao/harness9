@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/logfmt"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // executeTools 并发执行所有工具调用，每个工具带有独立的超时控制。

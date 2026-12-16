@@ -23,10 +23,10 @@ import (
 	"log"
 	"time"
 
-	"github.com/harness9/internal/logfmt"
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // loopContext 聚合单次交互（一次 Run / RunStream 调用）的全部可变状态。

@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // dangerPattern 定义一个危险命令模式。

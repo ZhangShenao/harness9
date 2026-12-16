@@ -10,9 +10,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/harness9/internal/logfmt"
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // Compact 对当前 session 的历史消息执行一次强制压缩，跳过 80% 阈值检查。

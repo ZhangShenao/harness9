@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // mockSummarizer 是 memory.Summarizer 接口的可编程测试桩，

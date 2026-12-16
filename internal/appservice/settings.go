@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/harness9/internal/engine"
+	"github.com/ZhangShenao/harness9/internal/engine"
 )
 
 // Settings 是桌面端的用户偏好，持久化到 ~/.harness9/desktop/settings.json。

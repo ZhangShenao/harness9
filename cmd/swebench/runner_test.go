@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // TestDefaultBootstrapCmd 验证默认自举命令包含恢复 pip、editable 安装当前仓库、安装 pytest

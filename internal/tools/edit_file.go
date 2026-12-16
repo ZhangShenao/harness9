@@ -19,8 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/harness9/internal/sandbox"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // EditFileTool 实现了 BaseTool 接口，提供受限工作区内的精确文本替换能力。

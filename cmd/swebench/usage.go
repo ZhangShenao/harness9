@@ -11,8 +11,8 @@ import (
 	"os"
 	"sync"
 
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // countingProvider 包装内层 LLMProvider，按实例累计实际 token 用量与调用次数。

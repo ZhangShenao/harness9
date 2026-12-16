@@ -8,9 +8,9 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/harness9/internal/observability"
-	"github.com/harness9/internal/provider/providertest"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/observability"
+	"github.com/ZhangShenao/harness9/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // errorProvider 是仅用于测试的最小 LLMProvider 实现，Generate 和 GenerateStream 始终返回错误。

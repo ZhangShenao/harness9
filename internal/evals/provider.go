@@ -11,7 +11,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // ScriptedTurn 代表 ScriptedProvider 在某一轮的预设回复。

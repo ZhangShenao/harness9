@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/harness9/internal/logfmt"
-	"github.com/harness9/internal/ltm"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/ltm"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // MemoryWriteTool 实现 BaseTool，向长期记忆 Store 写入条目。

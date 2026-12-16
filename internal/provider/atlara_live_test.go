@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // atlaraLiveSetup 返回接入真实 Atlara API 的 Provider；未配置 Key 时跳过测试。

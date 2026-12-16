@@ -20,8 +20,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // TracingProvider 包装 LLMProvider，为每次调用创建 OTEL Span 并写入完整的

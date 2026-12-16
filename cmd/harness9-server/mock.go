@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // mockProvider 是 --mock 模式使用的确定性 Provider。

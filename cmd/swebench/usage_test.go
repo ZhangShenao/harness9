@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // fakeProvider 是 countingProvider 的最小桩：可注入 usage、chunk 序列与错误。

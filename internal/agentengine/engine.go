@@ -28,9 +28,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/harness9/internal/agentevent"
-	"github.com/harness9/internal/modelprovider"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/internal/modelprovider"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // Toolbox 是 AgentEngine 对工具系统的全部依赖。

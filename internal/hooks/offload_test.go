@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func TestOffloadHook_BelowThreshold_NoOffload(t *testing.T) {

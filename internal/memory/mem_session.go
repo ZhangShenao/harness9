@@ -7,8 +7,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // MemorySession 是 Session 的纯内存实现，使用 sync.Mutex 保证线程安全。

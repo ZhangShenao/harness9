@@ -20,8 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/harness9/internal/sandbox"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // maxReadLen 单次文件读取的最大字节数（Max Read Bytes）。
