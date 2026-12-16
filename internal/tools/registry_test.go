@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // testTool is a configurable BaseTool stub for registry tests.

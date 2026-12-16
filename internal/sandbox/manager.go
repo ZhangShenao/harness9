@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
 )
 
 // SandboxInfo 是 Sandbox 状态的只读快照，用于 桌面端 展示（ListAll 返回）。

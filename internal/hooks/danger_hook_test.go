@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func bashCall(cmd string) schema.ToolCall {

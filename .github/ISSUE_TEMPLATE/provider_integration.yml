@@ -1,0 +1,34 @@
+name: LLM Provider Integration
+description: Propose or contribute a new LLM provider adapter
+title: "[Provider]: "
+labels: ["enhancement", "area/providers"]
+body:
+  - type: input
+    id: provider_name
+    attributes:
+      label: Provider Name
+      placeholder: "e.g., Ollama, Google Gemini, AWS Bedrock"
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: API Compatibility
+      options:
+        - OpenAI-compatible Chat Completions
+        - Anthropic Messages API
+        - Custom / Native SDK
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Supported Capabilities
+      description: Streaming, tool/function calling, reasoning/thinking deltas, token usage reporting, local execution.
+    validations:
+      required: true
+  - type: textarea
+    id: license_check
+    attributes:
+      label: Third-Party SDK License (if any)
+      description: Confirm any new Go dependency uses an ASF Category A license (Apache-2.0, MIT, BSD, ISC).

@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/harness9/internal/ltm"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/ltm"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // MemorySearchTool 实现 BaseTool，用 FTS5 检索长期记忆。

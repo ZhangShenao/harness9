@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func TestMemorySession_AddAndGet(t *testing.T) {

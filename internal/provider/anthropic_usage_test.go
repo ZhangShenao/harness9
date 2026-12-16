@@ -4,7 +4,7 @@ package provider
 import (
 	"testing"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // TestApplyStreamUsage 表驱动测试 applyStreamUsage 的合并规则：

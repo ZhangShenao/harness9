@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // TaskTool 实现 tools.BaseTool（结构类型隐式满足，无需 import tools）。

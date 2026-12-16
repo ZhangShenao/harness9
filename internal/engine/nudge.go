@@ -7,7 +7,7 @@
 package engine
 
 import (
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // progressToolNames 是被视为"取得实质进展"的工具集合（用于 WithStallNudge 停滞检测）。

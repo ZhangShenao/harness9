@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/provider/providertest"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // TestRunnerForegroundOutlivesParentToolTimeout 回归测试：前台子代理不应被父引擎的

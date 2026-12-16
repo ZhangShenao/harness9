@@ -7,9 +7,9 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/observability"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/observability"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func TestObservabilityHook_BeforeAndAfter(t *testing.T) {

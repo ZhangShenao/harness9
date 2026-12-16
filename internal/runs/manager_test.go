@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/harness9/internal/agentengine"
-	"github.com/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/internal/agentengine"
+	"github.com/ZhangShenao/harness9/internal/agentevent"
 )
 
 // runnerFunc 把函数适配为 runs.Runner。

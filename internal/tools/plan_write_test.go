@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 func TestPlanWriteTool_Name(t *testing.T) {

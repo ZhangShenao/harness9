@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/harness9/internal/sandbox"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 const maxOutputLen = 16000

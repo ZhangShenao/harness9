@@ -19,9 +19,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/harness9/internal/logfmt"
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // PlanWriteOption 配置 PlanWriteTool 的可选行为。

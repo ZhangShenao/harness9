@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func newTestSession(t *testing.T) memory.Session {

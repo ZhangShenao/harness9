@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func newProgressiveCompactor(p memory.Summarizer, contextWindow int) *memory.ProgressiveCompactor {

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/harness9/internal/skills"
+	"github.com/ZhangShenao/harness9/internal/skills"
 )
 
 // DefaultPromptBuilder 实现了 engine.PromptBuilder 接口。

@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // SQLiteSession 是 Session 的 SQLite 持久化实现。

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/provider/providertest"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // collectEvents drains a stream channel and returns all received events.

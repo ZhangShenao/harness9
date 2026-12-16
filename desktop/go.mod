@@ -1,9 +1,9 @@
-module github.com/harness9/desktop
+module github.com/ZhangShenao/harness9/desktop
 
 go 1.25.3
 
 require (
-	github.com/harness9 v0.0.0
+	github.com/ZhangShenao/harness9 v0.0.0
 	github.com/wailsapp/wails/v2 v2.17.0
 )
 
@@ -86,4 +86,4 @@ require (
 	modernc.org/sqlite v1.50.1 // indirect
 )
 
-replace github.com/harness9 => ../
+replace github.com/ZhangShenao/harness9 => ../

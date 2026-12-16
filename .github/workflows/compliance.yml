@@ -1,0 +1,51 @@
+name: Compliance
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: DCO Sign-off Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify Signed-off-by trailer
+        run: |
+          base="origin/${{ github.base_ref }}"
+          missing=0
+          while IFS= read -r sha; do
+            msg=$(git log -1 --format=%B "$sha")
+            if ! grep -qE '^Signed-off-by: .+ <.+@.+>$' <<<"$msg"; then
+              subj=$(git log -1 --format=%s "$sha")
+              echo "::error::Commit ${sha:0:7} (${subj}) is missing a DCO Signed-off-by line. Run 'git commit --amend --no-edit -s' and force-push."
+              missing=1
+            fi
+          done < <(git rev-list --no-merges "${base}..HEAD")
+          if [ "$missing" -ne 0 ]; then
+            echo "See CONTRIBUTING.md for DCO sign-off instructions."
+            exit 1
+          fi
+          echo "All PR commits include a valid DCO Signed-off-by trailer."
+
+  dependency-license:
+    name: Dependency License Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Go dependency licenses (Apache SkyWalking Eyes)
+        uses: apache/skywalking-eyes/dependency@v0.9.0
+        with:
+          config: .licenserc.yaml
+          mode: check
+          token: ${{ github.token }}

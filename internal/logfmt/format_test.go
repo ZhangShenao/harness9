@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // TestFormatJSON 验证 JSON 渲染的三类分支：空输入、短 payload 内联、长 payload pretty-print。

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // echoTool 是测试用的简单工具，原样返回工具名。

@@ -9,9 +9,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/ZhangShenao/harness9/internal/schema"
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
-	"github.com/harness9/internal/schema"
 )
 
 // AnthropicProvider 是 LLMProvider 的 Anthropic Claude 实现，支持所有遵循 Anthropic Messages API

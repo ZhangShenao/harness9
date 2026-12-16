@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/harness9/internal/evals"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/evals"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 func TestScriptedProvider_ReturnsScriptedTurns(t *testing.T) {

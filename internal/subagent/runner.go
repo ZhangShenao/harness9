@@ -10,16 +10,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/harness9/internal/engine"
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/permission"
-	"github.com/harness9/internal/planning"
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/sandbox"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/skills"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/engine"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/permission"
+	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/skills"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // Runner 构建并运行子代理引擎。从 main.go 注入一次，运行期只读。

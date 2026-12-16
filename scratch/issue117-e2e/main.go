@@ -19,12 +19,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/harness9/internal/engine"
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/memory"
-	"github.com/harness9/internal/provider"
-	"github.com/harness9/internal/schema"
-	"github.com/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/internal/engine"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/tools"
 )
 
 // countedProvider 统计真实 LLM 调用：区分主循环调用与压缩摘要调用

@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a reproducible bug in harness9
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the details below so maintainers and community members can reproduce it quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear and concise description of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal commands, Go snippet, or configuration to reproduce the issue.
+      placeholder: |
+        1. Run ...
+        2. Send prompt ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Stack Trace
+      description: Relevant logs or error output (redact any API keys or secrets).
+      render: shell
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Go version, harness9 version/commit, LLM provider & model, sandbox backend.
+      placeholder: "macOS 15 / Go 1.25.3 / v2.0.0 / OpenAI gpt-4o / seatbelt"
+    validations:
+      required: true

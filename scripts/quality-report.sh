@@ -42,12 +42,12 @@ COVERAGE_SECTION="N/A（coverage.out 缺失或 go 不可用）"
 if [ -n "$COV_FILE" ] && command -v go >/dev/null 2>&1; then
   total_line=$(go tool cover -func="$COV_FILE" | tail -1) || total_line=""
   total_pct=$(awk '{print $NF}' <<<"$total_line")
-  # coverage.out 行格式：github.com/harness9/<pkg>/file.go:12.34,56.7 <语句数> <执行计数>
-  # 取 github.com/harness9/ 之后、最后一段 / 之前的目录为包，count>0 视为覆盖，升序输出
+  # coverage.out 行格式：github.com/ZhangShenao/harness9/<pkg>/file.go:12.34,56.7 <语句数> <执行计数>
+  # 取 github.com/ZhangShenao/harness9/ 之后、最后一段 / 之前的目录为包，count>0 视为覆盖，升序输出
   pkg_table=$(awk '
     NR>1 {
       split($1, a, ":")
-      sub(/^github.com\/harness9\//, "", a[1])
+      sub(/^github.com\/ZhangShenao\/harness9\//, "", a[1])
       n = split(a[1], segs, "/")
       pkg = segs[1]
       for (i = 2; i < n; i++) pkg = pkg "/" segs[i]

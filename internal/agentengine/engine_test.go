@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/harness9/internal/agentevent"
-	"github.com/harness9/internal/modelprovider"
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/agentevent"
+	"github.com/ZhangShenao/harness9/internal/modelprovider"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // fakeProvider 按 Turn 返回脚本化模型事件。

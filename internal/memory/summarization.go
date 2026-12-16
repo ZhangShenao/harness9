@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/internal/schema"
 )
 
 // Summarizer 抽象了摘要压缩所需的 LLM 调用能力。

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/evals"
+	"github.com/ZhangShenao/harness9/internal/evals"
 )
 
 func TestBuildReport_PassRate(t *testing.T) {

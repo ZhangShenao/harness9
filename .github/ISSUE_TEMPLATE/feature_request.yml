@@ -1,0 +1,34 @@
+name: Feature Request / HIP
+description: Propose a new feature, SDK improvement, or architectural change (HIP)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For major architectural or public API proposals, please prefix the title with `[HIP]` (Harness Improvement Proposal).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Motivation & Problem Statement
+      description: What use case or pain point does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / API
+      description: Describe the desired behavior, interface, or configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or workarounds you considered.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on a PR for this feature.

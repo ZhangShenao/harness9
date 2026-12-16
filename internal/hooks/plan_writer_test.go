@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/harness9/internal/hooks"
-	"github.com/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/internal/hooks"
+	"github.com/ZhangShenao/harness9/internal/planning"
 )
 
 func TestFilePlanWriter_NonGitProject_WritesToHomeDir(t *testing.T) {
