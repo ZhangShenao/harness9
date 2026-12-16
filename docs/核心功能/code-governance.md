@@ -270,6 +270,6 @@ CI 中的 jscpd 已锁定为同一版本（`npx jscpd@5.0.16`）；升级 jscpd 
 
 更新机制依赖评论开头的 HTML marker（`<!-- harness9-ci-quality-report -->`）：脚本先列出 PR 评论，按 marker 找到既有报告则 PATCH 更新，找不到才 POST 创建——同一个 PR 反复 push 只会有一条报告评论，不会刷屏。
 
-数据管线：test job 把 `coverage.out`、duplication job 把 jscpd metrics json 分别作为 artifact 上传，`quality-report` job 通过 `actions/download-artifact` 拉取后交给 `scripts/quality-report.sh` 渲染。两个产物都已加入 `.gitignore`。脚本内部所有 best-effort 查询单独容错，只有评论操作本身失败才会导致 job 失败；评论 payload 用 `jq -n --arg` 构造，杜绝注入。
+数据管线：test job 把 `coverage.out`、duplication job 把 jscpd metrics json 分别作为 artifact 上传，`quality-report` job 通过 `actions/download-artifact` 拉取后交给 `scripts/quality-report.sh` 渲染。两个产物都已加入 `.gitignore`。报告始终写入 Actions Job Summary（`GITHUB_STEP_SUMMARY`）；对于外部贡献者的 fork PR（GitHub Actions 会将 `GITHUB_TOKEN` 降级为只读权限）或返回 HTTP 403 权限不足的场景，脚本自动跳过 PR 评论并正常退出，避免阻断外部 PR；评论 payload 用 `jq -n --arg` 构造，杜绝注入。
 
 后续演进方向：漂移检测结束 warn 观察期后将 `DOC_DRIFT_STRICT` 反转为 `1`；threshold 随基线下降逐步收紧；覆盖率观察稳定后可评估是否引入阈值。三者都只改配置值，不动结构。

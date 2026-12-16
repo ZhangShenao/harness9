@@ -11,12 +11,14 @@
 # 依赖：gh（评论读写与 Eval 查询）、jq（payload 构造与 metrics 解析）、go tool cover（覆盖率解析）
 # 输入：
 #   环境变量 REPO / PR_NUMBER / SHA / LINT_RESULT / BUILD_RESULT / TEST_RESULT /
-#            DUP_RESULT / DRIFTS / GITHUB_SERVER_URL / GITHUB_RUN_ID
+#            DUP_RESULT / DRIFTS / IS_FORK / GITHUB_SERVER_URL / GITHUB_RUN_ID /
+#            GITHUB_STEP_SUMMARY
 #   文件 coverage.out（test job artifact）、jscpd-report/jscpd-report.json（duplication job
 #   artifact，也兼容 artifact 下载后落在仓库根的布局）、.jscpd.json（threshold）
 # 容错：
 #   所有 best-effort 查询（Eval run 查询、metrics 可选字段）单独 || true 保护，失败只降级为
-#   N/A，绝不拖垮报告；只有评论操作本身失败才导致非零退出。DRY_RUN=1 时仅输出 markdown。
+#   N/A，绝不拖垮报告；报告始终写入 GITHUB_STEP_SUMMARY；fork PR 或只读 token（HTTP 403）
+#   跳过 PR 评论并正常退出，避免阻塞外部贡献者 PR。DRY_RUN=1 时仅输出 markdown。
 set -euo pipefail
 
 MARKER='<!-- harness9-ci-quality-report -->'
@@ -28,6 +30,7 @@ BUILD_RESULT="${BUILD_RESULT:-unknown}"
 TEST_RESULT="${TEST_RESULT:-unknown}"
 DUP_RESULT="${DUP_RESULT:-unknown}"
 DRIFTS="${DRIFTS:-}"
+IS_FORK="${IS_FORK:-false}"
 
 # ---------- 覆盖率（go tool cover + 按包聚合，升序） ----------
 COV_FILE=""
@@ -157,7 +160,17 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
+# 始终写入 Job Summary，确保 fork PR 等无法写评论的场景也能查看完整质量报告
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  cat "$tmp_report" >> "$GITHUB_STEP_SUMMARY"
+fi
+
 # ---------- sticky 评论（marker 识别，有则 PATCH 无则 POST） ----------
+if [ "$IS_FORK" = "true" ]; then
+  echo "quality-report: fork PR 的 GITHUB_TOKEN 为只读权限，跳过 PR 评论（报告已写入 Job Summary）"
+  exit 0
+fi
+
 if [ -z "$REPO" ] || [ -z "$PR_NUMBER" ]; then
   echo "quality-report: 缺少 REPO 或 PR_NUMBER，无法发布评论" >&2
   exit 1
@@ -168,12 +181,40 @@ jq -n --arg body "$(cat "$tmp_report")" '{body: $body}' > "$tmp_payload"
 comments_json=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" 2>/dev/null) || comments_json="[]"
 comment_id=$(printf '%s' "$comments_json" | jq -r --arg m "$MARKER" '[.[] | select(.body | startswith($m))][0].id // empty' 2>/dev/null || true)
 
-if [ -n "$comment_id" ]; then
-  # 注意：更新评论必须用 /issues/comments/{id} 直连形式——
-  # /issues/{n}/comments/{id} 路由不支持 PATCH，返回 404
-  gh api -X PATCH "repos/$REPO/issues/comments/$comment_id" --input "$tmp_payload" >/dev/null
-  echo "quality-report: 已更新 sticky 评论（id=${comment_id}）"
-else
-  gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" --input "$tmp_payload" >/dev/null
-  echo "quality-report: 已创建 sticky 评论"
-fi
+post_comment() {
+  local err_file status err_msg
+  err_file=$(mktemp)
+  set +e
+  if [ -n "$comment_id" ]; then
+    # 注意：更新评论必须用 /issues/comments/{id} 直连形式——
+    # /issues/{n}/comments/{id} 路由不支持 PATCH，返回 404
+    gh api -X PATCH "repos/$REPO/issues/comments/$comment_id" --input "$tmp_payload" >/dev/null 2>"$err_file"
+    status=$?
+  else
+    gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" --input "$tmp_payload" >/dev/null 2>"$err_file"
+    status=$?
+  fi
+  set -e
+
+  if [ "$status" -eq 0 ]; then
+    rm -f "$err_file"
+    if [ -n "$comment_id" ]; then
+      echo "quality-report: 已更新 sticky 评论（id=${comment_id}）"
+    else
+      echo "quality-report: 已创建 sticky 评论"
+    fi
+    return 0
+  fi
+
+  err_msg=$(cat "$err_file")
+  rm -f "$err_file"
+  if grep -qE 'HTTP 403|Resource not accessible by integration' <<<"$err_msg"; then
+    echo "::warning::quality-report: GITHUB_TOKEN 缺少 pull-requests: write 权限（HTTP 403），跳过 PR 评论（报告已写入 Job Summary）"
+    return 0
+  fi
+
+  printf '%s\n' "$err_msg" >&2
+  return "$status"
+}
+
+post_comment

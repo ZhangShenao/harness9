@@ -158,4 +158,5 @@ jobs:
           PR_NUMBER: ${{ github.event.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: scripts/quality-report.sh
