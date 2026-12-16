@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/skills"
+	"github.com/ZhangShenao/harness9/v2/internal/skills"
 )
 
 func TestBuild_BasePromptOnly(t *testing.T) {

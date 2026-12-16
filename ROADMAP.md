@@ -8,7 +8,7 @@ We welcome community feedback and contributions on every item below—see [CONTR
 
 ## Milestone 1: Open-Source Foundation & Public Go SDK (Q4 2026 – Q1 2027)
 
-- [x] Standard Go module path (`github.com/ZhangShenao/harness9`) enabling direct `go get`
+- [x] Standard Go module path (`github.com/ZhangShenao/harness9/v2`) enabling direct `go get`
 - [x] Minimal stable public Go SDK (`package harness9`) wrapping the event-driven `AgentEngine`, providers, and tools
 - [x] Open-source governance suite (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ADOPTERS.md`, issue/PR templates)
 - [x] Automated DCO sign-off & ASF Category A/B dependency license compliance checks in CI

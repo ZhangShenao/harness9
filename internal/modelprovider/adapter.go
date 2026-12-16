@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // Adapter 把 harness9 现有的 provider.LLMProvider 适配为标准化 ModelProvider。

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
 )
 
 func TestFileRecordStore_AppendAndList(t *testing.T) {

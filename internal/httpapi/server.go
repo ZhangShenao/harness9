@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/agentevent"
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/runs"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/runs"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // Config 是 HTTP 服务的构造配置。

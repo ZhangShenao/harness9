@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // fakeLLM 是测试用的底层 Provider，按脚本返回 StreamChunk。

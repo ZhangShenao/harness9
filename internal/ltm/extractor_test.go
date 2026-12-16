@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // fakeGen 是 Generator 桩：固定返回 text，或返回 err。

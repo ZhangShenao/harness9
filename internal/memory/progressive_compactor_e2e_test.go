@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // TestProgressiveCompactor_E2E_FullPipeline 是一个端到端测试，模拟真实 Agent 长程任务：

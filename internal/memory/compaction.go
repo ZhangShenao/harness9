@@ -3,7 +3,7 @@
 // TokenBudgetCompactor（token 预算）和辅助的 repairOrphanedToolPairs 修复函数。
 package memory
 
-import "github.com/ZhangShenao/harness9/internal/schema"
+import "github.com/ZhangShenao/harness9/v2/internal/schema"
 
 // Compactor 在将历史消息注入 LLM 上下文前进行裁剪，防止超出上下文窗口。
 // 接口设计允许后续扩展 TokenBudgetCompactor、LLMSummarizationCompactor 等策略。

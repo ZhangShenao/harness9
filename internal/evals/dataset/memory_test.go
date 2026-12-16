@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/evals"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // TestMemory 运行 Memory 能力评估（2 个黄金用例）。

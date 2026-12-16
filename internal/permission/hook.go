@@ -9,8 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/ZhangShenao/harness9/internal/hooks"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // Hook 是基于 Rules 的 ToolHook 实现。

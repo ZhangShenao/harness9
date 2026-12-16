@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/hooks"
-	"github.com/ZhangShenao/harness9/internal/permission"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/permission"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 func TestPermissionHook_Deny(t *testing.T) {

@@ -1,10 +1,10 @@
 # Public Go SDK Design & Stability Plan
 
-To enable Go teams and services to adopt **harness9** via `go get github.com/ZhangShenao/harness9`, the repository now exposes a minimal, stable root package (`package harness9`) while keeping fast-evolving implementation details encapsulated under `internal/`.
+To enable Go teams and services to adopt **harness9** via `go get github.com/ZhangShenao/harness9/v2`, the repository now exposes a minimal, stable root package (`package harness9`) while keeping fast-evolving implementation details encapsulated under `internal/`.
 
 ## Design Principles
 
-1. **Zero `internal/` Leakage**: Callers only import `"github.com/ZhangShenao/harness9"`. Types are cleanly aliased/wrapped from the canonical event-driven runtime (`internal/agentengine`, `internal/agentevent`, `internal/schema`).
+1. **Zero `internal/` Leakage**: Callers only import `"github.com/ZhangShenao/harness9/v2"`. Types are cleanly aliased/wrapped from the canonical event-driven runtime (`internal/agentengine`, `internal/agentevent`, `internal/schema`).
 2. **Minimal Interface Surface**:
    - `Provider`: Single-method blocking contract (`Generate`) for custom models or deterministic mocks; built-in constructors (`NewProviderFromEnv`, `NewOpenAIProvider`, `NewAnthropicProvider`) transparently preserve native token streaming.
    - `Tool` + `NewFuncTool`: Ergonomic custom tool registration alongside `DefaultTools(workDir)`.

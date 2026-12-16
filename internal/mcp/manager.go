@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/tools"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // Status 表示 MCP Server 的连接状态。

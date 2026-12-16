@@ -5,7 +5,7 @@
 //
 // 典型使用：
 //
-//	import "github.com/ZhangShenao/harness9/internal/provider/providertest"
+//	import "github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
 //
 //	mock := providertest.NewMock()
 //	eng := engine.NewAgentEngine(mock, registry, workDir)
@@ -16,8 +16,8 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/ZhangShenao/harness9/internal/provider"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // mockProvider 是 LLMProvider 的确定性桩实现，模拟启用 Two-Stage ReAct 的完整对话：

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 const (

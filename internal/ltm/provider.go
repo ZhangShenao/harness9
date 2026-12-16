@@ -7,7 +7,7 @@ package ltm
 import (
 	"context"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // Provider 是外部记忆提供者的扩展接口（Phase 3 接缝，当前仅 noopProvider 实现）。

@@ -15,7 +15,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/ZhangShenao/harness9"
+	"github.com/ZhangShenao/harness9/v2"
 )
 
 func main() {

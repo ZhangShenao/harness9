@@ -6,12 +6,12 @@ import (
 	"log"
 	"sync"
 
-	"github.com/ZhangShenao/harness9/internal/appservice"
-	"github.com/ZhangShenao/harness9/internal/engine"
-	"github.com/ZhangShenao/harness9/internal/logfmt"
-	"github.com/ZhangShenao/harness9/internal/memory"
-	"github.com/ZhangShenao/harness9/internal/planning"
-	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/appservice"
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 

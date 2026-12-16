@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // UseSkillTool 使 LLM 能够按需加载指定 skill 的全文内容（Progressive Disclosure 执行层）。

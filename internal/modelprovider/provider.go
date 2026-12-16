@@ -17,7 +17,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // EventType 是标准化后的模型事件类型。

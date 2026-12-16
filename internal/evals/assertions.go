@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/ZhangShenao/harness9/internal/engine"
-	"github.com/ZhangShenao/harness9/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 )
 
 // Failure 描述单次断言失败的详情。

@@ -3,7 +3,7 @@ package provider_test
 import (
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
 )
 
 func TestGetModelLimits_KnownModel(t *testing.T) {

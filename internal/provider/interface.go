@@ -5,7 +5,7 @@ package provider
 import (
 	"context"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // LLMProvider 定义了与大型语言模型交互的统一契约。实现封装了 API 特定细节，

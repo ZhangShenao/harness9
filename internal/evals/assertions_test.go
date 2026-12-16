@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
 )
 
 func TestToolCalledAssertion_Pass(t *testing.T) {

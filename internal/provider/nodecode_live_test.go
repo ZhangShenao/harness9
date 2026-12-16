@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // nodecodeLiveSetup 返回接入真实 Nodecode API 的 Provider；未配置 Key 时跳过测试。

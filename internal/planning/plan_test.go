@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/planning"
+	"github.com/ZhangShenao/harness9/v2/internal/planning"
 )
 
 func TestPlanStore_WriteAndRead(t *testing.T) {

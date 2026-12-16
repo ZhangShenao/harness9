@@ -8,8 +8,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ZhangShenao/harness9/internal/evals"
-	"github.com/ZhangShenao/harness9/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // TestErrorHandling 运行错误处理能力评估（3 个黄金用例）。

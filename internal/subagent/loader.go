@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ZhangShenao/harness9/internal/logfmt"
+	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
 )
 
 // LoadFromDir 扫描 dir 下的 *.md 文件，解析为子代理定义并注册。
