@@ -20,6 +20,7 @@ import (
 
 	"github.com/ZhangShenao/harness9/v2/internal/engine"
 	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
 
 // Failure 描述单次断言失败的详情。
@@ -74,6 +75,10 @@ type Case struct {
 	// nil = 本地进程执行（原行为）。仅用于评估沙箱后端的行为约束（放行与拒绝两个
 	// 方向）；普通用例保持 nil 以维持最小化、确定性的引擎构造。
 	ToolEnvironment sandbox.Environment
+	// AdditionalTools are registered alongside the standard eval tools. This
+	// lets hermetic cases exercise integrations (such as MCP adapters) without
+	// starting external processes or contacting real services.
+	AdditionalTools []tools.BaseTool
 }
 
 // ToolCalledAssertion 断言指定工具被调用了至少 MinTimes 次（Hard）。

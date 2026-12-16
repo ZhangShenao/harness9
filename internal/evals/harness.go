@@ -93,6 +93,17 @@ func RunCase(ctx context.Context, c *Case) Result {
 			}
 		}
 	}
+	// Register case-specific tools after the built-ins. Registration errors are
+	// surfaced as RunError rather than silently dropping an eval dependency.
+	for _, tool := range c.AdditionalTools {
+		if err := registry.Register(tool); err != nil {
+			return Result{
+				Case:     c,
+				Passed:   false,
+				RunError: fmt.Errorf("注册工具 %s 失败: %w", tool.Name(), err),
+			}
+		}
+	}
 	hookReg := hooks.NewHookRegistry(registry, recorder)
 
 	// 基础选项 + Case 附加选项（如 WithStallNudge）。附加选项置于其后，可覆盖默认。
