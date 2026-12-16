@@ -51,11 +51,11 @@ func providerMaxRetries() int {
 //
 // 内部架构采用统一的消息转换层：Generate 和 GenerateStream 共享同一套 convertMessages /
 // convertTools 转换逻辑，仅在底层 SDK 调用方式上有所不同：
-//   - Generate 使用 client.Chat.Completions.New()（阻塞式）
-//   - GenerateStream 使用 client.Chat.Completions.NewStreaming()（流式）
+//   - Generate 使用 client.New()（阻塞式）
+//   - GenerateStream 使用 client.NewStreaming()（流式）
 type OpenAIProvider struct {
 	// client OpenAI SDK 客户端，封装了 HTTP 通信、认证和重试逻辑。
-	client openai.Client
+	client openai.ChatCompletionService
 	// model 模型标识符，如 "gpt-4o"、"openai/gpt-5.4-mini" 等，直接传递给 Chat Completion API。
 	model string
 	// includeReasoning 为 true 时在请求体中注入 include_reasoning=true，
@@ -97,17 +97,22 @@ func NewOpenAIProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, err
 	return newOpenAICompatProvider(apiKey, baseURL, model, opts...)
 }
 
-// newOpenAICompatProvider 是所有 OpenAI 兼容端点（OPENAI_* 环境变量、OrcaRouter 网关、Nodecode API、Atlara API）
-// 的共享构造路径，统一封装认证、端点、超时/重试与 includeReasoning 白名单判断。
+// newOpenAICompatProvider 保留现有端点从 OpenAI SDK 继承的默认选项。
 func newOpenAICompatProvider(apiKey, baseURL, model string, opts ...OpenAIOption) (*OpenAIProvider, error) {
+	return newChatProvider(apiKey, baseURL, model, openai.DefaultClientOptions(), opts...)
+}
+
+// newChatProvider 共享认证、端点、超时和重试配置。直接构造 Chat 服务可显式选择是否继承 OPENAI_*。
+func newChatProvider(apiKey, baseURL, model string, defaults []option.RequestOption, opts ...OpenAIOption) (*OpenAIProvider, error) {
+	settings := append(defaults,
+		option.WithAPIKey(apiKey),
+		option.WithBaseURL(baseURL),
+		option.WithMaxRetries(providerMaxRetries()),
+		option.WithRequestTimeout(providerRequestTimeout()),
+	)
 	p := &OpenAIProvider{
-		client: openai.NewClient(
-			option.WithAPIKey(apiKey),
-			option.WithBaseURL(baseURL),
-			option.WithMaxRetries(providerMaxRetries()),
-			option.WithRequestTimeout(providerRequestTimeout()),
-		),
-		model: model,
+		client: openai.NewChatCompletionService(settings...),
+		model:  model,
 		// OpenRouter 和 Requesty 需要 include_reasoning=true 才会在 delta.reasoning 中返回推理内容。
 		// 两者均为 OpenAI 兼容网关，使用相同的 reasoning 字段；其他后端不含此参数时默认忽略，不产生副作用。
 		includeReasoning: baseURLEnablesReasoning(baseURL),
@@ -141,7 +146,7 @@ func (p *OpenAIProvider) Generate(ctx context.Context, msgs []schema.Message, av
 		reqOpts = append(reqOpts, option.WithJSONSet("include_reasoning", true))
 	}
 
-	resp, err := p.client.Chat.Completions.New(ctx, reqParams, reqOpts...)
+	resp, err := p.client.New(ctx, reqParams, reqOpts...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("OpenAI 兼容 API 请求失败：%w", err)
 	}
@@ -184,7 +189,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 		streamOpts = append(streamOpts, option.WithJSONSet("include_reasoning", true))
 	}
 
-	stream := p.client.Chat.Completions.NewStreaming(ctx, reqParams, streamOpts...)
+	stream := p.client.NewStreaming(ctx, reqParams, streamOpts...)
 
 	ch := make(chan schema.StreamChunk)
 	go func() {

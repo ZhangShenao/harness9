@@ -242,6 +242,7 @@ func providerLabel() string {
 		{"ORCAROUTER_API_KEY", "orcarouter"},
 		{"NODECODE_API_KEY", "nodecode"},
 		{"ATLARA_API_KEY", "atlara"},
+		{"KUNAVO_API_KEY", "kunavo"},
 	} {
 		if os.Getenv(candidate.env) != "" {
 			return candidate.name

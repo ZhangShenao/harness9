@@ -63,7 +63,7 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 
 协议、事件表与分层设计见 [SSE 协议设计](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)。
 
-> 完整安装选项、Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara 配置、AGENTS.md 设置和常见问题，见[快速启动指南](https://zhangshenao.github.io/harness9/zh/docs/quick-start)。
+> 完整安装选项、Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara/Kunavo 配置、AGENTS.md 设置和常见问题，见[快速启动指南](https://zhangshenao.github.io/harness9/zh/docs/quick-start)。
 
 ---
 
