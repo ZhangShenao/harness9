@@ -1,0 +1,179 @@
+# 打 v* tag 后发布。
+# server 与 desktop 都成功后，publish 才创建 GitHub Release，
+# 避免页面上先出现只有二进制的半成品。
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  server:
+    name: Server binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build archives
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean --skip=publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-archives
+          path: dist/harness9-server_*.tar.gz
+          if-no-files-found: error
+
+  desktop:
+    name: macOS desktop
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            desktop/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/frontend/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Install Wails
+        working-directory: desktop
+        run: |
+          version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
+
+      - name: Build app
+        working-directory: desktop
+        run: wails build -platform darwin/arm64
+
+      - name: Stamp bundle version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          bundle="${version%%-*}"
+          app="desktop/build/bin/harness9.app"
+          /usr/libexec/PlistBuddy \
+            -c "Set :CFBundleShortVersionString ${version}" \
+            -c "Set :CFBundleVersion ${bundle}" \
+            "$app/Contents/Info.plist"
+
+      - name: Bundle SSE console
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          export HARNESS9_VERSION="${TAG#v}"
+          ./scripts/package-sse-console.sh
+
+      - name: Zip app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          mkdir -p dist
+          ditto -c -k --keepParent \
+            desktop/build/bin/harness9.app \
+            "dist/harness9_${version}_darwin_arm64.zip"
+
+      - name: Upload desktop archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-archive
+          path: dist/harness9_*_darwin_arm64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [server, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Checksum and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          version="${TAG#v}"
+          mkdir -p stage
+          while IFS= read -r file; do
+            cp "$file" "stage/$(basename "$file")"
+          done < <(find release -type f \( -name 'harness9-server_*.tar.gz' -o -name 'harness9_*_darwin_arm64.zip' \))
+          mapfile -t files < <(cd stage && printf '%s\n' harness9-server_*.tar.gz harness9_*_darwin_arm64.zip | LC_ALL=C sort)
+          if [[ ${#files[@]} -ne 5 ]]; then
+            echo "expected 4 server archives and 1 desktop zip, found ${#files[@]}"
+            printf '  %s\n' "${files[@]}"
+            find release -type f -print
+            exit 1
+          fi
+          (
+            cd stage
+            sha256sum "${files[@]}" > "harness9_${version}_SHA256SUMS"
+          )
+          notes="$(mktemp)"
+          cat > "$notes" <<EOF
+          Prebuilt \`harness9-server\` binaries and the macOS desktop app.
+
+          - Server archives are named \`harness9-server_${version}_linux_amd64.tar.gz\` (also linux/arm64, darwin/amd64, darwin/arm64). Each archive contains \`harness9-server\` and \`README.md\`.
+          - The desktop app is \`harness9_${version}_darwin_arm64.zip\` (Apple Silicon, ad hoc signature).
+          - \`harness9_${version}_SHA256SUMS\` covers every file in this release.
+          EOF
+          assets=()
+          for file in "${files[@]}"; do
+            assets+=("stage/${file}")
+          done
+          assets+=("stage/harness9_${version}_SHA256SUMS")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber "${assets[@]}"
+          else
+            args=(release create "$TAG" --verify-tag --title "$TAG" --notes-file "$notes")
+            if [[ "$version" == *-* ]]; then
+              args+=(--prerelease)
+            fi
+            gh "${args[@]}" "${assets[@]}"
+          fi

@@ -7,6 +7,9 @@
 #   scripts/package-sse-console.sh [path/to/harness9.app]
 #
 # 默认路径为 desktop/build/bin/harness9.app。打包后会重新 ad-hoc 签名。
+#
+# 可选环境变量 HARNESS9_VERSION：写入 harness9-server 的 main.version（不要带 v 前缀）。
+# 未设置时行为与以前相同，版本号保持 dev。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,7 +26,11 @@ echo "==> building web client"
 
 echo "==> building harness9-server"
 mkdir -p "$APP/Contents/Resources/web"
-(cd "$ROOT" && go build -o "$APP/Contents/Resources/harness9-server" ./cmd/harness9-server)
+if [[ -n "${HARNESS9_VERSION:-}" ]]; then
+  (cd "$ROOT" && go build -ldflags "-s -w -X main.version=${HARNESS9_VERSION}" -o "$APP/Contents/Resources/harness9-server" ./cmd/harness9-server)
+else
+  (cd "$ROOT" && go build -o "$APP/Contents/Resources/harness9-server" ./cmd/harness9-server)
+fi
 chmod 0755 "$APP/Contents/Resources/harness9-server"
 
 echo "==> copying web assets"
