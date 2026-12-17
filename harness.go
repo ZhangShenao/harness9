@@ -19,6 +19,12 @@
 //	    log.Fatal(err)
 //	}
 //	res, err := agent.Run(ctx, "Summarize go.mod in this repository.")
+//
+// The examples directory covers behavior past that basic call:
+//
+//	examples/cancellation          cancelling Run's context
+//	examples/concurrent-sessions   overlapping Run calls on one Agent
+//	examples/tool-failure          custom tool errors the model can retry
 package harness9
 
 import (
