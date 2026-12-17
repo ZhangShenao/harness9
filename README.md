@@ -62,6 +62,20 @@ func main() {
 
 See [examples/quickstart/main.go](examples/quickstart/main.go) for custom tools and real-time event streaming (`RunStream`).
 
+Three more programs show how a run behaves past that basic call. Each one uses a deterministic in-process provider, so it runs with no API key:
+
+```bash
+go run ./examples/cancellation
+go run ./examples/concurrent-sessions
+go run ./examples/tool-failure
+```
+
+| Program | Behavior |
+|---|---|
+| [cancellation](examples/cancellation/main.go) | Cancelling the `Run` context ends the run with `context.Canceled` and one `run.cancelled` event. An already-cancelled context returns before the model is called. Cancelling while a tool is executing is forwarded to that tool. |
+| [concurrent-sessions](examples/concurrent-sessions/main.go) | One `Agent` serves overlapping sessions. Each `Run` keeps its own history, run id, and context. |
+| [tool-failure](examples/tool-failure/main.go) | An error returned by a custom tool becomes a `tool.completed` observation with `is_error` set. The run stays open, so the model can correct the call and finish. |
+
 ### Desktop App (macOS)
 
 harness9 ships a native macOS desktop client (Codex-style workspace: sessions, streaming chat, approvals, Plan/Diff review, native Seatbelt sandbox):

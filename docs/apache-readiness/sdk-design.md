@@ -16,3 +16,9 @@ To enable Go teams and services to adopt **harness9** via `go get github.com/Zha
 ## Quick Example
 
 See [examples/quickstart/main.go](../../examples/quickstart/main.go) for a complete runnable program.
+
+Behavior past that basic call is covered by three deterministic programs (no API key):
+
+- [examples/cancellation](../../examples/cancellation/main.go) — cancelling the `Run` context ends the run with `context.Canceled` and one `run.cancelled` event, before the model is called or while a tool is still executing.
+- [examples/concurrent-sessions](../../examples/concurrent-sessions/main.go) — one `Agent` serves overlapping `Run` calls; each call keeps its own history, run id, and context.
+- [examples/tool-failure](../../examples/tool-failure/main.go) — a custom tool error is a `tool.completed` observation (`is_error`), and the run stays open so the model can retry.

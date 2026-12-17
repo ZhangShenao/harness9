@@ -62,6 +62,20 @@ func main() {
 
 自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。
 
+下面三个程序展示一次运行在基础调用之外的行为。它们都使用进程内的确定性 Provider，不需要 API Key：
+
+```bash
+go run ./examples/cancellation
+go run ./examples/concurrent-sessions
+go run ./examples/tool-failure
+```
+
+| 程序 | 行为 |
+|---|---|
+| [cancellation](examples/cancellation/main.go) | 取消传给 `Run` 的 context 会以 `context.Canceled` 和一个 `run.cancelled` 事件结束这次运行。context 在调用前就已取消时，模型不会被调用。工具执行过程中取消，会传给该工具。 |
+| [concurrent-sessions](examples/concurrent-sessions/main.go) | 同一个 `Agent` 可以同时服务多个重叠的 session。每次 `Run` 保留自己的历史、run id 和 context。 |
+| [tool-failure](examples/tool-failure/main.go) | 自定义工具返回的错误会变成 `is_error` 为真的 `tool.completed` 观察结果。这次运行继续，模型可以修正参数后再完成。 |
+
 ### 桌面客户端（macOS）
 
 harness9 提供原生 macOS 桌面客户端（对标 Codex 的工作台：会话管理、流式对话、人类审批、Plan/Diff 审查、Seatbelt 原生沙箱）：
