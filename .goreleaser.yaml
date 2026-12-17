@@ -1,0 +1,34 @@
+# 只产出 tar.gz，不在这里创建 GitHub Release。
+# Release 由 .github/workflows/release.yml 在桌面端 zip 到齐后一次性发布。
+version: 2
+project_name: harness9
+
+builds:
+  - id: harness9-server
+    main: ./cmd/harness9-server
+    binary: harness9-server
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+
+archives:
+  - id: harness9-server
+    formats:
+      - tar.gz
+    name_template: "harness9-server_{{.Version}}_{{.Os}}_{{.Arch}}"
+    files:
+      - README.md
+
+checksum:
+  disable: true
+
+release:
+  disable: true
