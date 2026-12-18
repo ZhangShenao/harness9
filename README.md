@@ -5,9 +5,17 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg)](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2)
 [![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/)
 
-**Local-First · Lightweight · Complete · Production-Ready general-purpose Agent framework, written in Go.**
+**A local-first Agent harness you embed in Go.** Start with the public SDK (`go get github.com/ZhangShenao/harness9/v2`). The macOS desktop app and `harness9-server` are the other two ways to run it.
 
 English | [简体中文](README.zh-CN.md)
+
+harness9 is for Go developers who want a production Agent loop inside their own service: tools, memory, and permissions, in one module. The built-in default tools, including bash, run locally unless you pass tools that do otherwise. Use the desktop app or the HTTP/SSE server when you want a UI instead of an import.
+
+| Entry point | Who it's for | Start |
+|---|---|---|
+| **Go SDK (`/v2`)** | Embed an Agent in a Go service | `go get github.com/ZhangShenao/harness9/v2` |
+| **macOS desktop** | A local workspace: sessions, chat, approvals, Plan/Diff | [v2.1.4 Apple Silicon app](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
+| **`harness9-server`** | Any web client over HTTP/SSE | [v2.1.4 Linux and macOS binaries](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
 
 ---
 
@@ -17,7 +25,7 @@ Most Agent frameworks are either bloated (screens of abstraction, hundreds of de
 
 | Principle | Description |
 |---|---|
-| **Local-First** | All data lives on your machine (SQLite, tool_results, plans); tools run in a local Docker container. No cloud dependency, code never leaves your machine. |
+| **Local-First** | Session data stays on your machine (SQLite, tool_results, plans). The public SDK and `harness9-server` run built-in tool calls, including bash, in the local process. The macOS app routes bash through Docker when its sandbox setting is unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt (`sandbox-exec`) when that backend is selected. Code stays on the machine unless a tool you enable sends it out. |
 | **Lightweight** | Minimal abstraction layers, straightforward code, very few direct dependencies. |
 | **Complete** | Covers every core module an Agent needs to run. |
 | **Production-Ready** | Error recovery, context management, timeout control, concurrent tool execution — production-grade, not a demo. |
@@ -76,9 +84,40 @@ go run ./examples/tool-failure
 | [concurrent-sessions](examples/concurrent-sessions/main.go) | One `Agent` serves overlapping sessions. Each `Run` keeps its own history, run id, and context. |
 | [tool-failure](examples/tool-failure/main.go) | An error returned by a custom tool becomes a `tool.completed` observation with `is_error` set. The run stays open, so the model can correct the call and finish. |
 
+### Prebuilt binaries
+
+[v2.1.4](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) publishes `harness9-server` for Linux and macOS, and the macOS desktop app. `harness9_2.1.4_SHA256SUMS` covers every file in that release. Later releases are listed on [GitHub Releases](https://github.com/ZhangShenao/harness9/releases).
+
+| File | Contents |
+|---|---|
+| `harness9-server_2.1.4_linux_amd64.tar.gz` | Server, Linux x86_64. The archive contains `harness9-server` and `README.md` at the top level. |
+| `harness9-server_2.1.4_linux_arm64.tar.gz` | Server, Linux arm64. Same layout. |
+| `harness9-server_2.1.4_darwin_amd64.tar.gz` | Server, macOS Intel. Same layout. |
+| `harness9-server_2.1.4_darwin_arm64.tar.gz` | Server, macOS Apple Silicon. Same layout. |
+| `harness9_2.1.4_darwin_arm64.zip` | Desktop app, Apple Silicon only, ad hoc signature. The zip contains `harness9.app`. |
+
+```bash
+# Linux x86_64 server. Swap the archive name for your OS and CPU.
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9-server_2.1.4_linux_amd64.tar.gz
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_SHA256SUMS
+grep linux_amd64 harness9_2.1.4_SHA256SUMS | sha256sum -c -
+tar -xzf harness9-server_2.1.4_linux_amd64.tar.gz
+./harness9-server -version   # harness9-server 2.1.4
+./harness9-server --mock     # http://127.0.0.1:8787, no API key
+```
+
+```bash
+# macOS Apple Silicon desktop app
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip
+unzip harness9_2.1.4_darwin_arm64.zip
+open harness9.app
+```
+
+v2.1.4 has no Intel Mac desktop build. Use the Intel server archive above, or build the app from source below.
+
 ### Desktop App (macOS)
 
-harness9 ships a native macOS desktop client (Codex-style workspace: sessions, streaming chat, approvals, Plan/Diff review, native Seatbelt sandbox):
+The prebuilt Apple Silicon app is in the release above. To build the native client from source (sessions, streaming chat, approvals, Plan/Diff review, Seatbelt sandbox):
 
 ```bash
 # Configure the API key (or put it in the project's .env)
@@ -95,7 +134,7 @@ See the [Desktop App writeup](https://zhangshenao.github.io/harness9/docs/deskto
 
 ### Web / SSE Console (frontend-backend separation)
 
-The runtime is also available as a standard HTTP/SSE service, so any web client can create, subscribe to, and cancel agent runs without Wails bindings:
+Prebuilt `harness9-server` binaries are in the release above. From a checkout, the same HTTP/SSE service lets any web client create, subscribe to, and cancel runs without Wails bindings:
 
 ```bash
 # Backend (127.0.0.1:8787)
@@ -132,8 +171,8 @@ Each feature below links to its full technical writeup on the [documentation sit
 - **[File system capabilities](https://zhangshenao.github.io/harness9/docs/file-system)** — OffloadHook moves oversized tool output to disk; FilePlanWriter persists plans as markdown.
 - **[Sub-Agent delegation](https://zhangshenao.github.io/harness9/docs/sub-agent)** — delegate well-scoped subtasks to isolated sub-agents with restricted tool sets.
 - **[Observability](https://zhangshenao.github.io/harness9/docs/eval)** — OpenTelemetry spans + metrics across the engine, LLM calls, and tool execution; ships with a Langfuse/Grafana/Jaeger-ready exporter.
-- **[Test & Eval](https://zhangshenao.github.io/harness9/docs/eval)** — deterministic `ScriptedProvider` + assertion framework + a 24-case golden dataset gating CI.
-- **[Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox)** — every tool call runs inside a locked-down Docker container by default, with automatic fallback to local execution.
+- **[Test & Eval](https://zhangshenao.github.io/harness9/docs/eval)** — deterministic `ScriptedProvider`, an assertion framework, and a golden dataset that gates CI.
+- **[Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox)** — The public SDK has no sandbox option: `WithDefaultTools` runs bash and the file tools locally unless you supply tools that do otherwise. `harness9-server` registers those same tools with no sandbox environment. The macOS app routes bash through Docker when the sandbox setting is unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt (`sandbox-exec`) when that backend is selected.
 - **[AutoDev (`/autodev`)](https://zhangshenao.github.io/harness9/docs/autodev)** — a self-hosted development loop: clarify requirements → confirm a spec → delegate to a dev sub-agent that codes, tests, and opens the PR.
 - **[MCP integration](https://zhangshenao.github.io/harness9/docs/mcp)** — connect any Model Context Protocol server via `.mcp.json`; tools appear transparently in the registry.
 - **[Web search & fetch](https://zhangshenao.github.io/harness9/docs/web-search)** — `web_search`/`web_fetch` tools with SSRF hardening, no API key required.
@@ -174,7 +213,7 @@ flowchart LR
 | **Provider** | Unified LLM interface, OpenAI/Anthropic adapters, real token usage extraction. |
 | **Schema** | Shared core data types (Message, ToolCall, Usage, etc.). |
 | **Tools** | Tool registry + built-ins (bash, read_file, write_file, edit_file, plan_write, memory_write/search, web_search/web_fetch). |
-| **Sandbox** | Docker-level isolation: process sandboxing, per-agent containers, orphan reaping; on by default. |
+| **Sandbox** | Public SDK and `harness9-server` run built-in tools locally. The macOS app routes bash through Docker when unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt when selected. |
 | **Observability** | OpenTelemetry tracing/metrics across engine, LLM calls, and tools; noop by default. |
 | **Evals** | Automated evaluation framework, golden dataset, CI quality gate. |
 | **MCP** | Model Context Protocol client integration, transparent tool injection. |
@@ -187,13 +226,13 @@ flowchart LR
 
 | Framework | Origin | Difference from harness9 |
 |---|---|---|
-| DeepAgents | LangChain | Python, graph orchestration (LangGraph StateGraph); harness9 is an explicit Go ReAct loop with no graph engine dependency. |
-| OpenHarness | HKUDS | Python, asyncio concurrency; harness9 uses goroutines natively. |
-| OpenCode | Anomaly | TypeScript, delegates loop control to the Vercel AI SDK; harness9 owns its loop end to end. |
-| OpenClaw | OpenClaw | TypeScript, multi-agent routing via the AI SDK; harness9 is a native Go single-agent ReAct loop. |
-| HermesAgent | NousResearch | Python, ThreadPool concurrency, 3-tier context compaction; harness9 is lighter with goroutine concurrency. |
-| Claude Agent SDK | Anthropic | Official SDK, Anthropic-only, black-box loop; harness9 supports multiple providers with a transparent, controllable loop. |
-| OpenAI Agent SDK | OpenAI | Python, Handoffs multi-agent, depends on the OpenAI Compaction API; harness9 is native Go with its own compaction, no cloud API dependency. |
+| DeepAgents | LangChain | Python. `create_deep_agent` in `libs/deepagents/deepagents/graph.py` returns a LangGraph `CompiledStateGraph` via LangChain `create_agent`. harness9 keeps an explicit Go ReAct loop in this repository. |
+| OpenHarness | HKUDS | Python (GitHub primary language). harness9 is Go and runs same-turn tool calls with goroutines. |
+| OpenCode | Anomaly | Rust (GitHub primary language). A coding-agent CLI and desktop app. harness9 is an embeddable Go SDK; the ReAct loop is implemented in this repository. |
+| OpenClaw | OpenClaw | TypeScript (GitHub primary language). harness9 is an embeddable Go runtime with an explicit ReAct loop and optional sub-agents. |
+| HermesAgent | NousResearch | Python (GitHub primary language). harness9 is Go; same-turn tool calls run on goroutines, and context compaction is implemented in this repository. |
+| Claude Agent SDK | Anthropic | Anthropic's SDK for Claude. harness9 talks to multiple providers, and the loop source is in this repository. |
+| OpenAI Agent SDK | OpenAI | Python, multi-agent workflows via Handoffs. harness9 is Go and implements its own context compaction. |
 
 ---
 
@@ -207,7 +246,13 @@ flowchart LR
 
 ## SWE-bench Benchmark
 
-harness9's Agent capability is evaluated on [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench). See the [full benchmark methodology and run instructions](https://zhangshenao.github.io/harness9/docs/benchmark) for dataset setup, running `cmd/swebench`, and scoring results.
+Self-evaluated **88.7%** on the full [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench) 300: **266/300**, strict pass@1, Wilson 95% CI [84.6%, 91.8%]. The run used `moonshotai/kimi-k3` via OpenRouter, the official `swebench` 4.1.0 harness, and blocked GitHub domains inside Docker so the agent could not fetch upstream answers.
+
+The score belongs to the framework-plus-model pair (harness9 + Kimi K3). It is a self-evaluation, not an official leaderboard ranking. The submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) is open and under review; it is not merged.
+
+- Technical report: [88.7% on the Full SWE-bench Lite 300](https://zhangshenao.github.io/harness9/blog/swebench-lite-887)
+- Public artifacts (predictions, logs, trajectories): [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)
+- How to reproduce with `cmd/swebench`: [benchmark methodology](https://zhangshenao.github.io/harness9/docs/benchmark)
 
 ---
 
