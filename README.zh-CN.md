@@ -5,9 +5,17 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg)](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2)
 [![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/zh/)
 
-**Local-First · 轻量级 · 功能完备 · 生产可用的通用 Agent 框架**
+**把一套本地优先的 Agent 运行时嵌进 Go 服务。** 从公开 SDK 开始（`go get github.com/ZhangShenao/harness9/v2`）。macOS 桌面端和 `harness9-server` 是另外两种用法。
 
 [English](README.md) | 简体中文
+
+harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：工具、记忆、权限和沙箱都在一个模块里。想要界面而不是 `import` 时，用桌面端或 HTTP/SSE 服务。
+
+| 入口 | 适合谁 | 怎么开始 |
+|---|---|---|
+| **Go SDK（`/v2`）** | 把 Agent 嵌进 Go 服务 | `go get github.com/ZhangShenao/harness9/v2` |
+| **macOS 桌面端** | 本地工作台：会话、对话、审批、Plan/Diff | [v2.1.4 Apple Silicon 应用](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
+| **`harness9-server`** | 任意 Web 客户端，走 HTTP/SSE | [v2.1.4 Linux 与 macOS 二进制](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
 
 ---
 
@@ -17,7 +25,7 @@
 
 | 原则 | 说明 |
 |---|---|
-| **Local-First** | 数据全部存储在本机（SQLite、tool_results、plans），工具在本地 Docker 容器内执行，无云端依赖，代码不离机 |
+| **Local-First** | 会话数据留在本机（SQLite、tool_results、plans）。SDK 与 server 默认在 Docker 里执行工具调用；macOS 桌面端使用 Seatbelt。代码留在本机，除非你启用的工具把它发出去。 |
 | **轻量级** | 最小化抽象层，代码直白易读，极少的直接依赖 |
 | **功能完备** | 覆盖 Agent 运行所需的全部核心模块 |
 | **生产可用** | 错误恢复、上下文管理、超时控制、并发工具执行等生产级特性 |
@@ -76,9 +84,40 @@ go run ./examples/tool-failure
 | [concurrent-sessions](examples/concurrent-sessions/main.go) | 同一个 `Agent` 可以同时服务多个重叠的 session。每次 `Run` 保留自己的历史、run id 和 context。 |
 | [tool-failure](examples/tool-failure/main.go) | 自定义工具返回的错误会变成 `is_error` 为真的 `tool.completed` 观察结果。这次运行继续，模型可以修正参数后再完成。 |
 
+### 预编译二进制
+
+[v2.1.4](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) 发布了 Linux / macOS 的 `harness9-server`，以及 macOS 桌面应用。该 Release 里的 `harness9_2.1.4_SHA256SUMS` 覆盖全部文件。之后的版本见 [GitHub Releases](https://github.com/ZhangShenao/harness9/releases)。
+
+| 文件 | 内容 |
+|---|---|
+| `harness9-server_2.1.4_linux_amd64.tar.gz` | Server，Linux x86_64。压缩包顶层是 `harness9-server` 和 `README.md`。 |
+| `harness9-server_2.1.4_linux_arm64.tar.gz` | Server，Linux arm64。布局相同。 |
+| `harness9-server_2.1.4_darwin_amd64.tar.gz` | Server，macOS Intel。布局相同。 |
+| `harness9-server_2.1.4_darwin_arm64.tar.gz` | Server，macOS Apple Silicon。布局相同。 |
+| `harness9_2.1.4_darwin_arm64.zip` | 桌面应用，仅 Apple Silicon，ad hoc 签名。压缩包内是 `harness9.app`。 |
+
+```bash
+# Linux x86_64 的 server。其他平台换成对应文件名。
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9-server_2.1.4_linux_amd64.tar.gz
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_SHA256SUMS
+grep linux_amd64 harness9_2.1.4_SHA256SUMS | sha256sum -c -
+tar -xzf harness9-server_2.1.4_linux_amd64.tar.gz
+./harness9-server -version   # harness9-server 2.1.4
+./harness9-server --mock     # http://127.0.0.1:8787，无需 API Key
+```
+
+```bash
+# macOS Apple Silicon 桌面应用
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip
+unzip harness9_2.1.4_darwin_arm64.zip
+open harness9.app
+```
+
+v2.1.4 没有 Intel Mac 的桌面应用。Intel Mac 可用上面的 server 包，或按下一节从源码构建桌面端。
+
 ### 桌面客户端（macOS）
 
-harness9 提供原生 macOS 桌面客户端（对标 Codex 的工作台：会话管理、流式对话、人类审批、Plan/Diff 审查、Seatbelt 原生沙箱）：
+预编译的 Apple Silicon 应用见上一节。从源码构建原生客户端（会话管理、流式对话、人类审批、Plan/Diff 审查、Seatbelt 原生沙箱）：
 
 ```bash
 # 配置 API Key（也可放在项目目录的 .env）
@@ -95,7 +134,7 @@ open build/bin/harness9.app
 
 ### Web / SSE 控制台（前后端分离）
 
-Agent 运行时同时以标准 HTTP/SSE 服务提供，任何 Web 客户端都可以在不依赖 Wails 绑定的情况下创建、订阅与取消任务：
+预编译的 `harness9-server` 见上一节。从源码启动时，同一套 HTTP/SSE 服务让任意 Web 客户端在不依赖 Wails 绑定的情况下创建、订阅与取消任务：
 
 ```bash
 # 后端（127.0.0.1:8787）
@@ -132,8 +171,8 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 - **[文件系统能力](https://zhangshenao.github.io/harness9/zh/docs/file-system)** —— OffloadHook 把超大工具输出转存到磁盘，FilePlanWriter 把计划持久化为 markdown。
 - **[Sub-Agent 子代理委派](https://zhangshenao.github.io/harness9/zh/docs/sub-agent)** —— 把边界清晰的子任务委派给受限工具集的独立子代理。
 - **[Observability](https://zhangshenao.github.io/harness9/zh/docs/eval)** —— OpenTelemetry Span + Metrics 贯穿引擎、LLM 调用与工具执行，开箱支持接入 Langfuse/Grafana/Jaeger。
-- **[Test & Eval](https://zhangshenao.github.io/harness9/zh/docs/eval)** —— 确定性 `ScriptedProvider` + 断言体系 + 29 用例黄金数据集，CI 质量门禁。
-- **[Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox)** —— 默认在加固过的 Docker 容器内执行所有工具调用，Docker 不可用时自动降级为本地执行。
+- **[Test & Eval](https://zhangshenao.github.io/harness9/zh/docs/eval)** —— 确定性 `ScriptedProvider`、断言体系，以及作为 CI 质量门禁的黄金数据集。
+- **[Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox)** —— SDK 与 `harness9-server` 默认使用 Docker 隔离（`SANDBOX_ENABLED=false` 时改为本地执行）。macOS 桌面端默认使用 Seatbelt（`sandbox-exec`）。
 - **[AutoDev（`/autodev`）](https://zhangshenao.github.io/harness9/zh/docs/autodev)** —— 自举开发闭环：需求澄清 → Spec 确认 → 委派 dev sub-agent 编码、测试、创建 PR。
 - **[MCP 工具集成](https://zhangshenao.github.io/harness9/zh/docs/mcp)** —— 通过 `.mcp.json` 接入任意 Model Context Protocol Server，工具透明注入注册表。
 - **[网页搜索与抓取](https://zhangshenao.github.io/harness9/zh/docs/web-search)** —— `web_search`/`web_fetch` 工具内置 SSRF 防护，无需任何 API Key。
@@ -174,7 +213,7 @@ flowchart LR
 | **Provider** | LLM 统一接口，OpenAI/Anthropic 适配器，实际 Token 用量提取 |
 | **Schema** | 跨组件共享的核心数据类型（Message、ToolCall、Usage 等） |
 | **Tools** | 工具注册表 + 内置工具（bash、read_file、write_file、edit_file、plan_write、memory_write/search、web_search/web_fetch） |
-| **Sandbox** | Docker 容器级隔离：进程沙箱、Agent 级独立容器、孤儿回收；默认开启 |
+| **Sandbox** | SDK 与 server 默认 Docker（Agent 级容器、孤儿回收）。macOS 桌面端默认 Seatbelt。 |
 | **Observability** | OpenTelemetry 链路追踪：贯穿引擎、LLM 调用与工具执行；默认 noop |
 | **Evals** | 自动化评估框架、黄金数据集、CI 质量门禁 |
 | **MCP** | Model Context Protocol 客户端集成，工具透明注入 |
@@ -187,13 +226,13 @@ flowchart LR
 
 | 框架 | 来源 | 与 harness9 的差异 |
 |---|---|---|
-| DeepAgents | LangChain | Python，图编排（LangGraph StateGraph）；harness9 显式 ReAct 循环，无图引擎依赖，Go 原生 |
-| OpenHarness | HKUDS | Python，asyncio 并发；harness9 goroutine 并发模型，Go 原生 |
-| OpenCode | Anomaly | TypeScript，委托 Vercel AI SDK streamText，放弃循环控制权；harness9 自持显式循环 |
-| OpenClaw | OpenClaw | TypeScript，多代理路由，委托 AI SDK；harness9 Go 原生单 Agent |
-| HermesAgent | NousResearch | Python，ThreadPool 并发工具，三级上下文压缩；harness9 goroutine 并发，更轻量 |
-| Claude Agent SDK | Anthropic | 官方 SDK，仅支持 Anthropic，黑盒循环；harness9 多 Provider，透明可控 |
-| OpenAI Agent SDK | OpenAI | Python，Handoffs 多 Agent，依赖 OpenAI Compaction API；harness9 Go 原生，自持压缩 |
+| DeepAgents | LangChain | Python。`libs/deepagents/deepagents/graph.py` 里的 `create_deep_agent` 通过 LangChain `create_agent` 返回 LangGraph 的 `CompiledStateGraph`。harness9 的显式 Go ReAct 循环在本仓库里。 |
+| OpenHarness | HKUDS | Python（GitHub 主语言）。harness9 是 Go，同一 Turn 内的工具调用用 goroutine 并发。 |
+| OpenCode | Anomaly | Rust（GitHub 主语言）。编码 Agent 的 CLI 与桌面应用。harness9 是可嵌入的 Go SDK，ReAct 循环实现在本仓库。 |
+| OpenClaw | OpenClaw | TypeScript（GitHub 主语言）。harness9 是可嵌入的 Go 运行时，带显式 ReAct 循环和可选子代理。 |
+| HermesAgent | NousResearch | Python（GitHub 主语言）。harness9 是 Go；同一 Turn 的工具调用跑在 goroutine 上，上下文压缩实现在本仓库。 |
+| Claude Agent SDK | Anthropic | Anthropic 面向 Claude 的官方 SDK。harness9 接入多家 Provider，循环源码在本仓库。 |
+| OpenAI Agent SDK | OpenAI | Python，通过 Handoffs 做多 Agent。harness9 是 Go，上下文压缩由本仓库自己实现。 |
 
 ---
 
@@ -207,7 +246,13 @@ flowchart LR
 
 ## SWE-bench Benchmark
 
-harness9 在 [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench) 上评估 Agent 能力，完整方法论与运行步骤见[基准测试技术方案](https://zhangshenao.github.io/harness9/zh/docs/benchmark)。
+在完整 [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench) 300 例上的自测结果是 **88.7%**：**266/300**，严格 pass@1，Wilson 95% 置信区间 [84.6%, 91.8%]。该轮使用经 OpenRouter 调用的 `moonshotai/kimi-k3`、官方 `swebench` 4.1.0 评分器，并在 Docker 内屏蔽 GitHub 域名，避免 Agent 拉取上游答案。
+
+这个分数属于「框架 + 模型」组合（harness9 + Kimi K3），是自测结果，不是官方榜单排名。提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 仍在审核中，尚未合并。
+
+- 技术报告：[全量 300 例 88.7%](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887)（[English](https://zhangshenao.github.io/harness9/blog/swebench-lite-887)）
+- 公开产物（预测、日志、轨迹）：[ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)
+- 用 `cmd/swebench` 复现：[基准测试技术方案](https://zhangshenao.github.io/harness9/zh/docs/benchmark)
 
 ---
 
