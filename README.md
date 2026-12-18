@@ -9,7 +9,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-harness9 is for Go developers who want a production Agent loop inside their own service: tools, memory, permissions, and a sandbox, in one module. Use the desktop app or the HTTP/SSE server when you want a UI instead of an import.
+harness9 is for Go developers who want a production Agent loop inside their own service: tools, memory, and permissions, in one module. The built-in default tools, including bash, run locally unless you pass tools that do otherwise. Use the desktop app or the HTTP/SSE server when you want a UI instead of an import.
 
 | Entry point | Who it's for | Start |
 |---|---|---|
@@ -25,7 +25,7 @@ Most Agent frameworks are either bloated (screens of abstraction, hundreds of de
 
 | Principle | Description |
 |---|---|
-| **Local-First** | Session data stays on your machine (SQLite, tool_results, plans). The SDK and server run tool calls in Docker by default; the macOS app uses Seatbelt. Code stays on the machine unless a tool you enable sends it out. |
+| **Local-First** | Session data stays on your machine (SQLite, tool_results, plans). The public SDK and `harness9-server` run built-in tool calls, including bash, in the local process. The macOS app routes bash through Docker when its sandbox setting is unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt (`sandbox-exec`) when that backend is selected. Code stays on the machine unless a tool you enable sends it out. |
 | **Lightweight** | Minimal abstraction layers, straightforward code, very few direct dependencies. |
 | **Complete** | Covers every core module an Agent needs to run. |
 | **Production-Ready** | Error recovery, context management, timeout control, concurrent tool execution — production-grade, not a demo. |
@@ -172,7 +172,7 @@ Each feature below links to its full technical writeup on the [documentation sit
 - **[Sub-Agent delegation](https://zhangshenao.github.io/harness9/docs/sub-agent)** — delegate well-scoped subtasks to isolated sub-agents with restricted tool sets.
 - **[Observability](https://zhangshenao.github.io/harness9/docs/eval)** — OpenTelemetry spans + metrics across the engine, LLM calls, and tool execution; ships with a Langfuse/Grafana/Jaeger-ready exporter.
 - **[Test & Eval](https://zhangshenao.github.io/harness9/docs/eval)** — deterministic `ScriptedProvider`, an assertion framework, and a golden dataset that gates CI.
-- **[Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox)** — Docker isolation is the default for the SDK and `harness9-server` (`SANDBOX_ENABLED=false` runs tools locally). The macOS app defaults to Seatbelt (`sandbox-exec`).
+- **[Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox)** — The public SDK has no sandbox option: `WithDefaultTools` runs bash and the file tools locally unless you supply tools that do otherwise. `harness9-server` registers those same tools with no sandbox environment. The macOS app routes bash through Docker when the sandbox setting is unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt (`sandbox-exec`) when that backend is selected.
 - **[AutoDev (`/autodev`)](https://zhangshenao.github.io/harness9/docs/autodev)** — a self-hosted development loop: clarify requirements → confirm a spec → delegate to a dev sub-agent that codes, tests, and opens the PR.
 - **[MCP integration](https://zhangshenao.github.io/harness9/docs/mcp)** — connect any Model Context Protocol server via `.mcp.json`; tools appear transparently in the registry.
 - **[Web search & fetch](https://zhangshenao.github.io/harness9/docs/web-search)** — `web_search`/`web_fetch` tools with SSRF hardening, no API key required.
@@ -213,7 +213,7 @@ flowchart LR
 | **Provider** | Unified LLM interface, OpenAI/Anthropic adapters, real token usage extraction. |
 | **Schema** | Shared core data types (Message, ToolCall, Usage, etc.). |
 | **Tools** | Tool registry + built-ins (bash, read_file, write_file, edit_file, plan_write, memory_write/search, web_search/web_fetch). |
-| **Sandbox** | Docker by default for the SDK and server (per-agent containers, orphan reaping). Seatbelt by default in the macOS app. |
+| **Sandbox** | Public SDK and `harness9-server` run built-in tools locally. The macOS app routes bash through Docker when unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt when selected. |
 | **Observability** | OpenTelemetry tracing/metrics across engine, LLM calls, and tools; noop by default. |
 | **Evals** | Automated evaluation framework, golden dataset, CI quality gate. |
 | **MCP** | Model Context Protocol client integration, transparent tool injection. |

@@ -9,7 +9,7 @@
 
 [English](README.md) | 简体中文
 
-harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：工具、记忆、权限和沙箱都在一个模块里。想要界面而不是 `import` 时，用桌面端或 HTTP/SSE 服务。
+harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：工具、记忆和权限都在一个模块里。内置默认工具（包括 bash）在本地进程执行，除非你传入自己的工具。想要界面而不是 `import` 时，用桌面端或 HTTP/SSE 服务。
 
 | 入口 | 适合谁 | 怎么开始 |
 |---|---|---|
@@ -25,7 +25,7 @@ harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：
 
 | 原则 | 说明 |
 |---|---|
-| **Local-First** | 会话数据留在本机（SQLite、tool_results、plans）。SDK 与 server 默认在 Docker 里执行工具调用；macOS 桌面端使用 Seatbelt。代码留在本机，除非你启用的工具把它发出去。 |
+| **Local-First** | 会话数据留在本机（SQLite、tool_results、plans）。公开 SDK 与 `harness9-server` 的内置工具调用（包括 bash）在本地进程执行。macOS 桌面端在沙箱设置未指定时把 bash 送进 Docker（`SANDBOX_ENABLED=false` 时 bash 在本地执行），选中 Seatbelt 后端时走 `sandbox-exec`。代码留在本机，除非你启用的工具把它发出去。 |
 | **轻量级** | 最小化抽象层，代码直白易读，极少的直接依赖 |
 | **功能完备** | 覆盖 Agent 运行所需的全部核心模块 |
 | **生产可用** | 错误恢复、上下文管理、超时控制、并发工具执行等生产级特性 |
@@ -172,7 +172,7 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 - **[Sub-Agent 子代理委派](https://zhangshenao.github.io/harness9/zh/docs/sub-agent)** —— 把边界清晰的子任务委派给受限工具集的独立子代理。
 - **[Observability](https://zhangshenao.github.io/harness9/zh/docs/eval)** —— OpenTelemetry Span + Metrics 贯穿引擎、LLM 调用与工具执行，开箱支持接入 Langfuse/Grafana/Jaeger。
 - **[Test & Eval](https://zhangshenao.github.io/harness9/zh/docs/eval)** —— 确定性 `ScriptedProvider`、断言体系，以及作为 CI 质量门禁的黄金数据集。
-- **[Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox)** —— SDK 与 `harness9-server` 默认使用 Docker 隔离（`SANDBOX_ENABLED=false` 时改为本地执行）。macOS 桌面端默认使用 Seatbelt（`sandbox-exec`）。
+- **[Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox)** —— 公开 SDK 没有沙箱选项：`WithDefaultTools` 让 bash 和文件工具在本地执行，除非你传入别的工具。`harness9-server` 注册的是同一套未加沙箱的工具。macOS 桌面端在沙箱设置未指定时把 bash 送进 Docker（`SANDBOX_ENABLED=false` 时 bash 在本地执行），选中 Seatbelt 后端时走 `sandbox-exec`。
 - **[AutoDev（`/autodev`）](https://zhangshenao.github.io/harness9/zh/docs/autodev)** —— 自举开发闭环：需求澄清 → Spec 确认 → 委派 dev sub-agent 编码、测试、创建 PR。
 - **[MCP 工具集成](https://zhangshenao.github.io/harness9/zh/docs/mcp)** —— 通过 `.mcp.json` 接入任意 Model Context Protocol Server，工具透明注入注册表。
 - **[网页搜索与抓取](https://zhangshenao.github.io/harness9/zh/docs/web-search)** —— `web_search`/`web_fetch` 工具内置 SSRF 防护，无需任何 API Key。
@@ -213,7 +213,7 @@ flowchart LR
 | **Provider** | LLM 统一接口，OpenAI/Anthropic 适配器，实际 Token 用量提取 |
 | **Schema** | 跨组件共享的核心数据类型（Message、ToolCall、Usage 等） |
 | **Tools** | 工具注册表 + 内置工具（bash、read_file、write_file、edit_file、plan_write、memory_write/search、web_search/web_fetch） |
-| **Sandbox** | SDK 与 server 默认 Docker（Agent 级容器、孤儿回收）。macOS 桌面端默认 Seatbelt。 |
+| **Sandbox** | 公开 SDK 与 `harness9-server` 的内置工具在本地执行。macOS 桌面端未指定时把 bash 送进 Docker（`SANDBOX_ENABLED=false` 时 bash 在本地），选中后走 Seatbelt。 |
 | **Observability** | OpenTelemetry 链路追踪：贯穿引擎、LLM 调用与工具执行；默认 noop |
 | **Evals** | 自动化评估框架、黄金数据集、CI 质量门禁 |
 | **MCP** | Model Context Protocol 客户端集成，工具透明注入 |
