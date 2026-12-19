@@ -1,0 +1,28 @@
+# harness9 SDK 示例
+
+这些程序演示如何嵌入公开 Go SDK：
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
+
+v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息通过 `Run` / `RunStream` 的 `history` 参数传入。内置工具（包括 bash）在本地进程执行。
+
+| 程序 | 展示内容 | API Key |
+|---|---|---|
+| [quickstart](quickstart/main.go) | 自定义工具 + `RunStream` 事件 | 需要（`NewProviderFromEnv`） |
+| [cancellation](cancellation/main.go) | 取消 `Run` 后以 `context.Canceled` 和 `run.cancelled` 结束 | 不需要 |
+| [concurrent-sessions](concurrent-sessions/main.go) | 同一个 `Agent` 同时服务重叠的 `Run` | 不需要 |
+| [tool-failure](tool-failure/main.go) | 自定义工具错误变成 `tool.completed` 观察结果 | 不需要 |
+
+```bash
+# 需要 Provider Key
+OPENAI_API_KEY=... go run ./examples/quickstart
+
+# 进程内确定性 Provider
+go run ./examples/cancellation
+go run ./examples/concurrent-sessions
+go run ./examples/tool-failure
+```
+
+English: [README.md](README.md)

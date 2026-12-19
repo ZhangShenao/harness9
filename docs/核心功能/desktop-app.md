@@ -163,7 +163,7 @@ open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 - **read-only** 档禁写禁网，适合只读探索任务；
 - 文件工具（read_file/write_file）仍走宿主 IO + `safePath` 路径沙箱，与 Docker 后端的 bind-mount 语义一致。
 
-与 Docker 后端的关系：Seatbelt 无容器生命周期（不经过 Manager、零守护进程依赖、秒启），是桌面端的一等默认后端；Docker 提供更强的容器级硬隔离，二者通过设置页或 `SANDBOX_BACKEND` 环境变量切换（`seatbelt` / `docker` / `off`）。定位是行为护栏而非对抗性安全边界（与项目 NetworkBlockedHosts 的威胁模型口径一致）。
+与 Docker 后端的关系：Seatbelt 无容器生命周期（不经过 Manager、零守护进程依赖、秒启）。桌面端沙箱设置未指定时走 Docker 路径（`internal/appservice` 把 `""` / `"docker"` 当作 Docker；`SANDBOX_ENABLED=false` 时 bash 在本地执行）。需要 `sandbox-exec` 时在设置页选择 Seatbelt。Docker 提供更强的容器级硬隔离。定位是行为护栏而非对抗性安全边界（与项目 NetworkBlockedHosts 的威胁模型口径一致）。公开 Go SDK 与 `harness9-server` 不使用这些后端。
 
 三处配套语义保证后端一致性：**子代理委派继承父环境**（Seatbelt 下子代理的基础工具显式共享父环境，杜绝"父会话被沙箱约束、委派出去却不受限"的扩权漏洞；Docker 后端仍由 Runner 为每个子代理创建独立容器）；**专属 system prompt 段**（`WithSeatbeltContext` 独立文案，如实告知"运行在真实 macOS、非 root、仅工作区可写"——绝不能复用 Docker 的 "root in Ubuntu、操作不影响真实系统" 文案）；**行为级 eval**（`sandbox_backend` 两用例经真实 sandbox-exec 断言放行与拒绝，拒绝方向以"文件不得落盘"的副作用为凭）。
 

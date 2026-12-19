@@ -18,5 +18,5 @@ Open a pull request adding an entry to the table below with:
 
 | Organization / Project | Use Case | Reference |
 | ---------------------- | -------- | --------- |
-| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | Full 300-instance SWE-bench Lite evaluation (266/300 = 88.67% pass@1) using Go runtime + Docker sandbox | [Technical Report](https://github.com/ZhangShenao/harness9/blob/blog/swebench-lite-887/website/blog/swebench-lite-887/index.md) |
+| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | Self-evaluated 88.7% (266/300, kimi-k3, strict pass@1; artifacts public in ZhangShenao/swebench-lite-20260913; official submission SWE-bench/experiments#483 under review) using the Go runtime + Docker sandbox in `cmd/swebench` | [Technical Report](https://zhangshenao.github.io/harness9/blog/swebench-lite-887) |
 | *Your organization here* | *Tell us how you run harness9!* | *Submit a PR to add your team* |

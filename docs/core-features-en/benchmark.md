@@ -39,7 +39,7 @@ harness9 currently runs against **SWE-bench Lite**, and supports stratified samp
 | Devin | ~14% | Early AI software engineer |
 | Claude 3.5 Sonnet | ~49% | Official Anthropic result |
 | OpenHands (CodeAct) | ~26% | Open-source framework |
-| harness9 | TBD | Pending benchmark run |
+| harness9 + kimi-k3 | 88.7% self-evaluated | 266/300, strict pass@1; artifacts public in ZhangShenao/swebench-lite-20260913; official submission SWE-bench/experiments#483 under review. Not an official leaderboard result. |
 
 ---
 
@@ -457,9 +457,9 @@ cat logs/run_evaluation/harness9-lite-v1/results.json
 
 > **Note**: The official evaluator needs to pull the official Docker image corresponding to each Instance (roughly 1–5 GB per image); the first run will consume significant bandwidth and disk space (hundreds of GB). It is recommended to run in an environment with sufficient disk space, or use `--max_workers 1` for serial evaluation to save resources.
 
-### 4.7 Full Run (comparison against the public leaderboard)
+### 4.7 Full Run (self-evaluation against published scores)
 
-Run all 300 instances to directly compare against the public results of systems like SWE-agent, Claude, etc.:
+Run all 300 instances to compare against published scores of systems like SWE-agent and Claude. A harness9 score from this path is a self-evaluation unless and until an official SWE-bench experiments submission is merged:
 
 ```bash
 go run ./cmd/swebench \

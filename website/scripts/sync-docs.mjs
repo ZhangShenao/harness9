@@ -99,10 +99,13 @@ function extractMeta(content) {
 
 function rewriteLinks(content) {
   // 仅改写指向本地 .md 的相对链接目标中的下划线（保留 #fragment，跳过外链）
-  return content.replace(/\]\(([^)#]+\.md)(#[^)]*)?\)/g, (full, target, frag = '') => {
+  const rewritten = content.replace(/\]\(([^)#]+\.md)(#[^)]*)?\)/g, (full, target, frag = '') => {
     if (/^[a-z]+:\/\//i.test(target)) return full // 外部 URL 不改写
     return `](${target.replace(/_/g, '-')}${frag})`
   })
+  // docs/核心功能 与 docs/core-features-en 用 ../assets/ 引用仓库图；
+  // 同步到 website/docs 后改为站点 public 路径。
+  return rewritten.replaceAll('../assets/', '/assets/')
 }
 
 function yamlQuote(value) {

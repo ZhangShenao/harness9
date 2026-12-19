@@ -2,11 +2,56 @@
 
 This guide walks you through installation, configuration, and running your first harness9 Agent session in 5 minutes.
 
+Start with the public Go SDK:
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
+
+The v2.1.4 SDK has no session-persistence option and no tool-authorization option. Pass earlier messages through `history`. Built-in tools, including bash, run locally. See the [examples guide](https://github.com/ZhangShenao/harness9/blob/master/examples/README.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
+    <img alt="harness9 architecture" src="../assets/harness9-architecture.png" width="100%">
+  </picture>
+</p>
+
 ---
 
 ## 1. Installation
 
-### Option 1: macOS desktop app (recommended)
+### Option 1: public Go SDK (recommended)
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/ZhangShenao/harness9/v2"
+)
+
+func main() {
+	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	if err != nil {
+		log.Fatal(err)
+	}
+	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	if err != nil {
+		log.Fatal(err)
+	}
+	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Output)
+}
+```
+
+### Option 2: macOS desktop app
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
@@ -18,7 +63,7 @@ cd desktop && wails build
 open build/bin/harness9.app
 ```
 
-### Option 2: Web / SSE console
+### Option 3: Web / SSE console
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
@@ -132,6 +177,10 @@ LLM_MODEL=openai/gpt-4o-mini
 
 ## 3. First Run
 
+### Go SDK
+
+Run the snippet in Option 1. The built-in tools execute locally. To continue a conversation, pass earlier messages as `history` on the next `Run` call.
+
 ### Desktop app
 
 1. Open `harness9.app` and choose your project directory as the workspace.
@@ -202,7 +251,7 @@ description: Use when refactoring Go code — explains team conventions
 
 ## 7. Context Management
 
-Conversation history is automatically persisted to `~/.harness9/sessions.db`; the desktop app restores it from the sidebar. The execution panel shows live token usage.
+On the desktop app and related runtime paths, conversation history is persisted to `~/.harness9/sessions.db`; the desktop app restores it from the sidebar. The public SDK does not persist sessions: the caller passes earlier messages via `history`. The execution panel shows live token usage.
 
 When the context approaches the model limit, harness9 automatically calls the LLM to generate a conversation summary (SummarizationCompactor), retaining key information while continuing the session:
 
@@ -231,7 +280,7 @@ Confirm that `export` was run in the current shell, or check whether the `.env` 
 Set `ANTHROPIC_API_KEY` and set `LLM_MODEL` to a Claude model name such as `claude-sonnet-4-6`.
 
 **Q: Where is session data stored?**
-`~/.harness9/sessions.db` (SQLite); deleting this file clears all historical sessions.
+The desktop runtime stores sessions in `~/.harness9/sessions.db` (SQLite); deleting this file clears those historical sessions. The public SDK does not write that database.
 
 **Q: How do I fully clear the current session?**
 Click "New Conversation" in the desktop app; the old session data is still retained and can be restored from the sidebar.

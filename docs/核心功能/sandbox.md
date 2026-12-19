@@ -1,33 +1,46 @@
 # Sandbox 沙箱系统
 
-harness9 的 Sandbox 系统在 Docker 容器内运行所有工具调用，提供操作系统级隔离——独立进程空间、Capability 丢弃、资源配额——同时对 Agent 完全透明：启用前后工具接口不变，行为完全一致。
+harness9 的 Sandbox 后端隔离的是 **macOS 桌面端** 的 bash 执行。公开 Go SDK 和 `harness9-server` 默认不走这条路径。
+
+| 入口 | 内置 bash |
+|---|---|
+| 公开 Go SDK（`WithDefaultTools`） | 本地进程。SDK 没有沙箱选项。 |
+| `harness9-server` | 本地进程。服务注册的是同一套未加沙箱的工具。 |
+| macOS 桌面端，沙箱设置未指定 | Docker；若 `SANDBOX_ENABLED=false` 则在本地执行。 |
+| macOS 桌面端，选中 Seatbelt | `sandbox-exec`。 |
+
+桌面端 Docker 后端启用时，bash 在容器内执行，并带有 Capability 丢弃与资源配额。工具接口保持不变。
+
+这对 SDK 或 server 嵌入方式不构成安全保证。调用方需要自己约束工具与工作目录。
 
 ---
 
 ## 为什么需要 Sandbox？
 
-默认情况下，harness9 的工具（bash、read_file 等）直接在宿主进程中执行，没有容器级隔离。这对本地开发足够安全，但在以下场景需要更强的隔离：
+公开 SDK 与 `harness9-server` 的工具（bash、read_file 等）直接在宿主进程中执行，没有容器级隔离。桌面端可以在以下场景加上更强隔离：
 
 - Agent 执行不受信任的代码或脚本
 - 多用户共享同一台机器
-- 生产环境部署，需要资源配额保护
+- 本地工作台需要资源配额
 
 ---
 
 ## 快速启动
 
+Sandbox 作用于 macOS 桌面端（`internal/appservice` → `internal/engine`）。启动 `harness9-server` 不会启用 Docker 或 Seatbelt。
+
 ```bash
 # 1. 确认 Docker 已运行
 docker info
 
-# 2. 在 .env 中启用 Sandbox
-echo "SANDBOX_ENABLED=true" >> .env
+# 2. 保持 SANDBOX_ENABLED 未设置（只有显式写成 false 才关闭）
+#    SANDBOX_ENABLED=false 时，桌面端 bash 在本地执行。
 
-# 3. 启动桌面端（或 harness9-server）
+# 3. 启动桌面端
 cd desktop && wails build && open build/bin/harness9.app
 ```
 
-启用后，桌面端会展示 SandboxBadge（运行中 / 启动中 / 失败）。
+桌面端沙箱生效后，会展示 SandboxBadge（运行中 / 启动中 / 失败）。
 
 ---
 
@@ -58,7 +71,7 @@ type Environment interface {
 ```
 
 两个实现：
-- **LocalEnvironment**：进程级，`SANDBOX_ENABLED=false` 时默认使用，行为与引入 Sandbox 前完全一致
+- **LocalEnvironment**：进程级。`SANDBOX_ENABLED=false` 时使用；公开 SDK 与 `harness9-server` 始终走这条路径。行为与未加沙箱时一致。
 - **DockerEnvironment**：容器级，`bash` 命令通过 `docker exec` 路由进容器，文件读写通过 bind mount 与容器共享
 
 ### 工具路由
@@ -156,7 +169,7 @@ Sub-Agent B Sandbox（sub-2）           ← 独立容器，互不影响
 env := sandbox.NewSeatbeltEnvironment(workDir, sandbox.SeatbeltWorkspaceWrite)
 ```
 
-定位是行为护栏而非对抗性安全边界（与 `SANDBOX_BLOCKED_HOSTS` 同一口径）；需要硬隔离的场景仍应使用 Docker 后端。桌面客户端（harness9 Desktop）默认使用该后端，可在设置页切换。详见 [Desktop App](/docs/desktop-app)。
+定位是行为护栏而非对抗性安全边界（与 `SANDBOX_BLOCKED_HOSTS` 同一口径）；需要硬隔离的场景仍应使用 Docker 后端。桌面客户端只在设置里选中 Seatbelt 时使用该后端。沙箱设置未指定时走 Docker 路径。详见 [Desktop App](desktop-app.md)。
 
 ---
 
@@ -164,7 +177,7 @@ env := sandbox.NewSeatbeltEnvironment(workDir, sandbox.SeatbeltWorkspaceWrite)
 
 | 环境变量 | 默认值 | 说明 |
 |---------|--------|------|
-| `SANDBOX_ENABLED` | `false` | 是否启用 Docker Sandbox |
+| `SANDBOX_ENABLED` | 未设置即为启用，只有写成 `false` 才关闭 | 桌面端 Docker 后端是否可以启动。不会给公开 SDK 或 `harness9-server` 加沙箱。 |
 | `SANDBOX_IMAGE` | `ubuntu:22.04` | 容器镜像 |
 | `SANDBOX_CPUS` | `1.0` | CPU 限制（docker --cpus） |
 | `SANDBOX_MEMORY` | `512m` | 内存限制（docker --memory） |

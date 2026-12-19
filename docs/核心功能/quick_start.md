@@ -2,11 +2,56 @@
 
 本文引导你在 5 分钟内完成安装、配置，并运行第一个 harness9 Agent 会话。
 
+从公开 Go SDK 开始：
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
+
+v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息通过 `history` 传入。内置工具（包括 bash）在本地执行。示例见 [examples 说明](https://github.com/ZhangShenao/harness9/blob/master/examples/README.zh-CN.md)。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
+    <img alt="harness9 项目架构" src="../assets/harness9-architecture.png" width="100%">
+  </picture>
+</p>
+
 ---
 
 ## 1. 安装
 
-### 方式一：macOS 桌面客户端（推荐）
+### 方式一：公开 Go SDK（推荐）
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/ZhangShenao/harness9/v2"
+)
+
+func main() {
+	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	if err != nil {
+		log.Fatal(err)
+	}
+	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	if err != nil {
+		log.Fatal(err)
+	}
+	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(res.Output)
+}
+```
+
+### 方式二：macOS 桌面客户端
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
@@ -18,7 +63,7 @@ cd desktop && wails build
 open build/bin/harness9.app
 ```
 
-### 方式二：Web / SSE 控制台
+### 方式三：Web / SSE 控制台
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9
@@ -132,6 +177,10 @@ LLM_MODEL=openai/gpt-4o-mini
 
 ## 3. 首次运行
 
+### Go SDK
+
+运行方式一里的代码。内置工具在本地执行。若要继续对话，在下一次 `Run` 时通过 `history` 传入更早的消息。
+
 ### 桌面客户端
 
 1. 打开 `harness9.app`，选择项目目录作为工作区。
@@ -202,7 +251,7 @@ description: Use when refactoring Go code — explains team conventions
 
 ## 7. 上下文管理
 
-会话历史自动持久化到 `~/.harness9/sessions.db`，桌面端可从侧栏恢复历史会话。执行过程面板会实时展示 token 用量。
+桌面端及相关运行时路径会把会话历史持久化到 `~/.harness9/sessions.db`，桌面端可从侧栏恢复。公开 SDK 不持久化会话：调用方通过 `history` 传入更早的消息。执行过程面板会实时展示 token 用量。
 
 当上下文接近模型限制时，harness9 自动调用 LLM 生成对话摘要（SummarizationCompactor），保留关键信息后继续会话：
 
@@ -231,7 +280,7 @@ go run ./cmd/harness9-server --workdir /your/project
 设置 `ANTHROPIC_API_KEY` 并将 `LLM_MODEL` 设为 `claude-sonnet-4-6` 等 Claude 模型名称。
 
 **Q: 会话数据存在哪里？**
-`~/.harness9/sessions.db`（SQLite），删除该文件将清空所有历史会话。
+桌面端运行时把会话存在 `~/.harness9/sessions.db`（SQLite），删除该文件会清空这些历史会话。公开 SDK 不会写这个数据库。
 
 **Q: 如何完全清空当前会话？**
 点击桌面端「新对话」创建新会话；旧会话数据仍保留，可在侧栏恢复。

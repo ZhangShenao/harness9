@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1180" viewBox="0 0 1680 1180" role="img" aria-label="harness9 architecture">
+  <title>harness9 architecture</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#10192C"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#C4B5FD"/>
+    </linearGradient>
+    <filter id="soft" x="-8%" y="-8%" width="116%" height="116%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="1680" height="1180" fill="url(#bg)"/>
+
+<text x="48" y="52" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="32" font-weight="700" fill="#E8EEF7">harness9 architecture</text>
+<text x="48" y="82" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="16" fill="#9AA8BD">Three entry points  ·  public Go SDK boundary  ·  engines and runtime  ·  execution boundary</text>
+<rect x="48" y="108" width="512" height="8" rx="4" fill="#60A5FA"/>
+<text x="48" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#60A5FA">Entry 1 · lead</text>
+<rect x="584" y="108" width="512" height="8" rx="4" fill="#2DD4BF"/>
+<text x="584" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2DD4BF">Entry 2</text>
+<rect x="1120" y="108" width="512" height="8" rx="4" fill="#C4B5FD"/>
+<text x="1120" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#C4B5FD">Entry 3</text>
+<rect x="48" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="66" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#60A5FA">Public Go SDK</text>
+<text x="66" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">github.com/ZhangShenao/harness9/v2</text>
+<text x="66" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Embed in your Go service; import the root package</text>
+<text x="66" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">No session-persistence option, no tool-auth option</text>
+<text x="66" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Caller passes earlier messages via history</text>
+<rect x="584" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#2DD4BF" stroke-width="1.5"/>
+<text x="602" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#2DD4BF">harness9-server</text>
+<text x="602" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">HTTP / SSE service + web console (web/)</text>
+<text x="602" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">POST /runs · GET /runs/{id}/events</text>
+<text x="602" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">POST /runs/{id}/cancel</text>
+<text x="602" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Built-in tools run in the local process</text>
+<rect x="1120" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#C4B5FD">macOS desktop</text>
+<text x="1138" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Wails + React workspace (desktop/)</text>
+<text x="1138" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Sessions · streaming chat · approvals · Plan/Diff</text>
+<text x="1138" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/appservice → internal/engine</text>
+<text x="1138" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Unset sandbox setting routes bash through Docker</text>
+<line x1="304" y1="304" x2="304" y2="332" stroke="#60A5FA" stroke-width="2"/><polygon points="299,324 309,324 304,332" fill="#60A5FA"/>
+<line x1="840" y1="304" x2="840" y2="332" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,324 845,324 840,332" fill="#2DD4BF"/>
+<line x1="1376" y1="304" x2="1376" y2="332" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,324 1381,324 1376,332" fill="#C4B5FD"/>
+<rect x="48" y="336" width="512" height="140" rx="16" fill="#132744" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="66" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Public root package harness9</text>
+<text x="66" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Agent · New / Run / RunStream</text>
+<text x="66" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Provider · Tool · NewFuncTool</text>
+<text x="66" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">DefaultTools · Option · 9 Event types</text>
+<text x="66" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal packages are not part of the SDK</text>
+<rect x="584" y="336" width="512" height="140" rx="16" fill="#0F2C2C" stroke="#2DD4BF" stroke-width="1.5"/>
+<text x="602" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">HTTP / SSE transport</text>
+<text x="602" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/httpapi · internal/runs</text>
+<text x="602" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">runs.Manager assigns seq_id</text>
+<text x="602" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">SSE dedup and Last-Event-ID resume</text>
+<text x="602" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Shares internal/agentengine</text>
+<rect x="1120" y="336" width="512" height="140" rx="16" fill="#241B3D" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Desktop application service</text>
+<text x="1138" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/appservice</text>
+<text x="1138" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Session management and runtime assembly</text>
+<text x="1138" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Uses internal packages directly</text>
+<text x="1138" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Injects desktop extensions</text>
+<line x1="304" y1="476" x2="304" y2="504" stroke="#60A5FA" stroke-width="2"/><polygon points="299,496 309,496 304,504" fill="#60A5FA"/>
+<line x1="840" y1="476" x2="840" y2="504" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,496 845,496 840,504" fill="#2DD4BF"/>
+<line x1="1376" y1="476" x2="1376" y2="504" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,496 1381,496 1376,504" fill="#C4B5FD"/>
+<rect x="48" y="508" width="1048" height="150" rx="16" fill="#141E33" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="68" y="540" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Event-driven Agent engine  internal/agentengine</text>
+<text x="68" y="564" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Shared by the public SDK and harness9-server</text>
+<rect x="68" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="80" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">Explicit ReAct loop</text>
+<text x="80" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">Default max 50 turns</text>
+<rect x="324" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="336" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">Concurrent tools</text>
+<text x="336" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">Default max 4 per turn</text>
+<rect x="580" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="592" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">Context cancel</text>
+<text x="592" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">Cancel reaches tools</text>
+<rect x="836" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="848" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">Timeouts + errors</text>
+<text x="848" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">Tool errors become observations</text>
+<rect x="1120" y="508" width="512" height="150" rx="16" fill="#241B3D" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="538" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#C4B5FD">Desktop Agent engine</text>
+<text x="1138" y="562" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/engine</text>
+<text x="1138" y="582" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">ReAct loop · blocking and streaming</text>
+<text x="1138" y="602" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Hooks · permissions · session history + compaction</text>
+<text x="1138" y="622" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Used by desktop, SWE-bench, and Eval</text>
+<line x1="304" y1="658" x2="304" y2="686" stroke="#60A5FA" stroke-width="2"/><polygon points="299,678 309,678 304,686" fill="#60A5FA"/>
+<line x1="840" y1="658" x2="840" y2="686" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,678 845,678 840,686" fill="#2DD4BF"/>
+<line x1="1376" y1="658" x2="1376" y2="686" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,678 1381,678 1376,686" fill="#C4B5FD"/>
+<rect x="48" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#2A3A55" stroke-width="1.5"/>
+<text x="66" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Provider adapters</text>
+<text x="66" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/provider · internal/modelprovider</text>
+<text x="66" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">OpenAI-compatible · Anthropic</text>
+<text x="66" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">OrcaRouter · Nodecode · Atlara · Kunavo</text>
+<text x="66" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Custom Provider</text>
+<rect x="584" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#2A3A55" stroke-width="1.5"/>
+<text x="602" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Built-in tools and registry</text>
+<text x="602" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/tools</text>
+<text x="602" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">read_file · write_file · edit_file · bash</text>
+<text x="602" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">web_fetch · web_search · custom tools</text>
+<text x="602" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">DefaultTools returns locally executed tools</text>
+<rect x="1120" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Full runtime extensions</text>
+<text x="1138" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">MCP · SQLite sessions · long-term memory</text>
+<text x="1138" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Plan / Offload · OpenTelemetry</text>
+<text x="1138" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Runtime extras, not yet stepwise on the SDK</text>
+<text x="1138" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Current public SDK has no matching Option</text>
+<text x="48" y="868" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="16" font-weight="700" fill="#E8EEF7">Execution environment and isolation boundary</text>
+<rect x="48" y="888" width="1048" height="150" rx="16" fill="#2A2410" stroke="#FBBF24" stroke-width="1.6"/>
+<text x="68" y="922" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#FBBF24">Public SDK (WithDefaultTools) and harness9-server</text>
+<text x="68" y="952" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">Built-in tools, including bash, run in the local process.</text>
+<text x="68" y="976" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">The public SDK has no sandbox option; the server registers the same unsandboxed tools.</text>
+<text x="68" y="1000" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">This is not a security guarantee. Callers must constrain tools and the work directory.</text>
+<rect x="1120" y="888" width="512" height="150" rx="16" fill="#0F2A22" stroke="#34D399" stroke-width="1.6"/>
+<text x="1140" y="922" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#34D399">macOS desktop app</text>
+<text x="1140" y="952" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">Sandbox unset: bash goes through Docker.</text>
+<text x="1140" y="976" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">SANDBOX_ENABLED=false: bash runs locally.</text>
+<text x="1140" y="1000" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">Seatbelt selected: sandbox-exec.</text>
+<text x="48" y="1070" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">Drawn from current source and README  ·  public module github.com/ZhangShenao/harness9/v2  ·  arrows show call direction</text>
+<text x="48" y="1094" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">SWE-bench Lite 88.7% is a self-evaluation, not an official leaderboard result.</text>
+</svg>

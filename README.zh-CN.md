@@ -1,21 +1,40 @@
-# harness9
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-banner.png">
+    <img alt="harness9 — 把一套本地优先的 Agent 运行时嵌进 Go 服务" src="docs/assets/harness9-banner.png" width="100%">
+  </picture>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go)](go.mod)
-[![Go Reference](https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg)](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2)
-[![Docs](https://img.shields.io/badge/docs-website-blue)](https://zhangshenao.github.io/harness9/zh/)
+<h1 align="center">harness9</h1>
 
-**把一套本地优先的 Agent 运行时嵌进 Go 服务。** 从公开 SDK 开始（`go get github.com/ZhangShenao/harness9/v2`）。macOS 桌面端和 `harness9-server` 是另外两种用法。
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
+  <a href="go.mod"><img alt="Go Version" src="https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go"></a>
+  <a href="https://pkg.go.dev/github.com/ZhangShenao/harness9/v2"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/ZhangShenao/harness9/v2.svg"></a>
+  <a href="https://zhangshenao.github.io/harness9/zh/"><img alt="Docs" src="https://img.shields.io/badge/docs-website-blue"></a>
+</p>
 
-[English](README.md) | 简体中文
+<p align="center">
+  <strong>把一套本地优先的 Agent 运行时嵌进 Go 服务。</strong><br>
+  从公开 SDK 开始：<code>go get github.com/ZhangShenao/harness9/v2</code>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> | 简体中文
+</p>
 
 harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：工具、记忆和权限都在一个模块里。内置默认工具（包括 bash）在本地进程执行，除非你传入自己的工具。想要界面而不是 `import` 时，用桌面端或 HTTP/SSE 服务。
+
+macOS 桌面端和 `harness9-server` 是另外两种用法。
 
 | 入口 | 适合谁 | 怎么开始 |
 |---|---|---|
 | **Go SDK（`/v2`）** | 把 Agent 嵌进 Go 服务 | `go get github.com/ZhangShenao/harness9/v2` |
 | **macOS 桌面端** | 本地工作台：会话、对话、审批、Plan/Diff | [v2.1.4 Apple Silicon 应用](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
 | **`harness9-server`** | 任意 Web 客户端，走 HTTP/SSE | [v2.1.4 Linux 与 macOS 二进制](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
+
+**目录：** [为什么选择 harness9？](#为什么选择-harness9) · [快速开始](#快速开始) · [架构总览](#架构总览) · [核心特性](#核心特性) · [SWE-bench](#swe-bench-benchmark) · [文档](#文档)
 
 ---
 
@@ -29,6 +48,8 @@ harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：
 | **轻量级** | 最小化抽象层，代码直白易读，极少的直接依赖 |
 | **功能完备** | 覆盖 Agent 运行所需的全部核心模块 |
 | **生产可用** | 错误恢复、上下文管理、超时控制、并发工具执行等生产级特性 |
+
+v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息由调用方通过 `history` 传入。内置工具不构成安全边界。
 
 ---
 
@@ -68,7 +89,7 @@ func main() {
 }
 ```
 
-自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。
+自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。全部示例见 [examples 说明](examples/README.zh-CN.md)。
 
 下面三个程序展示一次运行在基础调用之外的行为。它们都使用进程内的确定性 Provider，不需要 API Key：
 
@@ -157,6 +178,30 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 
 ---
 
+## 架构总览
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-architecture-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-architecture.png">
+    <img alt="harness9 架构：公开 Go SDK、harness9-server 与 macOS 桌面端" src="docs/assets/harness9-architecture.png" width="100%">
+  </picture>
+</p>
+
+公开 SDK 与 `harness9-server` 共用 `internal/agentengine`，内置工具在本地执行。macOS 桌面端走 `internal/appservice` 与 `internal/engine`。SVG 源文件与 PNG 导出都在 [`docs/assets/`](docs/assets/)。
+
+```mermaid
+flowchart LR
+  SDK[公开 Go SDK] --> AgentEngine[internal/agentengine]
+  Server[harness9-server] --> AgentEngine
+  Desktop[macOS 桌面端] --> AppService[internal/appservice]
+  AppService --> Engine[internal/engine]
+  AgentEngine --> LocalTools[本地内置工具]
+  Engine --> DesktopExec[Docker / 本地 / Seatbelt]
+```
+
+---
+
 ## 核心特性
 
 以下每项特性均链接到[官网](https://zhangshenao.github.io/harness9/zh/)上的完整技术方案。
@@ -179,19 +224,6 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 - **[前后端分离 SSE 协议](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)** —— 标准 `POST /runs` + `GET /runs/{id}/events` + `POST /runs/{id}/cancel`，ModelProvider 归一化，AgentEngine 事件驱动，按 seq 去重与断线续传。
 - **标准 ReAct 循环** —— 每个 Turn 携带完整工具列表调用一次 LLM；并发工具执行 + 自愈能力（工具错误原样回传给 LLM，触发自动重试）。
 - **双运行模式** —— 阻塞式 `Run` 与流式 `RunStream` 共享同一引擎实例，供桌面端与评测链路复用。
-
----
-
-## 架构总览
-
-```mermaid
-flowchart LR
-  Client[桌面端 / Web 控制台] --> Runtime[harness9-server / appservice]
-  Runtime --> Engine[engine / agentengine]
-  Engine --> Provider[Provider]
-  Engine --> Tools[Tools / Sandbox / MCP]
-  Engine --> Memory[Memory / LTM / Planning]
-```
 
 ---
 
@@ -246,9 +278,11 @@ flowchart LR
 
 ## SWE-bench Benchmark
 
-在完整 [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench) 300 例上的自测结果是 **88.7%**：**266/300**，严格 pass@1，Wilson 95% 置信区间 [84.6%, 91.8%]。该轮使用经 OpenRouter 调用的 `moonshotai/kimi-k3`、官方 `swebench` 4.1.0 评分器，并在 Docker 内屏蔽 GitHub 域名，避免 Agent 拉取上游答案。
+自评 **88.7%**（266/300，kimi-k3，严格 pass@1，产物公开在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。
 
-这个分数属于「框架 + 模型」组合（harness9 + Kimi K3），是自测结果，不是官方榜单排名。提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 仍在审核中，尚未合并。
+该轮跑完完整 [SWE-bench Lite](https://github.com/princeton-nlp/SWE-bench) 300 例，Wilson 95% 置信区间 [84.6%, 91.8%]，使用经 OpenRouter 调用的 `moonshotai/kimi-k3`、官方 `swebench` 4.1.0 评分器，并在 Docker 内屏蔽 GitHub 域名，避免 Agent 拉取上游答案。
+
+这个分数属于「框架 + 模型」组合（harness9 + Kimi K3），是自评结果，不是官方榜单排名。提交仍在审核中，尚未合并。
 
 - 技术报告：[全量 300 例 88.7%](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887)（[English](https://zhangshenao.github.io/harness9/blog/swebench-lite-887)）
 - 公开产物（预测、日志、轨迹）：[ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)
@@ -259,6 +293,13 @@ flowchart LR
 ## 文档
 
 完整文档、架构解析与技术博客见[官网](https://zhangshenao.github.io/harness9/zh/)，包括驱动本仓库自身 Agent 的 [AGENTS.md](AGENTS.md) 项目规范。
+
+| 文档 | 内容 |
+|---|---|
+| [快速启动](https://zhangshenao.github.io/harness9/zh/docs/quick-start) | SDK、桌面端、服务、Provider、常见问题 |
+| [示例](examples/README.zh-CN.md) | 可运行的 SDK 程序 |
+| [Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox) | 哪个入口会给 bash 加沙箱 |
+| [贡献指南](CONTRIBUTING.md) | 环境、DCO、Pull Request |
 
 ---
 

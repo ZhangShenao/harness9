@@ -1,33 +1,46 @@
 # Sandbox System
 
-harness9's Sandbox system runs all tool calls inside a Docker container, providing OS-level isolation — independent process space, capability dropping, resource quotas — while remaining completely transparent to the Agent: the tool interface stays identical and behavior is fully consistent whether Sandbox is enabled or not.
+harness9's Sandbox backends isolate **macOS desktop** bash execution. They are not the default path for the public Go SDK or `harness9-server`.
+
+| Entry point | Built-in bash |
+|---|---|
+| Public Go SDK (`WithDefaultTools`) | Local process. The SDK has no sandbox option. |
+| `harness9-server` | Local process. The server registers the same unsandboxed tools. |
+| macOS desktop, sandbox setting unset | Docker, unless `SANDBOX_ENABLED=false` (then local). |
+| macOS desktop, Seatbelt selected | `sandbox-exec`. |
+
+When the desktop Docker backend is active, bash runs inside a container with capability dropping and resource quotas. The tool interface stays the same.
+
+This is not a security guarantee for SDK or server embeddings. Callers must constrain tools and the work directory themselves.
 
 ---
 
 ## Why do we need Sandbox?
 
-By default, harness9's tools (bash, read_file, etc.) execute directly in the host process, without container-level isolation. This is safe enough for local development, but stronger isolation is needed in the following scenarios:
+On the public SDK and `harness9-server`, tools (bash, read_file, etc.) execute directly in the host process, without container-level isolation. The desktop app can add stronger isolation when:
 
 - The Agent executes untrusted code or scripts
 - Multiple users share the same machine
-- Production deployments that need resource quota protection
+- A local workspace needs resource quotas
 
 ---
 
 ## Quick Start
 
+Sandbox applies to the macOS desktop app (`internal/appservice` → `internal/engine`). Starting `harness9-server` does not enable Docker or Seatbelt.
+
 ```bash
 # 1. Confirm Docker is running
 docker info
 
-# 2. Enable Sandbox in .env
-echo "SANDBOX_ENABLED=true" >> .env
+# 2. Leave SANDBOX_ENABLED unset (enabled unless explicitly "false")
+#    SANDBOX_ENABLED=false runs desktop bash locally.
 
-# 3. Start the desktop app (or harness9-server)
+# 3. Start the desktop app
 cd desktop && wails build && open build/bin/harness9.app
 ```
 
-Once enabled, the desktop app shows a SandboxBadge (running / starting / failed).
+Once a desktop sandbox is active, the app shows a SandboxBadge (running / starting / failed).
 
 ---
 
@@ -58,7 +71,7 @@ type Environment interface {
 ```
 
 Two implementations:
-- **LocalEnvironment**: process-level, used by default when `SANDBOX_ENABLED=false`, behavior is fully identical to before Sandbox was introduced
+- **LocalEnvironment**: process-level. Used when `SANDBOX_ENABLED=false`, and always used by the public SDK and `harness9-server`. Behavior matches the unsandboxed path.
 - **DockerEnvironment**: container-level, `bash` commands are routed into the container via `docker exec`, file I/O is shared with the container via bind mount
 
 ### Tool Routing
@@ -156,7 +169,7 @@ Two policy tiers:
 env := sandbox.NewSeatbeltEnvironment(workDir, sandbox.SeatbeltWorkspaceWrite)
 ```
 
-The positioning is a behavior guardrail, not an adversarial security boundary (same wording as `SANDBOX_BLOCKED_HOSTS`); use the Docker backend where hard isolation is required. The desktop client (harness9 Desktop) defaults to this backend and can switch in its settings dialog. See [Desktop App](/docs/desktop-app).
+The positioning is a behavior guardrail, not an adversarial security boundary (same wording as `SANDBOX_BLOCKED_HOSTS`); use the Docker backend where hard isolation is required. The desktop client uses Seatbelt only when that backend is selected in settings. An unset sandbox setting follows the Docker path. See [Desktop App](desktop-app.md).
 
 ---
 
@@ -164,7 +177,7 @@ The positioning is a behavior guardrail, not an adversarial security boundary (s
 
 | Environment Variable | Default | Description |
 |---------|--------|------|
-| `SANDBOX_ENABLED` | `false` | Whether to enable Docker Sandbox |
+| `SANDBOX_ENABLED` | enabled unless set to `false` | Whether the desktop Docker backend may start. Does not sandbox the public SDK or `harness9-server`. |
 | `SANDBOX_IMAGE` | `ubuntu:22.04` | Container image |
 | `SANDBOX_CPUS` | `1.0` | CPU limit (docker --cpus) |
 | `SANDBOX_MEMORY` | `512m` | Memory limit (docker --memory) |
