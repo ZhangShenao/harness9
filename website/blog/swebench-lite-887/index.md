@@ -7,6 +7,8 @@ summary: "harness9 completed the full SWE-bench Lite 300 instances with the open
 
 # 88.7% on the Full SWE-bench Lite 300: A harness9 Technical Report
 
+> Self-evaluated 88.7% (266/300, kimi-k3, strict pass@1; artifacts public in [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913); official submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) under review). This is not an official leaderboard result.
+
 ## About harness9
 
 harness9 is a Local-First, lightweight, feature-complete, production-ready Agent framework for Go.

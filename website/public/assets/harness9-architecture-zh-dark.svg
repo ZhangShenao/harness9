@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1180" viewBox="0 0 1680 1180" role="img" aria-label="harness9 项目架构">
+  <title>harness9 项目架构</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#10192C"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#C4B5FD"/>
+    </linearGradient>
+    <filter id="soft" x="-8%" y="-8%" width="116%" height="116%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="1680" height="1180" fill="url(#bg)"/>
+
+<text x="48" y="52" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="32" font-weight="700" fill="#E8EEF7">harness9 项目架构</text>
+<text x="48" y="82" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="16" fill="#9AA8BD">三种使用入口  ·  公开 Go SDK 边界  ·  核心引擎与运行时组件  ·  执行环境与隔离边界</text>
+<rect x="48" y="108" width="512" height="8" rx="4" fill="#60A5FA"/>
+<text x="48" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#60A5FA">入口 1 · 主推</text>
+<rect x="584" y="108" width="512" height="8" rx="4" fill="#2DD4BF"/>
+<text x="584" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2DD4BF">入口 2</text>
+<rect x="1120" y="108" width="512" height="8" rx="4" fill="#C4B5FD"/>
+<text x="1120" y="140" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#C4B5FD">入口 3</text>
+<rect x="48" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="66" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#60A5FA">公开 Go SDK</text>
+<text x="66" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">github.com/ZhangShenao/harness9/v2</text>
+<text x="66" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">嵌入自有 Go 服务，只导入根包</text>
+<text x="66" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">无会话持久化选项，无工具授权选项</text>
+<text x="66" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">历史消息由调用方通过 history 传入</text>
+<rect x="584" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#2DD4BF" stroke-width="1.5"/>
+<text x="602" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#2DD4BF">harness9-server</text>
+<text x="602" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">HTTP / SSE 服务 + Web 控制台 (web/)</text>
+<text x="602" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">POST /runs · GET /runs/{id}/events</text>
+<text x="602" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">POST /runs/{id}/cancel</text>
+<text x="602" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">内置工具在本地进程执行</text>
+<rect x="1120" y="156" width="512" height="148" rx="16" fill="#141E33" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="186" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#C4B5FD">macOS 桌面端</text>
+<text x="1138" y="210" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Wails + React 工作台 (desktop/)</text>
+<text x="1138" y="230" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">会话 · 流式对话 · 审批 · Plan/Diff</text>
+<text x="1138" y="250" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/appservice → internal/engine</text>
+<text x="1138" y="270" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">未指定沙箱时 bash 走 Docker</text>
+<line x1="304" y1="304" x2="304" y2="332" stroke="#60A5FA" stroke-width="2"/><polygon points="299,324 309,324 304,332" fill="#60A5FA"/>
+<line x1="840" y1="304" x2="840" y2="332" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,324 845,324 840,332" fill="#2DD4BF"/>
+<line x1="1376" y1="304" x2="1376" y2="332" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,324 1381,324 1376,332" fill="#C4B5FD"/>
+<rect x="48" y="336" width="512" height="140" rx="16" fill="#132744" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="66" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">公开根包 package harness9</text>
+<text x="66" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Agent · New / Run / RunStream</text>
+<text x="66" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Provider · Tool · NewFuncTool</text>
+<text x="66" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">DefaultTools · Option · 9 种 Event</text>
+<text x="66" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal 包不对 SDK 公开</text>
+<rect x="584" y="336" width="512" height="140" rx="16" fill="#0F2C2C" stroke="#2DD4BF" stroke-width="1.5"/>
+<text x="602" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">HTTP / SSE 传输层</text>
+<text x="602" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/httpapi · internal/runs</text>
+<text x="602" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">runs.Manager 分配 seq_id</text>
+<text x="602" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">SSE 去重与 Last-Event-ID 续传</text>
+<text x="602" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">共享 internal/agentengine</text>
+<rect x="1120" y="336" width="512" height="140" rx="16" fill="#241B3D" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="366" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">桌面应用服务</text>
+<text x="1138" y="390" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/appservice</text>
+<text x="1138" y="410" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">会话管理与运行时组装</text>
+<text x="1138" y="430" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">直接使用 internal 包</text>
+<text x="1138" y="450" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">注入桌面端扩展</text>
+<line x1="304" y1="476" x2="304" y2="504" stroke="#60A5FA" stroke-width="2"/><polygon points="299,496 309,496 304,504" fill="#60A5FA"/>
+<line x1="840" y1="476" x2="840" y2="504" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,496 845,496 840,504" fill="#2DD4BF"/>
+<line x1="1376" y1="476" x2="1376" y2="504" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,496 1381,496 1376,504" fill="#C4B5FD"/>
+<rect x="48" y="508" width="1048" height="150" rx="16" fill="#141E33" stroke="#60A5FA" stroke-width="1.5"/>
+<text x="68" y="540" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">事件驱动 Agent 引擎  internal/agentengine</text>
+<text x="68" y="564" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">公开 SDK 与 harness9-server 共用</text>
+<rect x="68" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="80" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">显式 ReAct 循环</text>
+<text x="80" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">默认最多 50 轮</text>
+<rect x="324" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="336" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">并发工具执行</text>
+<text x="336" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">同一轮默认最多 4 个</text>
+<rect x="580" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="592" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">Context 取消传播</text>
+<text x="592" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">取消信号传到工具</text>
+<rect x="836" y="580" width="244" height="58" rx="12" fill="#1C2A44" stroke="#2A3A55"/>
+<text x="848" y="604" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#E8EEF7">超时与错误回传</text>
+<text x="848" y="624" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" fill="#9AA8BD">工具错误作为观察结果</text>
+<rect x="1120" y="508" width="512" height="150" rx="16" fill="#241B3D" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="538" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#C4B5FD">桌面端 Agent 引擎</text>
+<text x="1138" y="562" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/engine</text>
+<text x="1138" y="582" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">ReAct 循环 · 阻塞 / 流式双模式</text>
+<text x="1138" y="602" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Hooks · 权限 · 会话历史与上下文压缩</text>
+<text x="1138" y="622" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">供桌面端、SWE-bench 与 Eval 使用</text>
+<line x1="304" y1="658" x2="304" y2="686" stroke="#60A5FA" stroke-width="2"/><polygon points="299,678 309,678 304,686" fill="#60A5FA"/>
+<line x1="840" y1="658" x2="840" y2="686" stroke="#2DD4BF" stroke-width="2"/><polygon points="835,678 845,678 840,686" fill="#2DD4BF"/>
+<line x1="1376" y1="658" x2="1376" y2="686" stroke="#C4B5FD" stroke-width="2"/><polygon points="1371,678 1381,678 1376,686" fill="#C4B5FD"/>
+<rect x="48" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#2A3A55" stroke-width="1.5"/>
+<text x="66" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">Provider 适配层</text>
+<text x="66" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/provider · internal/modelprovider</text>
+<text x="66" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">OpenAI 兼容 · Anthropic</text>
+<text x="66" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">OrcaRouter · Nodecode · Atlara · Kunavo</text>
+<text x="66" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">自定义 Provider</text>
+<rect x="584" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#2A3A55" stroke-width="1.5"/>
+<text x="602" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">内置工具与注册表</text>
+<text x="602" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">internal/tools</text>
+<text x="602" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">read_file · write_file · edit_file · bash</text>
+<text x="602" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">web_fetch · web_search · 自定义工具</text>
+<text x="602" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">DefaultTools 返回本地执行工具</text>
+<rect x="1120" y="690" width="512" height="140" rx="16" fill="#141E33" stroke="#C4B5FD" stroke-width="1.5"/>
+<text x="1138" y="720" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#E8EEF7">完整运行时扩展</text>
+<text x="1138" y="744" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">MCP · SQLite 会话 · 长期记忆</text>
+<text x="1138" y="764" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">Plan / Offload · OpenTelemetry</text>
+<text x="1138" y="784" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">运行时扩展，SDK 未逐步开放</text>
+<text x="1138" y="804" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#9AA8BD">当前公开 SDK 未提供对应 Option</text>
+<text x="48" y="868" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="16" font-weight="700" fill="#E8EEF7">执行环境与隔离边界</text>
+<rect x="48" y="888" width="1048" height="150" rx="16" fill="#2A2410" stroke="#FBBF24" stroke-width="1.6"/>
+<text x="68" y="922" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#FBBF24">公开 SDK（WithDefaultTools）与 harness9-server</text>
+<text x="68" y="952" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">内置工具（包括 bash）在本地进程执行。</text>
+<text x="68" y="976" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">公开 SDK 没有沙箱选项；server 注册的是同一套未注入沙箱的工具。</text>
+<text x="68" y="1000" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">这不是安全保证。调用方需要自己约束工具与工作目录。</text>
+<rect x="1120" y="888" width="512" height="150" rx="16" fill="#0F2A22" stroke="#34D399" stroke-width="1.6"/>
+<text x="1140" y="922" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="700" fill="#34D399">macOS 桌面端</text>
+<text x="1140" y="952" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">未指定沙箱：bash 走 Docker。</text>
+<text x="1140" y="976" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">SANDBOX_ENABLED=false：bash 在本地执行。</text>
+<text x="1140" y="1000" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">选中 Seatbelt：走 sandbox-exec。</text>
+<text x="48" y="1070" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">依据当前源码与 README 绘制  ·  公开模块 github.com/ZhangShenao/harness9/v2  ·  实线箭头表示调用方向</text>
+<text x="48" y="1094" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">SWE-bench Lite 88.7% 为自评结果，不是官方榜单成绩。</text>
+</svg>

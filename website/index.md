@@ -3,20 +3,23 @@ layout: home
 
 hero:
   name: "harness9"
-  text: "A lightweight Go Agent Harness framework"
-  tagline: Feature-complete and production-ready, with minimal abstractions and code that stays out of your way.
+  text: "Embed a local-first Agent runtime in Go"
+  tagline: Start with the public SDK — go get github.com/ZhangShenao/harness9/v2. Desktop and HTTP/SSE are the other two entry points.
   image:
-    src: ''
-    alt: 'harness9 desktop workspace'
+    src: /assets/harness9-banner-dark.png
+    alt: harness9
   actions:
     - theme: brand
       text: Quick Start →
       link: /docs/quick-start
     - theme: alt
       text: Read the Docs
-      link: /docs/desktop-app
+      link: /docs/quick-start
 
 features:
+  - icon: 📦
+    title: Public Go SDK
+    details: Import github.com/ZhangShenao/harness9/v2. Built-in tools, including bash, run locally. The v2.1.4 SDK has no session-persistence option and no tool-authorization option; pass earlier messages via history.
   - icon: 🎯
     title: Simple
     details: Minimal abstraction layers, straightforward and readable code, and very few direct dependencies. Adopting harness9 doesn't mean buying into a complex conceptual system.
@@ -28,13 +31,13 @@ features:
     details: Error recovery, context management, timeout control, concurrent tool execution, and Path Traversal protection — not just a demo.
   - icon: 💻
     title: macOS Desktop App
-    details: Wails + React workspace with sessions, streaming chat, approval dialogs, Plan/Diff review, and a native Seatbelt sandbox.
+    details: Wails + React workspace with sessions, streaming chat, approval dialogs, Plan/Diff review, and Seatbelt when that backend is selected. An unset sandbox setting routes bash through Docker.
   - icon: 🌐
     title: Web / SSE Console
-    details: A standard HTTP/SSE web client with sequence dedup, rAF batching, reconnect, and a live execution timeline.
+    details: A standard HTTP/SSE web client with sequence dedup, rAF batching, reconnect, and a live execution timeline. harness9-server runs built-in tools locally.
   - icon: 🧠
     title: Context Engineering
-    details: LLM-based summarization compaction, SQLite session persistence, and automatic triggering at an 80% threshold — long conversations never lose their semantics.
+    details: LLM-based summarization compaction, SQLite session persistence on the desktop runtime, and automatic triggering at an 80% threshold.
   - icon: 🗃️
     title: Long-Term Memory
     details: Cross-session Long-Term Memory backed by SQLite + FTS5, with a MEMORY.md materialized view injected in real time. Triggered three ways — explicit tools, pre-compaction extraction, and nudges — with zero new dependencies.
@@ -51,18 +54,19 @@ features:
 
 ## Architecture Overview
 
-```mermaid
-flowchart LR
-  Client[Desktop App / Web Console] --> Runtime[harness9-server / appservice]
-  Runtime --> Engine[engine / agentengine]
-  Engine --> Provider[Provider]
-  Engine --> Tools[Tools / Sandbox / MCP]
-  Engine --> Memory[Memory / LTM / Planning]
-```
+![harness9 architecture](/assets/harness9-architecture-dark.png)
+
+The public SDK and `harness9-server` share `internal/agentengine` and run built-in tools locally. The macOS desktop app uses `internal/appservice` and `internal/engine`.
 
 ---
 
 ## Quick Start
+
+### Embed the Go SDK
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
 
 ### Build the desktop app
 
@@ -93,3 +97,5 @@ cd web && npm install && npm run dev
 ```
 
 > For more configuration options, see the [Quick Start Guide](/docs/quick-start).
+
+Self-evaluated 88.7% (266/300, kimi-k3, strict pass@1; artifacts public in [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913); official submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) under review).

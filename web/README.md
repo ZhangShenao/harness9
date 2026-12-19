@@ -2,6 +2,8 @@
 
 标准前后端分离的 Agent 客户端：React 18 + TypeScript + Vite。
 
+`harness9-server` 与公开 Go SDK 共用 `internal/agentengine`。内置工具（包括 bash）在本地进程执行；服务没有 Docker / Seatbelt 沙箱选项。
+
 ## 开发
 
 ```bash

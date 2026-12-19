@@ -1,6 +1,6 @@
 # Agent Loop 核心实现原理
 
-> 2026-12 更新：本文描述桌面工作台、SWE-bench 与 Eval 使用的 `internal/engine`。前后端分离链路使用新的 `internal/agentengine` + 标准 `AgentEvent` + HTTP/SSE，事件模型、seq 回放与终态保证见 [SSE 协议设计](sse-protocol.md)。两套引擎共享 Provider / Tool 生态，但事件契约不同。
+> 2026-12 更新：本文描述桌面工作台、SWE-bench 与 Eval 使用的 `internal/engine`。公开 Go SDK 与 `harness9-server` 使用 `internal/agentengine` + 标准 `AgentEvent` + HTTP/SSE，事件模型、seq 回放与终态保证见 [SSE 协议设计](sse-protocol.md)。两套引擎共享 Provider / Tool 生态，但事件契约不同。嵌入请从 `go get github.com/ZhangShenao/harness9/v2` 开始。
 
 ## 1. 架构总览
 

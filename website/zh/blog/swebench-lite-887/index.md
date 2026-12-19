@@ -7,6 +7,8 @@ summary: "harness9 搭配开放权重模型 moonshotai/kimi-k3 全量跑完 SWE-
 
 # 全量 300 例 88.7%：harness9 打榜 SWE-bench Lite 技术报告
 
+> 自评 88.7%（266/300，kimi-k3，严格 pass@1，产物公开在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。这不是官方榜单成绩。
+
 ## 关于 harness9
 
 harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。

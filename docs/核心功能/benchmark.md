@@ -39,7 +39,7 @@ harness9 当前针对 **SWE-bench Lite** 运行，并支持按 repo 分类抽样
 | Devin | ~14% | 早期 AI 软件工程师 |
 | Claude 3.5 Sonnet | ~49% | Anthropic 官方结果 |
 | OpenHands (CodeAct) | ~26% | 开源框架 |
-| harness9 | TBD | 待跑分 |
+| harness9 + kimi-k3 | 自评 88.7% | 266/300，kimi-k3，严格 pass@1，产物公开在 ZhangShenao/swebench-lite-20260913，官方提交 SWE-bench/experiments#483 审核中。不是官方榜单成绩。 |
 
 ---
 
@@ -457,9 +457,9 @@ cat logs/run_evaluation/harness9-lite-v1/results.json
 
 > **注意**：官方评估器需要拉取每个 Instance 对应的官方 Docker 镜像（约 1–5 GB/镜像），首次运行会耗费大量带宽和磁盘空间（数百 GB）。建议在有足够磁盘的环境中运行，或使用 `--max_workers 1` 串行评估节省资源。
 
-### 4.7 全量运行（与公榜对比）
+### 4.7 全量运行（自评，并与已公开分数对照）
 
-运行全部 300 个 instance，与 SWE-agent、Claude 等系统的公开结果直接对比：
+运行全部 300 个 instance，与 SWE-agent、Claude 等系统的已公开分数对照。这条路径得到的 harness9 分数是自评结果；只有官方 SWE-bench experiments 提交合并后，才能称为官方榜单成绩：
 
 ```bash
 go run ./cmd/swebench \

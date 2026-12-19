@@ -7,6 +7,8 @@ summary: "harness9's Sandbox module unifies LocalEnvironment and DockerEnvironme
 
 # Sandbox: Locking the Agent's Hands and Feet on a Floating Island
 
+> Current entry-point note: the public Go SDK and `harness9-server` run built-in tools, including bash, locally. Only the macOS desktop app (`internal/appservice` → `internal/engine`) routes bash through Docker when the sandbox setting is unset, runs locally when `SANDBOX_ENABLED=false`, or uses Seatbelt when selected. This post describes the Sandbox module itself.
+
 ## About harness9
 
 harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.

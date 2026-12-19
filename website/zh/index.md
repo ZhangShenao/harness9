@@ -3,20 +3,23 @@ layout: home
 
 hero:
   name: "harness9"
-  text: "轻量级 Go Agent Harness 框架"
-  tagline: 功能完备、生产可用。极简抽象，代码直白。
+  text: "把一套本地优先的 Agent 运行时嵌进 Go"
+  tagline: 从公开 SDK 开始 — go get github.com/ZhangShenao/harness9/v2。桌面端和 HTTP/SSE 是另外两种入口。
   image:
-    src: ''
-    alt: 'harness9 desktop workspace'
+    src: /assets/harness9-banner-zh-dark.png
+    alt: harness9
   actions:
     - theme: brand
       text: 快速开始 →
       link: /zh/docs/quick-start
     - theme: alt
       text: 查看文档
-      link: /zh/docs/desktop-app
+      link: /zh/docs/quick-start
 
 features:
+  - icon: 📦
+    title: 公开 Go SDK
+    details: 导入 github.com/ZhangShenao/harness9/v2。内置工具（包括 bash）在本地执行。v2.1.4 的 SDK 没有会话持久化选项，也没有工具授权选项；更早的消息通过 history 传入。
   - icon: 🎯
     title: 简洁
     details: 最小化抽象层，代码直白易读，极少的直接依赖。引入 harness9 不意味着引入一套复杂的概念体系。
@@ -28,13 +31,13 @@ features:
     details: 错误恢复、上下文管理、超时控制、并发工具执行、Path Traversal 防护，不只是 demo。
   - icon: 💻
     title: macOS 桌面客户端
-    details: Wails + React 工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查与 Seatbelt 原生沙箱。
+    details: Wails + React 工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查。选中 Seatbelt 时走原生沙箱；沙箱设置未指定时 bash 走 Docker。
   - icon: 🌐
     title: Web / SSE 控制台
-    details: 标准 HTTP/SSE 协议驱动的 Web 客户端，支持 seq 去重、rAF 合批、断线续传与执行过程可视化。
+    details: 标准 HTTP/SSE 协议驱动的 Web 客户端，支持 seq 去重、rAF 合批、断线续传与执行过程可视化。harness9-server 的内置工具在本地执行。
   - icon: 🧠
     title: Context Engineering
-    details: LLM 摘要压缩、SQLite 会话持久化、80% 阈值自动触发，长对话不丢语义。
+    details: LLM 摘要压缩、桌面运行时的 SQLite 会话持久化、80% 阈值自动触发。
   - icon: 🗃️
     title: Long-Term Memory
     details: 跨会话长期记忆，SQLite + FTS5 持久化，MEMORY.md 物化视图实时注入，显式工具 / 压缩前提取 / nudge 三路触发，零新增依赖。
@@ -51,18 +54,19 @@ features:
 
 ## 架构总览
 
-```mermaid
-flowchart LR
-  Client[桌面端 / Web 控制台] --> Runtime[harness9-server / appservice]
-  Runtime --> Engine[engine / agentengine]
-  Engine --> Provider[Provider]
-  Engine --> Tools[Tools / Sandbox / MCP]
-  Engine --> Memory[Memory / LTM / Planning]
-```
+![harness9 项目架构](/assets/harness9-architecture-zh-dark.png)
+
+公开 SDK 与 `harness9-server` 共用 `internal/agentengine`，内置工具在本地执行。macOS 桌面端走 `internal/appservice` 与 `internal/engine`。
 
 ---
 
 ## 快速开始
+
+### 嵌入 Go SDK
+
+```bash
+go get github.com/ZhangShenao/harness9/v2
+```
 
 ### 构建桌面客户端
 
@@ -93,3 +97,5 @@ cd web && npm install && npm run dev
 ```
 
 > 更多配置选项见 [快速启动指南](/zh/docs/quick-start)。
+
+自评 88.7%（266/300，kimi-k3，严格 pass@1，产物公开在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。
