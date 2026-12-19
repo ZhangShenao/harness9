@@ -65,7 +65,7 @@ func renderSVG(repo string, points []dailyPoint) string {
   <path class="area" d="%s"/>
   <path class="line" d="%s"/>
   %s
-  <text class="footer" x="%d" y="%d" text-anchor="end">自动生成 · %s</text>
+  <text class="footer" x="%d" y="%d" text-anchor="end">Generated · %s</text>
 </svg>`,
 		svgWidth, svgHeight, svgWidth, svgHeight,
 		svgWidth, svgHeight,

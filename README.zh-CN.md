@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-banner-zh-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-banner-zh.png">
-    <img alt="harness9 — 把一套本地优先的 Agent 运行时嵌进 Go 服务" src="docs/assets/harness9-banner-zh.png" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-banner.png">
+    <img alt="harness9 — 把一套本地优先的 Agent 运行时嵌进 Go 服务" src="docs/assets/harness9-banner.png" width="100%">
   </picture>
 </p>
 
@@ -182,9 +182,9 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-architecture-zh-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-architecture-zh.png">
-    <img alt="harness9 架构：公开 Go SDK、harness9-server 与 macOS 桌面端" src="docs/assets/harness9-architecture-zh.png" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-architecture-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-architecture.png">
+    <img alt="harness9 架构：公开 Go SDK、harness9-server 与 macOS 桌面端" src="docs/assets/harness9-architecture.png" width="100%">
   </picture>
 </p>
 

@@ -6,7 +6,7 @@ hero:
   text: "把一套本地优先的 Agent 运行时嵌进 Go"
   tagline: 从公开 SDK 开始 — go get github.com/ZhangShenao/harness9/v2。桌面端和 HTTP/SSE 是另外两种入口。
   image:
-    src: /assets/harness9-banner-zh-dark.png
+    src: /assets/harness9-banner-dark.png
     alt: harness9
   actions:
     - theme: brand
@@ -54,7 +54,7 @@ features:
 
 ## 架构总览
 
-![harness9 项目架构](/assets/harness9-architecture-zh-dark.png)
+![harness9 项目架构](/assets/harness9-architecture-dark.png)
 
 公开 SDK 与 `harness9-server` 共用 `internal/agentengine`，内置工具在本地执行。macOS 桌面端走 `internal/appservice` 与 `internal/engine`。
 

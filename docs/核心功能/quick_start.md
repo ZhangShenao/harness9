@@ -12,8 +12,8 @@ v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项�
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-zh-dark.png">
-    <img alt="harness9 项目架构" src="../assets/harness9-architecture-zh.png" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
+    <img alt="harness9 项目架构" src="../assets/harness9-architecture.png" width="100%">
   </picture>
 </p>
 
