@@ -10,7 +10,7 @@ harness9 Desktop is the macOS desktop client of harness9 (phase 1), benchmarked 
 
 ```
 desktop/                            # Nested Go module (Wails desktop app)
-├── go.mod                          # module github.com/harness9/desktop + replace ../
+├── go.mod                          # module github.com/ZhangShenao/harness9/v2/desktop + replace ../
 ├── wails.json                      # Wails project config (product name/version/frontend build)
 ├── main.go                         # Entry: Wails runtime assembly + log redirection
 ├── app.go                          # Binding layer: appservice → frontend methods + event bridge
@@ -61,7 +61,7 @@ Codex's product line (CLI / IDE extension / macOS app) shares one Rust core, wit
 Key decisions:
 
 - **`internal/appservice` is the single source of assembly truth.** The old terminal entry's assembly sequence (env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine) is parameterized and extracted; the desktop app no longer duplicates entry wiring.
-- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/harness9 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI is untouched.
+- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/ZhangShenao/harness9/v2 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI is untouched.
 - **DTO first.** Every service-layer data structure crossing the boundary is JSON-serializable (`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult`…). The 2026-12 frontend/backend split already shipped as a standalone HTTP/SSE service (see [SSE Protocol Design](sse-protocol.md)); a future JSON-RPC-over-stdio app-server can reuse the same DTOs.
 
 ### sharedStack vs SessionStack

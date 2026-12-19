@@ -34,7 +34,7 @@ macOS 桌面端和 `harness9-server` 是另外两种用法。
 | **macOS 桌面端** | 本地工作台：会话、对话、审批、Plan/Diff | [v2.1.4 Apple Silicon 应用](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
 | **`harness9-server`** | 任意 Web 客户端，走 HTTP/SSE | [v2.1.4 Linux 与 macOS 二进制](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
 
-**目录：** [为什么选择 harness9？](#为什么选择-harness9) · [快速开始](#快速开始) · [架构总览](#架构总览) · [核心特性](#核心特性) · [SWE-bench](#swe-bench-benchmark) · [文档](#文档)
+**目录：** [为什么选择 harness9？](#为什么选择-harness9) · [快速开始](#快速开始) · [架构总览](#架构总览) · [核心特性](#核心特性) · [生态](#生态) · [SWE-bench](#swe-bench-benchmark) · [文档](#文档)
 
 ---
 
@@ -54,6 +54,14 @@ v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项�
 ---
 
 ## 快速开始
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-developer-flow-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-developer-flow.png">
+    <img alt="harness9 developer flow: install, configure, run, and extend" src="docs/assets/harness9-developer-flow.png" width="100%">
+  </picture>
+</p>
 
 ### Go SDK（直接嵌入你的 Go 服务）
 
@@ -138,7 +146,7 @@ v2.1.4 没有 Intel Mac 的桌面应用。Intel Mac 可用上面的 server 包�
 
 ### 桌面客户端（macOS）
 
-预编译的 Apple Silicon 应用见上一节。从源码构建原生客户端（会话管理、流式对话、人类审批、Plan/Diff 审查、Seatbelt 原生沙箱）：
+预编译的 Apple Silicon 应用见上一节。从源码构建原生客户端（会话管理、流式对话、人类审批、Plan/Diff 审查）。沙箱设置未指定时 bash 走 Docker；`SANDBOX_ENABLED=false` 时 bash 在本地执行；选中 Seatbelt 后端时走 `sandbox-exec`：
 
 ```bash
 # 配置 API Key（也可放在项目目录的 .env）
@@ -206,7 +214,7 @@ flowchart LR
 
 以下每项特性均链接到[官网](https://zhangshenao.github.io/harness9/zh/)上的完整技术方案。
 
-- **[macOS 桌面客户端](https://zhangshenao.github.io/harness9/zh/docs/desktop-app)** —— Wails + React 工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查与 Seatbelt 原生沙箱。
+- **[macOS 桌面客户端](https://zhangshenao.github.io/harness9/zh/docs/desktop-app)** —— Wails + React 工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查。沙箱设置未指定时 bash 走 Docker；`SANDBOX_ENABLED=false` 时 bash 在本地执行；选中 Seatbelt 后端时走 `sandbox-exec`。
 - **[Web / SSE 控制台](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)** —— 标准 HTTP/SSE 协议驱动的 Web 客户端，支持断线续传与执行过程可视化。
 - **[Context Engineering](https://zhangshenao.github.io/harness9/zh/docs/context-engineering)** —— SQLite 会话持久化，80% 阈值自动触发 LLM 摘要压缩。
 - **[Long-Term Memory](https://zhangshenao.github.io/harness9/zh/docs/long-term-memory)** —— 跨会话记忆持久化到 SQLite + FTS5，MEMORY.md 物化视图实时注入 System Prompt。
@@ -231,7 +239,7 @@ flowchart LR
 
 | 模块 | 说明 |
 |---|---|
-| **Desktop** | macOS 桌面工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查、Seatbelt 沙箱；内置 SSE 控制台 |
+| **Desktop** | macOS 桌面工作台：会话管理、流式对话、审批弹窗、Plan/Diff 审查；内置 SSE 控制台。沙箱设置未指定时 bash 走 Docker；`SANDBOX_ENABLED=false` 时 bash 在本地执行；选中后走 Seatbelt。 |
 | **Web / SSE** | React + TypeScript 控制台：EventSource 订阅、seq 去重、rAF 合批、断线续传、执行过程时间线 |
 | **Engine** | 标准 ReAct 主循环，阻塞 + 流式双模式，事件流（Token 更新、压缩、工具结果、思维增量） |
 | **Hooks** | 工具拦截器：HookRegistry（洋葱模型）+ OffloadHook + FilePlanWriter + DangerHook |
@@ -276,6 +284,25 @@ flowchart LR
 
 ---
 
+## 生态
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-ecosystem-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-ecosystem.png">
+    <img alt="harness9 ecosystem: provider integrations, AUR packaging, self-evaluation, and listings" src="docs/assets/harness9-ecosystem.png" width="100%">
+  </picture>
+</p>
+
+与 harness9 有关的已核实关系收集在 [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md)。它们不是合作名单，也不是生产采用。
+
+- **Provider 集成**随本仓库发布：OpenAI、Anthropic、OpenRouter、[OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115)（维护者 PR）、[Nodecode](https://github.com/ZhangShenao/harness9/pull/127)（贡献者披露与 Foresight Labs 有所属关系）、[Atlara](https://github.com/ZhangShenao/harness9/pull/128)（贡献者披露在 Atlara 工作）、[Kunavo](https://github.com/ZhangShenao/harness9/pull/130)（贡献者披露运营 Kunavo）。
+- **打包**：AUR 上的 [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) 目前打包 v2.0.0 的 Linux CLI 二进制。打包不等于嵌入 SDK。见 [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154)。
+- **外部 SDK 嵌入**：GitHub 代码搜索和 [pkg.go.dev](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2?tab=importedby) 没有发现导入 `github.com/ZhangShenao/harness9/v2` 的外部项目。
+- **采用者**：[ADOPTERS.zh-CN.md](ADOPTERS.zh-CN.md) 目前只记录了项目自己的 SWE-bench 自评。
+
+---
+
 ## SWE-bench Benchmark
 
 自评 **88.7%**（266/300，kimi-k3，严格 pass@1，产物公开在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。
@@ -299,7 +326,11 @@ flowchart LR
 | [快速启动](https://zhangshenao.github.io/harness9/zh/docs/quick-start) | SDK、桌面端、服务、Provider、常见问题 |
 | [示例](examples/README.zh-CN.md) | 可运行的 SDK 程序 |
 | [Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox) | 哪个入口会给 bash 加沙箱 |
-| [贡献指南](CONTRIBUTING.md) | 环境、DCO、Pull Request |
+| [贡献指南](CONTRIBUTING.zh-CN.md) | 环境、DCO、Pull Request |
+| [生态](ECOSYSTEM.zh-CN.md) | Provider 集成、打包、目录收录 |
+| [采用者](ADOPTERS.zh-CN.md) | 已记录的生产、内部或评估用途 |
+| [安全](SECURITY.zh-CN.md) | 漏洞报告与沙箱边界 |
+| [路线图](ROADMAP.zh-CN.md) | 公开里程碑 |
 
 ---
 

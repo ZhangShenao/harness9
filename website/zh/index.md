@@ -60,6 +60,22 @@ features:
 
 ---
 
+## 开发者路径
+
+![harness9 developer flow](/assets/harness9-developer-flow-dark.png)
+
+安装公开 SDK，配置 Provider Key，运行 `agent.Run` 或 `RunStream`，再用自定义工具和示例程序扩展。v2.1.4 的 SDK 没有会话持久化选项，也没有工具授权选项。
+
+## 生态
+
+![harness9 ecosystem](/assets/harness9-ecosystem-dark.png)
+
+本仓库中的 Provider 适配器包括 OpenAI、Anthropic、OpenRouter、OrcaRouter、Nodecode、Atlara 和 Kunavo。这些是把模型 API 接入 harness9 的集成。Nodecode、Atlara 与 Kunavo 的贡献者披露了与对应 Provider 的所属关系。OrcaRouter 支持由维护者接入；没有找到单独的公开合作证据。
+
+AUR 软件包 [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) 目前打包 v2.0.0 的 Linux CLI 二进制。打包不等于嵌入 SDK。GitHub 代码搜索和 pkg.go.dev 没有发现导入该公开 Go 模块的外部项目。awesome-list 提及属于收录，不是采用者。
+
+详见 [ECOSYSTEM.zh-CN.md](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.zh-CN.md) 与 [ADOPTERS.zh-CN.md](https://github.com/ZhangShenao/harness9/blob/master/ADOPTERS.zh-CN.md)。
+
 ## 快速开始
 
 ### 嵌入 Go SDK

@@ -10,7 +10,7 @@ harness9 Desktop 是 harness9 的 macOS 桌面客户端（一期），对标 Ope
 
 ```
 desktop/                            # 嵌套 Go 模块（Wails 桌面端）
-├── go.mod                          # module github.com/harness9/desktop + replace ../
+├── go.mod                          # module github.com/ZhangShenao/harness9/v2/desktop + replace ../
 ├── wails.json                      # Wails 工程配置（产品名/版本/前端构建命令）
 ├── main.go                         # 入口：Wails 运行时装配 + 日志重定向
 ├── app.go                          # 绑定层：appservice → 前端方法 + 事件桥
@@ -61,7 +61,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 关键取舍：
 
 - **`internal/appservice` 是唯一的装配事实源**。旧终端入口的装配序列（env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine）被参数化抽取，桌面端不再复制入口装配代码。
-- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/harness9 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 零感知。
+- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/ZhangShenao/harness9/v2 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 零感知。
 - **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等）。本次前后端分离已以 HTTP/SSE 独立服务落地（见 [SSE 协议设计](sse-protocol.md)）；如未来需要 JSON-RPC over stdio 的 app-server，这些 DTO 仍可直接复用。
 
 ### sharedStack 与 SessionStack

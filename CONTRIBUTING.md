@@ -1,11 +1,24 @@
 # Contributing to harness9
 
+English | [简体中文](CONTRIBUTING.zh-CN.md)
+
 Thank you for your interest in contributing to **harness9**! We welcome contributors from all backgrounds and organizations—whether you are fixing a bug, adding a new LLM provider, improving documentation, expanding the evaluation dataset, or proposing architectural changes.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-developer-flow-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-developer-flow.png">
+    <img alt="harness9 developer flow: install, configure, run, and extend" src="docs/assets/harness9-developer-flow.png" width="100%">
+  </picture>
+</p>
+
+Start from the public Go SDK (`go get github.com/ZhangShenao/harness9/v2`), then read the [Quick Start](https://zhangshenao.github.io/harness9/docs/quick-start), [examples](examples/README.md), and [ecosystem notes](ECOSYSTEM.md). The v2.1.4 SDK has no session-persistence option and no tool-authorization option. Built-in tools, including bash, run locally.
 
 ## Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
 - [Development Setup](#development-setup)
+- [Documentation Map](#documentation-map)
 - [Finding Something to Work On](#finding-something-to-work-on)
 - [Pull Request Workflow](#pull-request-workflow)
 - [Developer Certificate of Origin (DCO)](#developer-certificate-of-origin-dco)
@@ -40,6 +53,21 @@ go test -race ./...
 # Run hermetic evaluation suite (no API key required)
 HARNESS9_EVAL_HERMETIC=1 go test ./internal/evals/... ./internal/evals/dataset/... -v -count=1
 ```
+
+## Documentation Map
+
+| Doc | Audience |
+|---|---|
+| [README.md](README.md) | Project introduction and install paths |
+| [Quick Start](https://zhangshenao.github.io/harness9/docs/quick-start) | First SDK, desktop, or server run |
+| [examples/README.md](examples/README.md) | Runnable SDK programs |
+| [AGENTS.md](AGENTS.md) | Repository conventions for humans and coding agents |
+| [ECOSYSTEM.md](ECOSYSTEM.md) | Provider integrations, packaging, and listings |
+| [ADOPTERS.md](ADOPTERS.md) | Production, internal, or evaluation use |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting and sandbox boundaries |
+| [ROADMAP.md](ROADMAP.md) | Public milestones |
+
+When you change `docs/核心功能/`, also update the matching file in `docs/core-features-en/`. Website pages under `website/docs/` are generated from those sources.
 
 ## Finding Something to Work On
 

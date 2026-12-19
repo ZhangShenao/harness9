@@ -1,5 +1,7 @@
 # harness9 Public Roadmap
 
+English | [简体中文](ROADMAP.zh-CN.md)
+
 This roadmap outlines our technical and community milestones as **harness9** evolves from a production-ready Go Agent Harness into a vendor-neutral, community-governed open-source project targeting **Apache Software Foundation (ASF) Incubator** readiness.
 
 We welcome community feedback and contributions on every item below—see [CONTRIBUTING.md](CONTRIBUTING.md) and our [open issues](https://github.com/ZhangShenao/harness9/issues).
@@ -27,7 +29,7 @@ We welcome community feedback and contributions on every item below—see [CONTR
 ## Milestone 3: Community Diversity & ASF Incubator Readiness (Q2 – Q4 2027)
 
 - [ ] **Multi-organization maintainer base**: Grow to 3–5 active module maintainers from distinct organizations
-- [ ] **Public Adopters**: Document 5+ production/research adopters in [ADOPTERS.md](ADOPTERS.md)
+- [ ] **Public Adopters**: Document 5+ production/research adopters in [ADOPTERS.md](ADOPTERS.md). Provider integrations and packaging stay in [ECOSYSTEM.md](ECOSYSTEM.md) and do not count toward this goal.
 - [ ] **IP & Licensing**: Coordinate contributor consent for Apache-2.0 relicensing, full SPDX license headers, and `NOTICE` file generation
 - [ ] **Brand / Trademark**: Complete Podling Name Search (PNS) clearance
 - [ ] **Governance**: Establish open RFC (`HIP`) process and recurring public community syncs
