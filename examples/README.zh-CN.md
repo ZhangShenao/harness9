@@ -1,5 +1,7 @@
 # harness9 SDK 示例
 
+[English](README.md) | 简体中文
+
 这些程序演示如何嵌入公开 Go SDK：
 
 ```bash
@@ -25,4 +27,4 @@ go run ./examples/concurrent-sessions
 go run ./examples/tool-failure
 ```
 
-English: [README.md](README.md)
+另见[快速启动指南](https://zhangshenao.github.io/harness9/zh/docs/quick-start)与[贡献指南](../CONTRIBUTING.zh-CN.md)。

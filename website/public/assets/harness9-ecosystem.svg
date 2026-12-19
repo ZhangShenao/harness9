@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="980" viewBox="0 0 1680 980" role="img" aria-label="harness9 ecosystem">
+  <title>harness9 ecosystem</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5F8FC"/>
+      <stop offset="100%" stop-color="#EAF0F8"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="50%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <filter id="soft" x="-8%" y="-8%" width="116%" height="116%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#94A3B8" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="1680" height="980" fill="url(#bg)"/>
+  <line x1="40" y1="0" x2="40" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="80" y1="0" x2="80" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="120" y1="0" x2="120" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="160" y1="0" x2="160" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="200" y1="0" x2="200" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="240" y1="0" x2="240" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="280" y1="0" x2="280" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="320" y1="0" x2="320" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="360" y1="0" x2="360" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="400" y1="0" x2="400" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="440" y1="0" x2="440" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="480" y1="0" x2="480" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="520" y1="0" x2="520" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="560" y1="0" x2="560" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="640" y1="0" x2="640" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="680" y1="0" x2="680" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="720" y1="0" x2="720" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="760" y1="0" x2="760" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="800" y1="0" x2="800" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="840" y1="0" x2="840" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="880" y1="0" x2="880" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="920" y1="0" x2="920" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="960" y1="0" x2="960" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1000" y1="0" x2="1000" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1040" y1="0" x2="1040" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1080" y1="0" x2="1080" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1120" y1="0" x2="1120" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1160" y1="0" x2="1160" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1200" y1="0" x2="1200" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1240" y1="0" x2="1240" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1280" y1="0" x2="1280" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1320" y1="0" x2="1320" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1360" y1="0" x2="1360" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1400" y1="0" x2="1400" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1440" y1="0" x2="1440" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1480" y1="0" x2="1480" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1520" y1="0" x2="1520" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1560" y1="0" x2="1560" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1600" y1="0" x2="1600" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="1640" y1="0" x2="1640" y2="980" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="40" x2="1680" y2="40" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="80" x2="1680" y2="80" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="120" x2="1680" y2="120" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="160" x2="1680" y2="160" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="200" x2="1680" y2="200" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="240" x2="1680" y2="240" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="280" x2="1680" y2="280" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="320" x2="1680" y2="320" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="360" x2="1680" y2="360" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="400" x2="1680" y2="400" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="440" x2="1680" y2="440" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="480" x2="1680" y2="480" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="520" x2="1680" y2="520" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="560" x2="1680" y2="560" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="600" x2="1680" y2="600" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="640" x2="1680" y2="640" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="680" x2="1680" y2="680" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="720" x2="1680" y2="720" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="760" x2="1680" y2="760" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="800" x2="1680" y2="800" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="840" x2="1680" y2="840" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="880" x2="1680" y2="880" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="920" x2="1680" y2="920" stroke="#E4EBF4" stroke-width="1"/><line x1="0" y1="960" x2="1680" y2="960" stroke="#E4EBF4" stroke-width="1"/>
+  <rect x="0" y="0" width="10" height="980" fill="url(#accent)"/>
+
+<text x="48" y="58" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="32" font-weight="700" fill="#0F172A">harness9 ecosystem</text>
+<text x="48" y="90" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="400" fill="#475569">Documented relationships only  ·  provider integrations, packaging, and self-evaluation  ·  not a partner list</text>
+<rect x="560" y="124" width="560" height="150" rx="18" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#soft)"/>
+<text x="840" y="176" text-anchor="middle" font-family="Inter, 'Noto Sans', sans-serif" font-size="28" font-weight="700" fill="#0F172A">harness9</text>
+<text x="840" y="210" text-anchor="middle" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="400" fill="#475569">github.com/ZhangShenao/harness9/v2</text>
+<text x="840" y="238" text-anchor="middle" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">Public Go SDK  ·  harness9-server  ·  macOS desktop</text>
+<text x="48" y="320" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#0F172A">Provider integrations in this repository</text>
+<rect x="48" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="64" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">OpenAI / Anthropic</text>
+<text x="64" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">Built-in adapters</text>
+<rect x="320" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="336" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">OpenRouter</text>
+<text x="336" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">OpenAI-compatible endpoint</text>
+<rect x="592" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="608" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">OrcaRouter</text>
+<text x="608" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">Maintainer PR #115</text>
+<rect x="864" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="880" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">Nodecode</text>
+<text x="880" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">PR #127, affiliated contributor</text>
+<rect x="1136" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="1152" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">Atlara</text>
+<text x="1152" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">PR #128, affiliated contributor</text>
+<rect x="1408" y="344" width="248" height="108" rx="14" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.4"/>
+<text x="1424" y="386" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="700" fill="#0F172A">Kunavo</text>
+<text x="1424" y="416" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="13" font-weight="400" fill="#475569">PR #130, operator contributor</text>
+<text x="48" y="500" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#0F172A">Other documented relationships</text>
+<rect x="48" y="524" width="384" height="168" rx="16" fill="#E6F7F4" stroke="#0F766E" stroke-width="1.6"/>
+<text x="68" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#0F766E">AUR packaging</text>
+<text x="68" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">harness9-bin 2.0.0</text>
+<text x="68" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Packages Linux release binaries</text>
+<text x="68" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Packaging is not SDK embedding</text>
+<rect x="456" y="524" width="384" height="168" rx="16" fill="#FFF6E8" stroke="#B45309" stroke-width="1.6"/>
+<text x="476" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#B45309">Self-evaluation</text>
+<text x="476" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">SWE-bench Lite 88.7%</text>
+<text x="476" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">266/300, kimi-k3, strict pass@1</text>
+<text x="476" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Official submission still under review</text>
+<rect x="864" y="524" width="384" height="168" rx="16" fill="#F1EAFE" stroke="#6D28D9" stroke-width="1.6"/>
+<text x="884" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#6D28D9">Directory listings</text>
+<text x="884" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">Awesome-list mentions</text>
+<text x="884" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Listings are not integrations</text>
+<text x="884" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Not production adopters</text>
+<rect x="1272" y="524" width="384" height="168" rx="16" fill="#E8F8F1" stroke="#047857" stroke-width="1.6"/>
+<text x="1292" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#047857">External SDK use</text>
+<text x="1292" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">No known importers</text>
+<text x="1292" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">pkg.go.dev imported-by is empty</text>
+<text x="1292" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">No external embedder found</text>
+<rect x="48" y="724" width="1584" height="208" rx="16" fill="#FFFFFF" stroke="#D5DEEA" stroke-width="1.5"/>
+<text x="68" y="764" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#0F172A">How to read this diagram</text>
+<text x="68" y="800" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">Provider PRs add model adapters to harness9. They are integrations, not production adoption or formal partnerships.</text>
+<text x="68" y="832" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">Nodecode, Atlara, and Kunavo contributions disclosed an affiliation with those providers.</text>
+<text x="68" y="864" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">OrcaRouter support was added by the harness9 maintainer. No separate public partnership evidence was found.</text>
+<text x="68" y="896" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">ADOPTERS.md currently records only the harness9 SWE-bench self-evaluation.</text>
+</svg>

@@ -34,7 +34,7 @@ The macOS desktop app and `harness9-server` are the other two ways to run it.
 | **macOS desktop** | A local workspace: sessions, chat, approvals, Plan/Diff | [v2.1.4 Apple Silicon app](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
 | **`harness9-server`** | Any web client over HTTP/SSE | [v2.1.4 Linux and macOS binaries](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
 
-**Contents:** [Why harness9?](#why-harness9) · [Quick Start](#quick-start) · [Architecture](#architecture-overview) · [Core Features](#core-features) · [SWE-bench](#swe-bench-benchmark) · [Documentation](#documentation)
+**Contents:** [Why harness9?](#why-harness9) · [Quick Start](#quick-start) · [Architecture](#architecture-overview) · [Core Features](#core-features) · [Ecosystem](#ecosystem) · [SWE-bench](#swe-bench-benchmark) · [Documentation](#documentation)
 
 ---
 
@@ -54,6 +54,14 @@ The public SDK in v2.1.4 has no session-persistence option and no tool-authoriza
 ---
 
 ## Quick Start
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-developer-flow-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-developer-flow.png">
+    <img alt="harness9 developer flow: install, configure, run, and extend" src="docs/assets/harness9-developer-flow.png" width="100%">
+  </picture>
+</p>
 
 ### Go SDK (Embed in Your Go Service)
 
@@ -138,7 +146,7 @@ v2.1.4 has no Intel Mac desktop build. Use the Intel server archive above, or bu
 
 ### Desktop App (macOS)
 
-The prebuilt Apple Silicon app is in the release above. To build the native client from source (sessions, streaming chat, approvals, Plan/Diff review, Seatbelt sandbox):
+The prebuilt Apple Silicon app is in the release above. To build the native client from source (sessions, streaming chat, approvals, Plan/Diff review). An unset sandbox setting routes bash through Docker; `SANDBOX_ENABLED=false` runs bash locally; Seatbelt (`sandbox-exec`) is used when that backend is selected:
 
 ```bash
 # Configure the API key (or put it in the project's .env)
@@ -206,7 +214,7 @@ flowchart LR
 
 Each feature below links to its full technical writeup on the [documentation site](https://zhangshenao.github.io/harness9/).
 
-- **[macOS desktop app](https://zhangshenao.github.io/harness9/docs/desktop-app)** — Wails + React workspace: sessions, streaming chat, approvals, Plan/Diff review, and a native Seatbelt sandbox.
+- **[macOS desktop app](https://zhangshenao.github.io/harness9/docs/desktop-app)** — Wails + React workspace: sessions, streaming chat, approvals, and Plan/Diff review. An unset sandbox setting routes bash through Docker; `SANDBOX_ENABLED=false` runs bash locally; Seatbelt (`sandbox-exec`) is used when that backend is selected.
 - **[Web / SSE console](https://zhangshenao.github.io/harness9/docs/sse-protocol)** — standard HTTP/SSE console with reconnect, sequence dedup, and a live execution timeline.
 - **[Context Engineering](https://zhangshenao.github.io/harness9/docs/context-engineering)** — SQLite-backed session persistence, LLM-summarization compaction at an 80% threshold.
 - **[Long-Term Memory](https://zhangshenao.github.io/harness9/docs/long-term-memory)** — cross-session memory persisted to SQLite + FTS5, MEMORY.md materialized view injected into every prompt.
@@ -231,7 +239,7 @@ Each feature below links to its full technical writeup on the [documentation sit
 
 | Module | Description |
 |---|---|
-| **Desktop** | Native macOS workspace: sessions, streaming chat, approvals, Plan/Diff review, Seatbelt sandbox, and the bundled SSE console. |
+| **Desktop** | Native macOS workspace: sessions, streaming chat, approvals, Plan/Diff review, and the bundled SSE console. An unset sandbox setting routes bash through Docker; `SANDBOX_ENABLED=false` runs bash locally; Seatbelt is used when selected. |
 | **Web / SSE** | React + TypeScript console: EventSource subscription, sequence dedup, rAF batching, reconnect, and execution timeline. |
 | **Engine** | Standard ReAct main loop, blocking + streaming, event stream (token updates, compaction, tool results, thinking deltas). |
 | **Hooks** | Tool interceptors: HookRegistry (onion model) + OffloadHook + FilePlanWriter + DangerHook. |
@@ -276,6 +284,25 @@ Each feature below links to its full technical writeup on the [documentation sit
 
 ---
 
+## Ecosystem
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-ecosystem-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-ecosystem.png">
+    <img alt="harness9 ecosystem: provider integrations, AUR packaging, self-evaluation, and listings" src="docs/assets/harness9-ecosystem.png" width="100%">
+  </picture>
+</p>
+
+Documented relationships around harness9 are collected in [ECOSYSTEM.md](ECOSYSTEM.md). They are not a partner list and not production adoption.
+
+- **Provider integrations** ship in this repository: OpenAI, Anthropic, OpenRouter, [OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115) (maintainer PR), [Nodecode](https://github.com/ZhangShenao/harness9/pull/127) (contributor disclosed a Foresight Labs affiliation), [Atlara](https://github.com/ZhangShenao/harness9/pull/128) (contributor disclosed they work on Atlara), and [Kunavo](https://github.com/ZhangShenao/harness9/pull/130) (contributor disclosed they operate Kunavo).
+- **Packaging**: [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) on the AUR currently packages the v2.0.0 Linux CLI binaries. Packaging is not SDK embedding. See [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154).
+- **External SDK embedding**: GitHub code search and [pkg.go.dev](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2?tab=importedby) did not show an external project importing `github.com/ZhangShenao/harness9/v2`.
+- **Adopters**: [ADOPTERS.md](ADOPTERS.md) currently records only the project's own SWE-bench self-evaluation.
+
+---
+
 ## SWE-bench Benchmark
 
 Self-evaluated **88.7%** (266/300, kimi-k3, strict pass@1; artifacts public in [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913); official submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) under review).
@@ -300,6 +327,10 @@ Full documentation, architecture write-ups, and technical blog posts live on the
 | [Examples](examples/README.md) | Runnable SDK programs |
 | [Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox) | Which entry point sandboxes bash |
 | [Contributing](CONTRIBUTING.md) | Setup, DCO, pull requests |
+| [Ecosystem](ECOSYSTEM.md) | Provider integrations, packaging, listings |
+| [Adopters](ADOPTERS.md) | Documented production, internal, or evaluation use |
+| [Security](SECURITY.md) | Vulnerability reporting and sandbox boundaries |
+| [Roadmap](ROADMAP.md) | Public milestones |
 
 ---
 

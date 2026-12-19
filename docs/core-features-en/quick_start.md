@@ -12,6 +12,13 @@ The v2.1.4 SDK has no session-persistence option and no tool-authorization optio
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-developer-flow-dark.png">
+    <img alt="harness9 developer flow" src="../assets/harness9-developer-flow.png" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
     <img alt="harness9 architecture" src="../assets/harness9-architecture.png" width="100%">
   </picture>
@@ -104,7 +111,7 @@ export LLM_MODEL="openai/gpt-4o"
 
 ### Using OrcaRouter
 
-[OrcaRouter](https://orcarouter.ai) is an OpenAI-compatible model-routing gateway: a single API key grants access to models from many upstream providers (model names keep the provider prefix, e.g. `openai/gpt-4o-mini`, `deepseek/deepseek-chat`):
+[OrcaRouter](https://orcarouter.ai) is an OpenAI-compatible model-routing gateway: a single API key grants access to models from many upstream providers (model names keep the provider prefix, e.g. `openai/gpt-4o-mini`, `deepseek/deepseek-chat`). Support was added by the harness9 maintainer in [PR #115](https://github.com/ZhangShenao/harness9/pull/115). That is a provider integration, not a documented partnership:
 
 ```bash
 export ORCAROUTER_API_KEY="sk-orca-..."
@@ -117,7 +124,7 @@ When both `OPENAI_API_KEY` and `ORCAROUTER_API_KEY` are present, choose explicit
 
 ### Using Nodecode
 
-[Nodecode](https://nodecode.ai/zero-data-retention) is an EU-based, memory-only zero-data-retention OpenAI-compatible inference API by Foresight Labs (see the [Cyber v1 docs](https://nodecode.ai/docs/cyber)):
+[Nodecode](https://nodecode.ai/zero-data-retention) is an EU-based, memory-only zero-data-retention OpenAI-compatible inference API by Foresight Labs (see the [Cyber v1 docs](https://nodecode.ai/docs/cyber)). The adapter was contributed in [PR #127](https://github.com/ZhangShenao/harness9/pull/127); the contributor disclosed an affiliation with Foresight Labs:
 
 ```bash
 export NODECODE_API_KEY="sk-nc-..."
@@ -130,7 +137,7 @@ When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`node
 
 ### Using Atlara
 
-[Atlara](https://atlara.ai) is a local-first, OpenAI-compatible AI API: one key covers open models (DeepSeek, GLM, Qwen) as well as Claude, GPT and Gemini (see the [API docs](https://cloud.atlara.ai/docs); create a key at [cloud.atlara.ai](https://cloud.atlara.ai)):
+[Atlara](https://atlara.ai) is a local-first, OpenAI-compatible AI API: one key covers open models (DeepSeek, GLM, Qwen) as well as Claude, GPT and Gemini (see the [API docs](https://cloud.atlara.ai/docs); create a key at [cloud.atlara.ai](https://cloud.atlara.ai)). The adapter was contributed in [PR #128](https://github.com/ZhangShenao/harness9/pull/128); the contributor disclosed that they work on Atlara:
 
 ```bash
 export ATLARA_API_KEY="your-atlara-key"
@@ -143,7 +150,7 @@ When multiple provider keys are configured, set `LLM_PROVIDER` explicitly (`atla
 
 ### Using Kunavo
 
-Use the full model ID from the [Kunavo Chat Completions guide](https://kunavo.com/docs/chat) without a provider prefix. If you copied `.env.example`, replace its sample `LLM_MODEL` value.
+Use the full model ID from the [Kunavo Chat Completions guide](https://kunavo.com/docs/chat) without a provider prefix. If you copied `.env.example`, replace its sample `LLM_MODEL` value. The adapter was contributed in [PR #130](https://github.com/ZhangShenao/harness9/pull/130); the contributor disclosed that they operate Kunavo.
 
 ```bash
 export LLM_PROVIDER=kunavo
@@ -284,3 +291,9 @@ The desktop runtime stores sessions in `~/.harness9/sessions.db` (SQLite); delet
 
 **Q: How do I fully clear the current session?**
 Click "New Conversation" in the desktop app; the old session data is still retained and can be restored from the sidebar.
+
+**Q: Does the public SDK or `harness9-server` sandbox bash?**
+No. Both share `internal/agentengine` and run built-in tools, including bash, locally. Only the macOS desktop app routes bash through Docker when the sandbox setting is unset, runs locally when `SANDBOX_ENABLED=false`, or uses Seatbelt (`sandbox-exec`) when that backend is selected.
+
+**Q: Where are provider integrations and packaging documented?**
+See [ECOSYSTEM.md](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.md). Provider adapters are integrations of those model APIs into harness9, not production adoption.

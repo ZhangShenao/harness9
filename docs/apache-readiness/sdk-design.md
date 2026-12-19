@@ -10,8 +10,8 @@ To enable Go teams and services to adopt **harness9** via `go get github.com/Zha
    - `Tool` + `NewFuncTool`: Ergonomic custom tool registration alongside `DefaultTools(workDir)`.
    - `Agent`: Dual execution API — `Run` (blocking, returns aggregated `RunResult`) and `RunStream` (event-driven callback emitting standard `Event` envelopes).
 3. **Gradual Stabilization**: Additional capabilities from `internal/` will graduate into the public SDK once their contracts stabilize through community RFCs (`HIP`s):
-   - **Next (v2.1)**: Permission / Tool Hooks (`WithHooks`), Sandbox backend selection (`WithSandbox`), and OpenTelemetry observer wiring (`WithObserver`).
-   - **Later (v2.2+)**: MCP server manager attachment (`WithMCPConfig`), Sub-Agent delegation (`WithSubAgents`), and Long-Term Memory stores (`WithMemoryStore`).
+   - **Still planned after v2.1.4**: Permission / Tool Hooks (`WithHooks`), Sandbox backend selection (`WithSandbox`), and OpenTelemetry observer wiring (`WithObserver`). The current public SDK has no session-persistence option and no tool-authorization option; callers pass earlier messages via `history`.
+   - **Later**: MCP server manager attachment (`WithMCPConfig`), Sub-Agent delegation (`WithSubAgents`), and Long-Term Memory stores (`WithMemoryStore`).
 
 ## Quick Example
 

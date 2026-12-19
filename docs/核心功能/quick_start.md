@@ -12,6 +12,13 @@ v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项�
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-developer-flow-dark.png">
+    <img alt="harness9 developer flow" src="../assets/harness9-developer-flow.png" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
     <img alt="harness9 项目架构" src="../assets/harness9-architecture.png" width="100%">
   </picture>
@@ -104,7 +111,7 @@ export LLM_MODEL="openai/gpt-4o"
 
 ### 使用 OrcaRouter
 
-[OrcaRouter](https://orcarouter.ai) 是 OpenAI 兼容的模型路由网关，一个 API Key 即可访问多家上游模型（模型名沿用 provider 前缀，如 `openai/gpt-4o-mini`、`deepseek/deepseek-chat`）：
+[OrcaRouter](https://orcarouter.ai) 是 OpenAI 兼容的模型路由网关，一个 API Key 即可访问多家上游模型（模型名沿用 provider 前缀，如 `openai/gpt-4o-mini`、`deepseek/deepseek-chat`）。支持由 harness9 维护者在 [PR #115](https://github.com/ZhangShenao/harness9/pull/115) 中接入。这是 Provider 集成，不是已公开的合作关系：
 
 ```bash
 export ORCAROUTER_API_KEY="sk-orca-..."
@@ -117,7 +124,7 @@ export LLM_MODEL="openai/gpt-4o-mini"
 
 ### 使用 Nodecode
 
-[Nodecode](https://nodecode.ai/zero-data-retention) 是 Foresight Labs（荷兰 / EU）提供的内存零数据留存（ZDR）OpenAI 兼容推理 API（详见 [Cyber v1 文档](https://nodecode.ai/docs/cyber)）：
+[Nodecode](https://nodecode.ai/zero-data-retention) 是 Foresight Labs（荷兰 / EU）提供的内存零数据留存（ZDR）OpenAI 兼容推理 API（详见 [Cyber v1 文档](https://nodecode.ai/docs/cyber)）。适配器由 [PR #127](https://github.com/ZhangShenao/harness9/pull/127) 贡献，贡献者披露与 Foresight Labs 有所属关系：
 
 ```bash
 export NODECODE_API_KEY="sk-nc-..."
@@ -130,7 +137,7 @@ export LLM_MODEL="nodecode-cyber-v1"
 
 ### 使用 Atlara
 
-[Atlara](https://atlara.ai) 是 local-first 的 OpenAI 兼容 AI API：一个 Key 即可访问开源模型（DeepSeek、GLM、Qwen）以及 Claude、GPT、Gemini（详见 [API 文档](https://cloud.atlara.ai/docs)；在 [cloud.atlara.ai](https://cloud.atlara.ai) 创建 Key）：
+[Atlara](https://atlara.ai) 是 local-first 的 OpenAI 兼容 AI API：一个 Key 即可访问开源模型（DeepSeek、GLM、Qwen）以及 Claude、GPT、Gemini（详见 [API 文档](https://cloud.atlara.ai/docs)；在 [cloud.atlara.ai](https://cloud.atlara.ai) 创建 Key）。适配器由 [PR #128](https://github.com/ZhangShenao/harness9/pull/128) 贡献，贡献者披露在 Atlara 工作：
 
 ```bash
 export ATLARA_API_KEY="your-atlara-key"
@@ -143,7 +150,7 @@ export LLM_MODEL="DeepSeek-V4.1-Flash"
 
 ### 使用 Kunavo
 
-请按 [Kunavo 对话接口文档](https://kunavo.com/zh/docs/chat) 填写完整模型 ID，省略服务商前缀。如果从 `.env.example` 复制了配置，请替换其中的 `LLM_MODEL` 示例值。
+请按 [Kunavo 对话接口文档](https://kunavo.com/zh/docs/chat) 填写完整模型 ID，省略服务商前缀。如果从 `.env.example` 复制了配置，请替换其中的 `LLM_MODEL` 示例值。适配器由 [PR #130](https://github.com/ZhangShenao/harness9/pull/130) 贡献，贡献者披露运营 Kunavo。
 
 ```bash
 export LLM_PROVIDER=kunavo
@@ -284,3 +291,9 @@ go run ./cmd/harness9-server --workdir /your/project
 
 **Q: 如何完全清空当前会话？**
 点击桌面端「新对话」创建新会话；旧会话数据仍保留，可在侧栏恢复。
+
+**Q: 公开 SDK 或 `harness9-server` 会给 bash 加沙箱吗？**
+不会。两者共用 `internal/agentengine`，内置工具（包括 bash）在本地执行。只有 macOS 桌面端在沙箱设置未指定时把 bash 送进 Docker，`SANDBOX_ENABLED=false` 时在本地执行，选中 Seatbelt 时走 `sandbox-exec`。
+
+**Q: Provider 集成和打包写在哪里？**
+见 [ECOSYSTEM.zh-CN.md](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.zh-CN.md)。Provider 适配器是把对应模型 API 接入 harness9，不是生产采用。

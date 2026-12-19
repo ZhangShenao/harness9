@@ -1,5 +1,7 @@
 # harness9 SDK examples
 
+English | [简体中文](README.zh-CN.md)
+
 These programs show how to embed the public Go SDK:
 
 ```bash
@@ -25,4 +27,4 @@ go run ./examples/concurrent-sessions
 go run ./examples/tool-failure
 ```
 
-Chinese version: [README.zh-CN.md](README.zh-CN.md)
+See also the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start) and [CONTRIBUTING.md](../CONTRIBUTING.md).

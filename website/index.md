@@ -60,6 +60,22 @@ The public SDK and `harness9-server` share `internal/agentengine` and run built-
 
 ---
 
+## Developer Flow
+
+![harness9 developer flow](/assets/harness9-developer-flow-dark.png)
+
+Install the public SDK, configure a provider key, run `agent.Run` or `RunStream`, then extend with custom tools and the example programs. The v2.1.4 SDK has no session-persistence option and no tool-authorization option.
+
+## Ecosystem
+
+![harness9 ecosystem](/assets/harness9-ecosystem-dark.png)
+
+Provider adapters in this repository include OpenAI, Anthropic, OpenRouter, OrcaRouter, Nodecode, Atlara, and Kunavo. Those are integrations of model APIs into harness9. Nodecode, Atlara, and Kunavo contributions disclosed an affiliation with those providers. OrcaRouter support was added by the maintainer; no separate public partnership evidence was found.
+
+The AUR package [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) currently packages the v2.0.0 Linux CLI binaries. Packaging is not SDK embedding. GitHub code search and pkg.go.dev did not show an external project importing the public Go module. Awesome-list mentions are listings, not adopters.
+
+See [ECOSYSTEM.md](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.md) and [ADOPTERS.md](https://github.com/ZhangShenao/harness9/blob/master/ADOPTERS.md).
+
 ## Quick Start
 
 ### Embed the Go SDK

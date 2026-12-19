@@ -31,7 +31,7 @@ harness9 是一款基于 Go 语言构建的**轻量级、功能完备、生产�
 - **网页搜索与抓取**: `internal/tools/web_search.go` / `web_fetch.go` / `web_safety.go` / `web_content.go`；`web_search` 工具（DuckDuckGo HTML 端点 POST，无 API Key，20s 超时 + 10s dial 超时，`golang.org/x/net/html` DOM 解析，`decodeUDDG` 还原真实 URL）+ `web_fetch` 工具（HTTP GET，15s 超时，5 次重定向上限，`text/html` → `go-readability` 提取主内容 → `html-to-markdown` 转 Markdown，`text/*` → 原始文本，其他 → 不支持提示）；`isSafeURL` 共享 SSRF 安全门（scheme + userinfo + DNS 解析 + 9 个 IP 段检查（含 IPv6 ULA `fc00::/7` 和链路本地 `fe80::/10`）+ IPv4-mapped IPv6 规范化 + IPv6 loopback，DNS 失败 fail-closed，重定向链每跳复检）；`DefaultPromptBuilder` 实时注入 `当前日期：YYYY-MM-DD`，防止 LLM 因训练截止日期偏差产生陈旧搜索词；主 Agent + 所有 Sub-Agent 均可使用，零额外配置
 - **Test & Eval（自动化测试与评估）**: `internal/evals/` 包；`ScriptedProvider`（确定性 LLM mock，按预设 Turn 序列返回回复，不发起真实 API 调用）+ `Assertion` 接口（Hard 断言：ToolCalled/ToolNotCalled/OutputContains/OutputExcludes/NoError/Error；Soft 断言：MaxTurns/MaxToolCalls，仅记警告不影响通过率）+ `EvalHarness`（`RunCase` 构建最小化隔离引擎 + `recordingHook` 记录工具调用轨迹 + `Suite` 批量运行）+ `SetupHermeticEnv`（清除所有 API Key，标准 Hermetic 隔离环境（密封测试，防止 eval 调用真实 API），本地与 CI 环境一致）+ `BuildReport`/`WriteJSON`/`WriteMarkdown`（JSON + Markdown 评估报告生成）；`internal/evals/dataset/` 黄金数据集（29 个用例：工具调用准确性 × 6 + Planning 完成率 × 5 + Context Engineering × 4 + Error Handling/Self-Healing × 3 + Memory 持久化 × 2 + Context Compaction × 4 + Sandbox 后端 × 2 + AgentEngine 新链路 × 3）；`.github/workflows/eval.yml` CI Quality Gate（PR 触发 hermetic eval，失败则阻断合并）
 - **MCP 工具集成（Model Context Protocol）**: `internal/mcp/` 包；JSON-RPC 2.0 over stdio/HTTP；`Config`（`.mcp.json` 加载，file-not-found 静默返回空）+ `StdioTransport`（subprocess + NDJSON async reader goroutine + pending map ID 关联 + 三路 select ctx/done/response；`transport_proc_unix.go` 独立进程组 + SIGKILL 终止 npx 孤儿 node 子进程，`transport_proc_windows.go` stub 回退单进程 kill）+ `HTTPTransport`（无状态 POST）+ `Client`（initialize → notifications/initialized → tools/list → tools/call 握手与调用）+ `Manager`（并发 Start 30s per-server timeout，fail-soft，`ServerStatus` + `ToolDetails` 通知链，`InjectTools` 闭包捕获避免循环变量 bug，`WithNotify` channel 回调；`Start` 始终返回 nil，失败状态通过 `Statuses()` 的 `StatusFailed` 暴露）+ `MCPToolAdapter`（实现 `BaseTool` 接口，`mcp__{server}__{tool}` 双下划线命名，对 Engine 完全透明）；桌面端设置页展示 MCP Server 状态与工具详情，支持编辑 `.mcp.json`；`.mcp.json` 配置文件驱动，启动时异步连接，不阻塞首屏；`defer mcpMgr.Stop()` Session 级生命周期
-- **Desktop App（macOS 桌面客户端）**: `desktop/` 嵌套 Go 模块（Wails v2 + React/TS，对标 OpenAI Codex 桌面版）；`internal/appservice` 应用服务层把 main.go 装配序列参数化为 sharedStack（跨会话共享 provider/sandbox/memory/LTM/MCP）+ SessionStack（会话级栈重建，修复切换会话后 offload/压缩记录归属错位），事件泵与审批桥解耦 UI（审批入队不阻塞泵，规避无缓冲事件通道并发审批死锁）；前端工作台：会话侧栏（标题/恢复/删除/重命名）、流式对话（Markdown/Thinking 折叠/工具卡片/子代理卡片/token 计量条）、五选项审批弹窗（多审批排队）、Plan/Diff 审查面板、斜杠补全、设置页；Seatbelt 原生沙箱（sandbox-exec，deny-by-default，read-only/workspace-write 两档，可写根符号链接解析）作为一等默认后端，Docker 保留可选；`sessions` 表增量迁移 title 列（首条消息自动生成标题）；`SANDBOX_BACKEND` 环境变量接缝；`wails build` 产出自签名 harness9.app
+- **Desktop App（macOS 桌面客户端）**: `desktop/` 嵌套 Go 模块（Wails v2 + React/TS，对标 OpenAI Codex 桌面版）；`internal/appservice` 应用服务层把 main.go 装配序列参数化为 sharedStack（跨会话共享 provider/sandbox/memory/LTM/MCP）+ SessionStack（会话级栈重建，修复切换会话后 offload/压缩记录归属错位），事件泵与审批桥解耦 UI（审批入队不阻塞泵，规避无缓冲事件通道并发审批死锁）；前端工作台：会话侧栏（标题/恢复/删除/重命名）、流式对话（Markdown/Thinking 折叠/工具卡片/子代理卡片/token 计量条）、五选项审批弹窗（多审批排队）、Plan/Diff 审查面板、斜杠补全、设置页；桌面端沙箱设置未指定时 bash 走 Docker（`SANDBOX_ENABLED=false` 时本地执行），选中 Seatbelt 时走 sandbox-exec（deny-by-default，read-only/workspace-write 两档，可写根符号链接解析）；公开 Go SDK 与 `harness9-server` 的内置工具在本地执行，没有沙箱选项；`sessions` 表增量迁移 title 列（首条消息自动生成标题）；`SANDBOX_BACKEND` 环境变量接缝；`wails build` 产出自签名 harness9.app
 - **AutoDev（自举开发闭环）**: `skills/autodev/SKILL.md`（`/autodev` AgentSkill，三阶段：需求澄清→Spec 生成与强制确认关卡→委派 dev sub-agent）+ `.harness9/agents/dev.md`（dev sub-agent 定义：读规范→探索→实现→`go build/test` 迭代循环（≤3 次）→gofmt→commit→push→`gh pr create`）；git worktree（`.autodev/<slug>/`，代码隔离）+ Docker Sandbox（执行隔离，需 `SANDBOX_IMAGE=golang:1.25-bookworm`）；零新 Go 代码，完全由 Skill 文件 + Agent 定义文件驱动，复用现有 Skills 系统、Sub-Agent 系统、Sandbox 基础设施
 
 ### 参考框架
@@ -53,7 +53,7 @@ harness9 是一款基于 Go 语言构建的**轻量级、功能完备、生产�
 ### 语言与运行时
 
 - **Go**: `1.25.3`（`go.mod` 中指定 `go 1.25.3`）
-- **模块路径**: `github.com/harness9`
+- **模块路径**: `github.com/ZhangShenao/harness9/v2`
 
 ### 直接依赖
 
@@ -181,7 +181,7 @@ harness9/
 │       ├── main.go                  # CLI 入口：仓库名 / 输出路径 / 颜色参数
 │       └── render.go                # SVG 渲染：时间序列曲线 + 标注 + 主题
 ├── desktop/                         # 桌面客户端（Wails v2，macOS 一期；嵌套 Go 模块）
-│   ├── go.mod                       # module github.com/harness9/desktop + replace ../（internal/ 可见性 + CI 零感知）
+│   ├── go.mod                       # module github.com/ZhangShenao/harness9/v2/desktop + replace ../（internal/ 可见性 + CI 零感知）
 │   ├── wails.json                   # Wails 工程配置（产品名/版本/前端构建命令）
 │   ├── main.go                      # 入口：Wails 运行时装配 + stdlib log 重定向到 ~/.harness9/desktop/logs/
 │   ├── app.go                       # 绑定层：appservice → 前端绑定方法 + agent:event 事件桥 + 关窗确认
@@ -490,12 +490,12 @@ harness9/
 | **memory** | Context Engineering：Session 接口、Manager（SQLite CRUD + WithToolResultsDir + DeleteSession 级联 GC + DB() 访问器）、SQLiteSession（WAL + 事务）、SummarizationCompactor（默认，LLM 摘要压缩 + 增量更新 + 错误回退）、TokenBudgetCompactor（回退，80% 阈值 + 孤立工具对双向修复）、SlidingWindowCompactor（回退方案）、token 估算工具；MemoryExtractor 接口 + WithMemoryExtractor（压缩前提取钩子） | ✅ |
 | **ltm** | Long-Term Memory：Store（`long_term_memories` 表 + standalone FTS5 `memories_fts`，复用 `state.db`，Add 签名去重 / Search FTS5 强化 / SoftDelete signature=NULL / List top-N / PurgeExpired / StaleCandidates）、Precis（MEMORY.md 物化视图，top-30 渲染 + 5KB 截断）、Extractor（LLM 压缩前事实提取，fail-open，实现 MemoryExtractor 接口）、Phase 3 接缝（Provider/Embedder/Consolidator + noopProvider） | ✅ |
 | **context** | DefaultPromptBuilder：System Prompt 结构化组装（基础 prompt + AGENTS.md + Skills 索引 + 规划准则 + offload 检索指引 + 长期记忆精华），WithOffloadEnabled 注入分页检索说明，WithLongTermMemory 接收读取闭包、每轮 Build 时实时重读 MEMORY.md 精华注入（写入即下一轮可见）；**每次 Build() 注入 `当前日期：YYYY-MM-DD`**（`time.Now()` 实时生成，防止 Agent 因训练截止日期偏差产生陈旧搜索词） | ✅ |
-| **provider** | LLM 统一接口 + OpenAI / Anthropic SDK 适配器 + 实际 token 用量提取（Usage 类型）+ 模型 context window 注册表；AnthropicProvider 支持 WithThinkingBudget（extended thinking，≥1024 clamp）；OpenAIProvider 支持 WithIncludeReasoning + OpenRouter 自动检测，流式中通过 extractReasoningContent 提取 reasoning_content / reasoning 字段；OrcaRouter、Nodecode 与 Atlara 一等支持（OpenAI 兼容端点，`NewOrcaRouterProvider` / `NewNodecodeProvider` / `NewAtlaraProvider` 复用 OpenAI 实现，`NewFromEnv` / `DefaultModelFromEnv` 依据 `ORCAROUTER_API_KEY` / `NODECODE_API_KEY` / `ATLARA_API_KEY` / `LLM_PROVIDER` 在 main / 子代理 / appservice / SWE-bench runner 间统一装配，推理内容无需 include_reasoning 标志） | ✅ |
+| **provider** | LLM 统一接口 + OpenAI / Anthropic SDK 适配器 + 实际 token 用量提取（Usage 类型）+ 模型 context window 注册表；AnthropicProvider 支持 WithThinkingBudget（extended thinking，≥1024 clamp）；OpenAIProvider 支持 WithIncludeReasoning + OpenRouter 自动检测，流式中通过 extractReasoningContent 提取 reasoning_content / reasoning 字段；OrcaRouter、Nodecode、Atlara 与 Kunavo 一等支持（OpenAI 兼容端点，`NewOrcaRouterProvider` / `NewNodecodeProvider` / `NewAtlaraProvider` 以及 Kunavo 路径复用 OpenAI 实现，`NewFromEnv` / `DefaultModelFromEnv` 依据 `ORCAROUTER_API_KEY` / `NODECODE_API_KEY` / `ATLARA_API_KEY` / `KUNAVO_API_KEY` / `LLM_PROVIDER` 在 main / 子代理 / appservice / SWE-bench runner 间统一装配，推理内容无需 include_reasoning 标志） | ✅ |
 | **schema** | 跨组件共享的核心数据类型（Message、ToolCall、Usage 等）；StreamChunk 定义 text_delta / thinking_delta / done / error 四种流式增量类型 | ✅ |
 | **tools** | 工具注册表 + 内置工具（bash / read_file（offset/limit 分页）/ write_file / edit_file / plan_write / memory_write（add/update/remove + Precis 重建）/ memory_search（FTS5 检索 + 命中强化）/ web_search（DuckDuckGo，无 API Key）/ web_fetch（go-readability + html-to-markdown，Markdown 输出））+ 路径沙箱（safe_path.go）+ SSRF 防护（web_safety.go） | ✅ |
 | **env** | 零依赖 `.env` 配置加载器（系统变量优先） | ✅ |
 | **logfmt** | 跨模块共享的块状日志渲染（FormatMsg/ToolStart/LoopStart 等 11 个格式函数） | ✅ |
-| **sandbox** | 双后端 Sandbox：Environment 接口统一抽象——DockerEnvironment（容器级：五状态机 + Manager + 安全加固 + Agent 级隔离 + 孤儿回收，`SANDBOX_BACKEND=docker`）/ **SeatbeltEnvironment（macOS 原生：sandbox-exec deny-by-default，read-only / workspace-write 两档，可写根符号链接解析，零守护进程依赖，桌面端一等默认，`SANDBOX_BACKEND=seatbelt`）** / LocalEnvironment（`SANDBOX_ENABLED=false`）；桌面端 SandboxBadge 展示状态 | ✅ |
+| **sandbox** | 双后端 Sandbox：Environment 接口统一抽象——DockerEnvironment（容器级：五状态机 + Manager + 安全加固 + Agent 级隔离 + 孤儿回收，桌面端沙箱设置未指定或 `SANDBOX_BACKEND=docker`）/ SeatbeltEnvironment（macOS 原生：sandbox-exec deny-by-default，read-only / workspace-write 两档，可写根符号链接解析，零守护进程依赖，仅在桌面端选中 `SANDBOX_BACKEND=seatbelt` 时启用）/ LocalEnvironment（`SANDBOX_ENABLED=false`）。公开 Go SDK 与 `harness9-server` 不走这些后端，内置工具在本地执行。桌面端 SandboxBadge 展示状态 | ✅ |
 | **observability** | OpenTelemetry 可观测层：`Config`/`Setup`（noop/stdout/otlp 三种 Exporter）、`OTELEngineObserver`（Interaction + Turn Span）、`TracingProvider`（LLM Request Span + Token Metrics）、`ObservabilityHook`（Tool Execution Span + Tool Metrics）；默认 noop 零开销，`OTEL_ENABLED=true` 激活 | ✅ |
 | **evals** | 自动化评估框架：`ScriptedProvider`（确定性 mock）、`Assertion`（Hard/Soft 断言，8 种实现）、`RunCase`/`Suite`（最小化隔离引擎 + `recordingHook`）、`SetupHermeticEnv`（Hermetic CI 隔离）、`BuildReport`/`WriteJSON`/`WriteMarkdown`（评估报告）；`dataset/` 黄金数据集 29 用例（tool_calling/planning/context/error_handling/memory/compaction/sandbox_backend/agentengine）；`Case.ToolEnvironment` 支持注入沙箱环境评估行为约束；`.github/workflows/eval.yml` Quality Gate | ✅ |
 | **permission** | 工具权限规则系统（JSON 配置驱动）：`Rules`（有序规则列表，glob 模式匹配，无匹配默认 ask）、`LoadRules`/`SaveRules`（配置文件重载，桌面端"总是允许"动态生效）、`Hook`（实现 hooks.ToolHook，`NewHook` 内存 / `NewFileHook` 每次调用重载） | ✅ |
@@ -516,7 +516,7 @@ harness9/
 
 ```bash
 # 克隆项目
-git clone https://github.com/harness9/harness9
+git clone https://github.com/ZhangShenao/harness9
 cd harness9
 
 # 配置 API Key

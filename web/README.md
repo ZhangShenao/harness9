@@ -1,24 +1,26 @@
 # harness9 Web (SSE Console)
 
-标准前后端分离的 Agent 客户端：React 18 + TypeScript + Vite。
+English | [简体中文](README.zh-CN.md)
 
-`harness9-server` 与公开 Go SDK 共用 `internal/agentengine`。内置工具（包括 bash）在本地进程执行；服务没有 Docker / Seatbelt 沙箱选项。
+A standard frontend/backend Agent client: React 18 + TypeScript + Vite.
 
-## 开发
+`harness9-server` shares `internal/agentengine` with the public Go SDK. Built-in tools, including bash, run in the local process. The server has no Docker / Seatbelt sandbox option.
+
+## Development
 
 ```bash
-# 1. 启动后端（另开终端）
+# 1. Start the backend (another terminal)
 go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787
 
-# 2. 启动前端
+# 2. Start the frontend
 cd web
 npm install
 npm run dev
 ```
 
-打开 http://localhost:5173。Vite 会把 `/runs`、`/api`、`/healthz` 代理到 `127.0.0.1:8787`。
+Open http://localhost:5173. Vite proxies `/runs`, `/api`, and `/healthz` to `127.0.0.1:8787`.
 
-## 生产构建
+## Production build
 
 ```bash
 cd web
@@ -27,36 +29,36 @@ cd ..
 go run ./cmd/harness9-server --static web/dist
 ```
 
-然后访问 http://127.0.0.1:8787/ 。
+Then visit http://127.0.0.1:8787/.
 
-## 嵌入 macOS 客户端
+## Embed in the macOS client
 
-`desktop/` 的 Wails App 已内置入口（侧栏「⚡ SSE 控制台」/菜单「SSE」）。构建后执行：
+The `desktop/` Wails app already includes an entry (sidebar“⚡ SSE 控制台” / `SSE` menu). After building:
 
 ```bash
 ./scripts/package-sse-console.sh
 ```
 
-脚本会把 `harness9-server` 与 `web/dist` 打入 `Contents/Resources`，然后重新 ad-hoc 签名。
+The script packs `harness9-server` and `web/dist` into `Contents/Resources`, then re-applies the ad-hoc signature.
 
-## 客户端要点
+## Client notes
 
-| 文件 | 职责 |
+| File | Role |
 |------|------|
-| `src/lib/sse.ts` | EventSource 订阅、终止关闭、指数退避重连、Last-Event-ID 续传 |
-| `src/lib/dedup.ts` | 按 `seq_id` 去重 |
-| `src/lib/rafBuffer.ts` | requestAnimationFrame 合批 text.delta |
-| `src/hooks/useAgentRun.ts` | AgentEvent → 消息 / 工具卡片 / 时间线状态机 |
-| `src/components/ProcessPanel.tsx` | 实时执行过程与 Token 用量 |
+| `src/lib/sse.ts` | EventSource subscription, terminal close, exponential backoff reconnect, Last-Event-ID resume |
+| `src/lib/dedup.ts` | Deduplicate by `seq_id` |
+| `src/lib/rafBuffer.ts` | Batch `text.delta` with requestAnimationFrame |
+| `src/hooks/useAgentRun.ts` | AgentEvent → message / tool card / timeline state machine |
+| `src/components/ProcessPanel.tsx` | Live execution trace and token usage |
 
-## 测试
+## Tests
 
 ```bash
 npm test
 npm run build
 ```
 
-## 环境变量
+## Environment variables
 
-- `VITE_API_BASE`：后端地址（默认空，走同源 / Vite 代理）
-- `VITE_BACKEND`：Vite 代理目标（默认 `http://127.0.0.1:8787`）
+- `VITE_API_BASE`: backend URL (empty by default; same origin / Vite proxy)
+- `VITE_BACKEND`: Vite proxy target (default `http://127.0.0.1:8787`)
