@@ -464,3 +464,17 @@ func TestSkillsFrontmatterValid(t *testing.T) {
 		t.Errorf("loaded %d skills, want %d", len(idx.Names()), expectedDirs)
 	}
 }
+
+// TestAgentsMdBudget 强制根目录 AGENTS.md 体积不超过 4096 字节，
+// 防止指令文档再次膨胀导致上下文截断（32KB 上限）与 token 浪费。
+func TestAgentsMdBudget(t *testing.T) {
+	const maxAgentsMdBytes = 4096
+	root := repoRoot(t)
+	info, err := os.Stat(filepath.Join(root, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("stat AGENTS.md: %v", err)
+	}
+	if info.Size() > maxAgentsMdBytes {
+		t.Errorf("AGENTS.md size is %d bytes, exceeds %d-byte budget; move enforceable rules to internal/repoguard/", info.Size(), maxAgentsMdBytes)
+	}
+}
