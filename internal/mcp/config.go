@@ -1,5 +1,5 @@
 // Package mcp 提供 MCP（Model Context Protocol）客户端能力。
-// 支持 stdio / HTTP 两种传输，将外部 MCP Server 的工具注入 harness9 工具 Registry。
+// 支持 stdio / HTTP / Streamable HTTP 传输，将外部 MCP Server 的工具注入 harness9 工具 Registry。
 package mcp
 
 import (
@@ -11,7 +11,7 @@ import (
 // ServerConfig 描述单个 MCP Server 的连接配置。
 // Type 为空时根据 Command 字段自动推断：有 Command → "stdio"，有 URL → "http"。
 type ServerConfig struct {
-	// Type 传输类型："stdio" 或 "http"。
+	// Type 传输类型："stdio"、"http" 或 "streamable-http"。
 	Type string `json:"type"`
 	// Command 是 stdio 服务器的可执行程序路径（如 "npx"）。
 	Command string `json:"command"`
@@ -19,7 +19,7 @@ type ServerConfig struct {
 	Args []string `json:"args"`
 	// Env 是注入子进程的额外环境变量，格式为 ["KEY=VALUE"]。
 	Env []string `json:"env"`
-	// URL 是 HTTP 服务器地址（type="http" 时必填）。
+	// URL 是 HTTP 服务器地址（type="http" 或 "streamable-http" 时必填）。
 	URL string `json:"url"`
 	// Headers 是 HTTP 请求头，用于认证（如 Bearer token）。
 	Headers map[string]string `json:"headers"`

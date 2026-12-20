@@ -35,6 +35,10 @@ func TestLoadConfig_ValidFile(t *testing.T) {
 				"type": "http",
 				"url": "https://api.example.com/mcp",
 				"headers": {"Authorization": "Bearer token123"}
+			},
+			"remote": {
+				"type": "streamable-http",
+				"url": "https://mcp.example.com/mcp"
 			}
 		}
 	}`
@@ -46,8 +50,8 @@ func TestLoadConfig_ValidFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig() error: %v", err)
 	}
-	if len(cfg.Servers) != 2 {
-		t.Fatalf("expected 2 servers, got %d", len(cfg.Servers))
+	if len(cfg.Servers) != 3 {
+		t.Fatalf("expected 3 servers, got %d", len(cfg.Servers))
 	}
 
 	ctx7 := cfg.Servers["context7"]
@@ -64,6 +68,14 @@ func TestLoadConfig_ValidFile(t *testing.T) {
 	}
 	if myapi.Headers["Authorization"] != "Bearer token123" {
 		t.Errorf("myapi.Headers[Authorization] = %q", myapi.Headers["Authorization"])
+	}
+
+	remote := cfg.Servers["remote"]
+	if remote.Type != "streamable-http" {
+		t.Errorf("remote.Type = %q, want %q", remote.Type, "streamable-http")
+	}
+	if remote.URL != "https://mcp.example.com/mcp" {
+		t.Errorf("remote.URL = %q", remote.URL)
 	}
 }
 
@@ -106,6 +118,7 @@ func TestServerConfig_TransportType(t *testing.T) {
 	}{
 		{ServerConfig{Type: "stdio"}, "stdio"},
 		{ServerConfig{Type: "http"}, "http"},
+		{ServerConfig{Type: "streamable-http"}, "streamable-http"},
 		{ServerConfig{Command: "npx"}, "stdio"},              // 无 Type，有 Command → stdio
 		{ServerConfig{URL: "http://x"}, "http"},              // 无 Type，无 Command → http
 		{ServerConfig{}, "http"},                             // 全空 → 默认 http

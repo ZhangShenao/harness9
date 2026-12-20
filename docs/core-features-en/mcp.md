@@ -11,7 +11,7 @@ harness9's MCP integration lets Agents seamlessly call any external tool server 
     ↓ LoadConfig
 Config (Servers map)
     ↓ Manager.Start (concurrent goroutines, 30s timeout/server, fail-soft)
-    ↓ newTransport (stdio / http)
+    ↓ newTransport (stdio / http / streamable-http)
     ↓ Client.Connect (initialize → notifications/initialized → tools/list)
 ServerStatus + ToolDetails
     ↓ sendNotify → appservice event bridge → desktop MCP settings panel
@@ -45,6 +45,13 @@ harness9 loads the MCP configuration from `.mcp.json` in the project root on eve
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN"
       }
+    },
+    "remote-stream": {
+      "type": "streamable-http",
+      "url": "https://mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
     }
   }
 }
@@ -54,11 +61,11 @@ harness9 loads the MCP configuration from `.mcp.json` in the project root on eve
 
 | Field | Type | Description |
 |------|------|------|
-| `type` | string | Transport type: `"stdio"` or `"http"`; auto-inferred from `command` / `url` when omitted |
+| `type` | string | Transport type: `"stdio"`, `"http"`, or `"streamable-http"`; auto-inferred from `command` / `url` when omitted (a URL still infers `"http"` so existing configs stay compatible) |
 | `command` | string | Executable for a stdio server (e.g. `"npx"`, `"python"`) |
 | `args` | []string | Command-line arguments (e.g. `["-y", "@upstash/context7-mcp"]`) |
 | `env` | []string | Additional environment variables injected into the subprocess (`"KEY=VALUE"` format) |
-| `url` | string | HTTP server address (required when type=http) |
+| `url` | string | HTTP server address (required when type=http or streamable-http) |
 | `headers` | map | HTTP request headers (e.g. Bearer Token authentication) |
 
 ### Loading Logic
@@ -78,7 +85,7 @@ When the file does not exist, an empty `Config` is returned without error — wi
 
 ---
 
-## Transport Layer (`internal/mcp/transport.go`)
+## Transport Layer (`internal/mcp/transport.go`, `internal/mcp/streamable_http.go`)
 
 ### Transport Interface
 
@@ -194,6 +201,12 @@ func (t *HTTPTransport) Send(ctx context.Context, method string, params json.Raw
 }
 ```
 
+### StreamableHTTPTransport
+
+`type: "streamable-http"` uses MCP Streamable HTTP: each request is an independent POST, and the response may be `application/json` or `text/event-stream`. The transport records `Mcp-Session-Id`, sends the negotiated `MCP-Protocol-Version` on later requests, and resumes an interrupted SSE stream with `Last-Event-ID` via GET when an event id was received. It does not open a long-lived GET stream for unsolicited notifications.
+
+`stdio` and stateless `http` still offer `2024-11-05` in `initialize`. `streamable-http` offers `2025-11-25` and uses the version returned in the `initialize` result for later requests; handshake fails if the client does not support that version.
+
 ---
 
 ## Client (`internal/mcp/client.go`)
@@ -210,6 +223,7 @@ The MCP spec requires the client to complete a three-step handshake before it ca
                                 "clientInfo":{"name":"harness9","version":"1.0.0"},
                                 "capabilities":{}}}
    Server → Client: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{},...}}
+   (streamable-http offers "2025-11-25" instead and treats the server's protocolVersion as the negotiated result)
 
 2. Client → Server: {"jsonrpc":"2.0","method":"notifications/initialized"}
    (a notification, no ID, the Server does not return a response)
@@ -442,7 +456,7 @@ harness9's MCP implementation draws on the design of 6 mainstream Agent Harness 
 | Naming convention | `mcp__{server}__{tool}` **double underscore** | Claude Agent SDK, OpenHarness |
 | Server lifecycle | **Session-scoped** (connected at main.go startup, stopped on exit) | OpenHarness (connect_all/close) |
 | Connection strategy | **Concurrent fail-soft** (an independent goroutine per server, failures don't block others) | OpenHarness (concurrent connect_all) |
-| Transport layer | **stdio + HTTP** (interface abstraction, two implementations) | OpenCode (stdio + HTTP + SSE) |
+| Transport layer | **stdio + HTTP + Streamable HTTP** (interface abstraction, three implementations) | OpenCode (stdio + HTTP + SSE) |
 | Large tool sets | No special optimization currently | Claude Agent SDK (Tool Search, ≤10,000 tools) |
 
 **Why Adapter instead of lazy merge**: harness9's Registry is the single entry point on the Engine's call path. The Adapter pattern lets MCP tools "become" harness9 tools at registration time, requiring no MCP-specific handling at LLM call time. Compared to OpenCode's `MCP.tools()` lazy-merge approach, the benefit of the Adapter pattern is that tool registration failures (e.g. naming conflicts) are discovered at startup, rather than being exposed only at LLM call time.

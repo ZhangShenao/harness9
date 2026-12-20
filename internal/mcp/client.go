@@ -72,16 +72,33 @@ func (c *Client) Connect(ctx context.Context) error {
 	}
 
 	// 1. initialize
+	version := defaultProtocolVersion
+	negotiator, negotiates := c.transport.(protocolVersionTransport)
+	if negotiates {
+		version = negotiator.offeredProtocolVersion()
+	}
 	params := initializeParams{
-		ProtocolVersion: "2024-11-05",
+		ProtocolVersion: version,
 		ClientInfo:      clientInfo{Name: "harness9", Version: "1.0.0"},
 	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return fmt.Errorf("marshal initialize params: %w", err)
 	}
-	if _, err := c.transport.Send(ctx, "initialize", raw); err != nil {
+	initResult, err := c.transport.Send(ctx, "initialize", raw)
+	if err != nil {
 		return fmt.Errorf("initialize: %w", err)
+	}
+	if negotiates {
+		var negotiated struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		if err := json.Unmarshal(initResult, &negotiated); err != nil {
+			return fmt.Errorf("parse initialize: %w", err)
+		}
+		if err := negotiator.applyNegotiatedProtocolVersion(negotiated.ProtocolVersion); err != nil {
+			return fmt.Errorf("protocol version: %w", err)
+		}
 	}
 
 	// 2. notifications/initialized（通知，无需等待响应）

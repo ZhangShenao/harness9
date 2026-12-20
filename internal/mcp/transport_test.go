@@ -96,6 +96,27 @@ func TestNewTransport_HTTPMissingURL(t *testing.T) {
 	}
 }
 
+// TestNewTransport_StreamableHTTP 验证 streamable-http 类型创建 StreamableHTTPTransport。
+func TestNewTransport_StreamableHTTP(t *testing.T) {
+	cfg := ServerConfig{Type: "streamable-http", URL: "http://example.com/mcp"}
+	tr, err := newTransport(cfg)
+	if err != nil {
+		t.Fatalf("newTransport(streamable-http) error: %v", err)
+	}
+	if _, ok := tr.(*StreamableHTTPTransport); !ok {
+		t.Errorf("expected *StreamableHTTPTransport, got %T", tr)
+	}
+}
+
+// TestNewTransport_StreamableHTTPMissingURL 验证 streamable-http 缺少 URL 时返回错误。
+func TestNewTransport_StreamableHTTPMissingURL(t *testing.T) {
+	cfg := ServerConfig{Type: "streamable-http"}
+	_, err := newTransport(cfg)
+	if err == nil {
+		t.Fatal("streamable-http transport with empty url should return error")
+	}
+}
+
 // TestNewTransport_Unknown 验证未知 Type 时返回错误。
 func TestNewTransport_Unknown(t *testing.T) {
 	cfg := ServerConfig{Type: "grpc"}
