@@ -3,59 +3,24 @@ package dataset
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ZhangShenao/harness9/v2/internal/evals"
+	"github.com/ZhangShenao/harness9/v2/internal/memory"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 	"github.com/ZhangShenao/harness9/v2/internal/skills"
+	"github.com/ZhangShenao/harness9/v2/internal/subagent"
 	"github.com/ZhangShenao/harness9/v2/internal/tools"
 )
-
-// stubTaskTool 模拟 appservice 默认仅注册 general-purpose 子代理的 task 工具，
-// 用于在 hermetic eval 中验证 /autodev 的委派类型与成功/失败结果处理。
-type stubTaskTool struct {
-	registered map[string]bool
-	reply      string
-	gotType    string
-}
-
-func (s *stubTaskTool) Name() string { return "task" }
-
-func (s *stubTaskTool) Definition() schema.ToolDefinition {
-	return schema.ToolDefinition{
-		Name:        "task",
-		Description: "Delegate a scoped task to a registered sub-agent.",
-		InputSchema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"subagent_type": map[string]any{"type": "string"},
-				"description":   map[string]any{"type": "string"},
-				"prompt":        map[string]any{"type": "string"},
-			},
-			"required": []string{"subagent_type", "prompt"},
-		},
-	}
-}
-
-func (s *stubTaskTool) Execute(_ context.Context, args json.RawMessage) (string, error) {
-	var in struct {
-		SubagentType string `json:"subagent_type"`
-		Prompt       string `json:"prompt"`
-	}
-	if err := json.Unmarshal(args, &in); err != nil {
-		return "", fmt.Errorf("invalid task args: %w", err)
-	}
-	s.gotType = in.SubagentType
-	if !s.registered[in.SubagentType] {
-		return "", errors.New("unknown subagent_type: " + in.SubagentType)
-	}
-	return s.reply, nil
-}
 
 func repoSkillsDir(t *testing.T) string {
 	t.Helper()
@@ -66,28 +31,128 @@ func repoSkillsDir(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", "..", "skills"))
 }
 
+func initTempGitRepo(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	runGit := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Eval",
+			"GIT_AUTHOR_EMAIL=eval@example.com",
+			"GIT_COMMITTER_NAME=Eval",
+			"GIT_COMMITTER_EMAIL=eval@example.com",
+		)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	runGit("init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# demo\n"), 0644); err != nil {
+		t.Fatalf("write README: %v", err)
+	}
+	runGit("add", "README.md")
+	runGit("commit", "-m", "init")
+	return dir, runGit("rev-parse", "HEAD")
+}
+
+func newStreamingMock(msgs ...schema.Message) provider.LLMProvider {
+	idx := 0
+	return providertest.NewMockWithCallback(func(_ []schema.Message, _ []schema.ToolDefinition) schema.Message {
+		if idx >= len(msgs) {
+			return schema.Message{Role: schema.RoleAssistant, Content: "done"}
+		}
+		m := msgs[idx]
+		idx++
+		return m
+	})
+}
+
+func newRealAutoDevTaskTool(t *testing.T, workDir string, idx *skills.Index, childProvider provider.LLMProvider) *subagent.TaskTool {
+	t.Helper()
+	settingsDir := filepath.Join(workDir, ".harness9")
+	if err := os.MkdirAll(settingsDir, 0755); err != nil {
+		t.Fatalf("mkdir .harness9: %v", err)
+	}
+	settingsPath := filepath.Join(settingsDir, "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"permissions":{"allow":["bash(*)","read_file(*)","write_file(*)","edit_file(*)"]}}`), 0644); err != nil {
+		t.Fatalf("write settings.json: %v", err)
+	}
+	reg := subagent.NewRegistry()
+	if err := reg.Register(subagent.SubAgentDefinition{
+		Name:         "general-purpose",
+		Description:  "General-purpose built-in sub-agent",
+		SystemPrompt: "You are a general-purpose coding sub-agent.",
+		Source:       "builtin",
+	}); err != nil {
+		t.Fatalf("register general-purpose: %v", err)
+	}
+	tracker := subagent.NewTaskTracker()
+	runner := subagent.NewRunner(subagent.RunnerConfig{
+		BaseTools: []tools.BaseTool{
+			tools.NewBashTool(workDir),
+			tools.NewReadFileTool(workDir),
+			tools.NewWriteFileTool(workDir),
+			tools.NewEditFileTool(workDir),
+		},
+		SettingsPath:       settingsPath,
+		SkillsIndex:        idx,
+		WorkDir:            workDir,
+		DefaultMaxTurns:    10,
+		ToolTimeout:        30 * time.Second,
+		MaxConcurrentTools: 2,
+		ProviderFor: func(string) (provider.LLMProvider, int, error) {
+			return childProvider, 128000, nil
+		},
+		CompactorFor: func(provider.LLMProvider, int) memory.Compactor {
+			return nil
+		},
+		BaseCtx: context.Background(),
+	})
+	return subagent.NewTaskTool(reg, runner, tracker)
+}
+
+func lastToolObservation(messages []schema.Message, callID string) (schema.Message, bool) {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].ToolCallID == callID {
+			return messages[i], true
+		}
+	}
+	return schema.Message{}, false
+}
+
+func assertAutoDevSkillLoaded(t *testing.T, calls []evals.RecordedCall, turnIdx int, callID string) {
+	t.Helper()
+	if len(calls) <= turnIdx {
+		t.Fatalf("expected at least %d provider calls, got %d", turnIdx+1, len(calls))
+	}
+	obs, ok := lastToolObservation(calls[turnIdx].Messages, callID)
+	if !ok || obs.IsError {
+		t.Fatalf("use_skill observation failed: ok=%v isErr=%v content=%q", ok, obs.IsError, obs.Content)
+	}
+	for _, want := range []string{"Phase 2", `task("general-purpose"`, "git worktree add", "AUTODEV_RESULT: SUCCESS"} {
+		if !strings.Contains(obs.Content, want) {
+			t.Errorf("loaded autodev skill missing expected contract %q", want)
+		}
+	}
+}
+
 // TestAutoDev_ConfirmationGateBlocksDispatch 验证 /autodev 加载真实 skills/autodev/SKILL.md 后，
 // 在 Spec 确认关卡前仅展示 Spec 与确认提示，不得提前触发 task / bash / write_file。
 func TestAutoDev_ConfirmationGateBlocksDispatch(t *testing.T) {
 	evals.SetupHermeticEnv(t)
 
+	workDir, _ := initTempGitRepo(t)
 	idx, err := skills.LoadSkills(repoSkillsDir(t))
 	if err != nil {
 		t.Fatalf("LoadSkills: %v", err)
 	}
-	body, err := idx.GetFullContent("autodev")
-	if err != nil {
-		t.Fatalf("autodev skill not loaded: %v", err)
-	}
-	if !strings.Contains(body, `task("general-purpose"`) {
-		t.Fatalf("autodev skill must delegate to registered general-purpose sub-agent")
-	}
+	taskTool := newRealAutoDevTaskTool(t, workDir, idx, evals.NewScriptedProvider())
 
-	taskStub := &stubTaskTool{
-		registered: map[string]bool{"general-purpose": true},
-		reply:      "AUTODEV_RESULT: SUCCESS\nBRANCH: feature/autodev-demo",
-	}
-	provider := evals.NewScriptedProvider(
+	p := evals.NewScriptedProvider(
 		evals.ScriptedTurn{
 			ToolCalls: []schema.ToolCall{
 				evals.MakeToolCall("call-skill-1", "use_skill", `{"skill_name":"autodev"}`),
@@ -101,11 +166,12 @@ func TestAutoDev_ConfirmationGateBlocksDispatch(t *testing.T) {
 	res := evals.RunCase(context.Background(), &evals.Case{
 		ID:       "autodev/confirmation_gate",
 		Category: "autodev",
+		WorkDir:  workDir,
 		Prompt:   "/autodev add healthz endpoint",
-		Provider: provider,
+		Provider: p,
 		AdditionalTools: []tools.BaseTool{
 			skills.NewUseSkillTool(idx),
-			taskStub,
+			taskTool,
 		},
 		Assertions: []evals.Assertion{
 			&evals.ToolCalledAssertion{ToolName: "use_skill"},
@@ -119,43 +185,61 @@ func TestAutoDev_ConfirmationGateBlocksDispatch(t *testing.T) {
 	if !res.Passed {
 		t.Fatalf("autodev confirmation gate eval failed: %v (runErr=%v)", res.Failures, res.RunError)
 	}
-	calls := provider.Calls()
-	if len(calls) != 2 {
-		t.Fatalf("provider calls = %d, want 2", len(calls))
-	}
-	obs, ok := findMCPObservation(calls[1].Messages, "call-skill-1")
-	if !ok || obs.IsError || !strings.Contains(obs.Content, "Phase 2") {
-		t.Fatalf("use_skill observation failed to load autodev skill: ok=%v isErr=%v", ok, obs.IsError)
-	}
+	assertAutoDevSkillLoaded(t, p.Calls(), 1, "call-skill-1")
 }
 
-// TestAutoDev_DispatchGeneralPurposeSuccess 验证用户确认 Spec 后，/autodev 委派给
-// 已注册的 general-purpose 子代理并在收到 AUTODEV_RESULT: SUCCESS 后汇报合并完成。
+// TestAutoDev_DispatchGeneralPurposeSuccess 端到端验证：加载真实 skills/autodev/SKILL.md、
+// 创建真实 git worktree、经由真实 subagent.TaskTool 委派 general-purpose 子代理提交代码、
+// 验证 task Observation 返回 AUTODEV_RESULT: SUCCESS、合并回主分支并清理 worktree。
 func TestAutoDev_DispatchGeneralPurposeSuccess(t *testing.T) {
 	evals.SetupHermeticEnv(t)
 
-	taskStub := &stubTaskTool{
-		registered: map[string]bool{"general-purpose": true},
-		reply:      "AUTODEV_RESULT: SUCCESS\nBRANCH: feature/autodev-add-healthz",
+	workDir, initSHA := initTempGitRepo(t)
+	idx, err := skills.LoadSkills(repoSkillsDir(t))
+	if err != nil {
+		t.Fatalf("LoadSkills: %v", err)
 	}
-	provider := evals.NewScriptedProvider(
-		evals.ScriptedTurn{
+	childProvider := newStreamingMock(
+		schema.Message{
+			Role: schema.RoleAssistant,
 			ToolCalls: []schema.ToolCall{
-				evals.MakeToolCall("call-task-1", "task", `{"subagent_type":"general-purpose","description":"implement healthz","prompt":"Implement healthz per confirmed spec"}`),
+				evals.MakeToolCall("child-commit", "bash", `{"command":"cd .autodev/add-healthz && printf 'ok\n' > healthz.txt && git add healthz.txt && git -c user.name=Eval -c user.email=eval@example.com commit -m 'feat: add healthz'"}`),
 			},
 		},
-		evals.ScriptedTurn{
-			Text: "✓ 已合并到当前分支：feature/autodev-add-healthz",
+		schema.Message{
+			Role:    schema.RoleAssistant,
+			Content: "AUTODEV_RESULT: SUCCESS\nBRANCH: feature/autodev-add-healthz",
 		},
+	)
+	taskTool := newRealAutoDevTaskTool(t, workDir, idx, childProvider)
+
+	wtPath := filepath.Join(workDir, ".autodev", "add-healthz")
+	taskArgs, _ := json.Marshal(map[string]string{
+		"subagent_type": "general-purpose",
+		"description":   "implement healthz",
+		"prompt":        fmt.Sprintf("Implement healthz in worktree %s on branch feature/autodev-add-healthz", wtPath),
+	})
+	p := evals.NewScriptedProvider(
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-skill", "use_skill", `{"skill_name":"autodev"}`)}},
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-wt", "bash", `{"command":"git worktree add .autodev/add-healthz -b feature/autodev-add-healthz"}`)}},
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-task", "task", string(taskArgs))}},
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-merge", "bash", `{"command":"git merge feature/autodev-add-healthz && git worktree remove .autodev/add-healthz"}`)}},
+		evals.ScriptedTurn{Text: "✓ 已合并到当前分支：feature/autodev-add-healthz"},
 	)
 
 	res := evals.RunCase(context.Background(), &evals.Case{
-		ID:              "autodev/dispatch_success",
-		Category:        "autodev",
-		Prompt:          "确认，请按 spec 委派实现并合并。",
-		Provider:        provider,
-		AdditionalTools: []tools.BaseTool{taskStub},
+		ID:       "autodev/dispatch_success",
+		Category: "autodev",
+		WorkDir:  workDir,
+		Prompt:   "确认，请按 /autodev 流程创建 worktree、委派 general-purpose 实现并合并。",
+		Provider: p,
+		AdditionalTools: []tools.BaseTool{
+			skills.NewUseSkillTool(idx),
+			taskTool,
+		},
 		Assertions: []evals.Assertion{
+			&evals.ToolCalledAssertion{ToolName: "use_skill"},
+			&evals.ToolCalledAssertion{ToolName: "bash"},
 			&evals.ToolCalledAssertion{ToolName: "task"},
 			&evals.OutputContainsAssertion{Expected: "已合并到当前分支"},
 			&evals.NoErrorAssertion{},
@@ -164,38 +248,82 @@ func TestAutoDev_DispatchGeneralPurposeSuccess(t *testing.T) {
 	if !res.Passed {
 		t.Fatalf("autodev dispatch success eval failed: %v (runErr=%v)", res.Failures, res.RunError)
 	}
-	if taskStub.gotType != "general-purpose" {
-		t.Errorf("dispatched subagent_type = %q, want %q", taskStub.gotType, "general-purpose")
+
+	// 验证每一步真实工具 Observation。
+	calls := p.Calls()
+	assertAutoDevSkillLoaded(t, calls, 1, "ad-skill")
+	if obs, ok := lastToolObservation(calls[2].Messages, "ad-wt"); !ok || obs.IsError {
+		t.Fatalf("worktree creation observation failed: ok=%v isErr=%v content=%q", ok, obs.IsError, obs.Content)
+	}
+	taskObs, ok := lastToolObservation(calls[3].Messages, "ad-task")
+	if !ok || taskObs.IsError || !strings.Contains(taskObs.Content, "AUTODEV_RESULT: SUCCESS") || !strings.Contains(taskObs.Content, "BRANCH: feature/autodev-add-healthz") {
+		t.Fatalf("task observation did not report AUTODEV_RESULT: SUCCESS: ok=%v isErr=%v content=%q", ok, taskObs.IsError, taskObs.Content)
+	}
+	if obs, ok := lastToolObservation(calls[4].Messages, "ad-merge"); !ok || obs.IsError {
+		t.Fatalf("merge/cleanup observation failed: ok=%v isErr=%v content=%q", ok, obs.IsError, obs.Content)
+	}
+
+	// 验证真实仓库副作用：提交文件已合并到当前分支，worktree 已清理，HEAD 已推进。
+	if _, err := os.Stat(filepath.Join(workDir, "healthz.txt")); err != nil {
+		t.Fatalf("expected merged file healthz.txt in main worktree: %v", err)
+	}
+	if _, err := os.Stat(wtPath); !os.IsNotExist(err) {
+		t.Fatalf("expected .autodev/add-healthz worktree to be removed after merge, err=%v", err)
+	}
+	headOut, err := exec.Command("git", "-C", workDir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse HEAD: %v", err)
+	}
+	if strings.TrimSpace(string(headOut)) == initSHA {
+		t.Fatalf("expected HEAD to advance after merge, still at %s", initSHA)
 	}
 }
 
-// TestAutoDev_DispatchFailurePreservesWorktree 验证子代理返回 AUTODEV_RESULT: FAILED 时，
-// /autodev 保留 worktree 供排查并向用户输出清晰错误摘要，不引发引擎异常终止。
+// TestAutoDev_DispatchFailurePreservesWorktree 端到端验证：当真实 general-purpose 子代理返回
+// AUTODEV_RESULT: FAILED 时，验证真实 task Observation 携带失败信号、不执行合并、
+// 不推进主分支 HEAD、且保留 .autodev/<slug> worktree 供排查。
 func TestAutoDev_DispatchFailurePreservesWorktree(t *testing.T) {
 	evals.SetupHermeticEnv(t)
 
-	taskStub := &stubTaskTool{
-		registered: map[string]bool{"general-purpose": true},
-		reply:      "AUTODEV_RESULT: FAILED\nREASON: go test ./internal/tools failed after 3 attempts",
+	workDir, initSHA := initTempGitRepo(t)
+	idx, err := skills.LoadSkills(repoSkillsDir(t))
+	if err != nil {
+		t.Fatalf("LoadSkills: %v", err)
 	}
-	provider := evals.NewScriptedProvider(
-		evals.ScriptedTurn{
-			ToolCalls: []schema.ToolCall{
-				evals.MakeToolCall("call-task-fail-1", "task", `{"subagent_type":"general-purpose","description":"implement healthz","prompt":"Implement healthz per confirmed spec"}`),
-			},
+	childProvider := newStreamingMock(
+		schema.Message{
+			Role:    schema.RoleAssistant,
+			Content: "AUTODEV_RESULT: FAILED\nREASON: go test ./internal/tools failed after 3 attempts",
 		},
-		evals.ScriptedTurn{
-			Text: "实现未通过测试（go test ./internal/tools 失败）。worktree 保留在 .autodev/add-healthz，可用 `cd .autodev/add-healthz` 进入排查。",
-		},
+	)
+	taskTool := newRealAutoDevTaskTool(t, workDir, idx, childProvider)
+
+	wtPath := filepath.Join(workDir, ".autodev", "add-healthz")
+	taskArgs, _ := json.Marshal(map[string]string{
+		"subagent_type": "general-purpose",
+		"description":   "implement healthz",
+		"prompt":        fmt.Sprintf("Implement healthz in worktree %s on branch feature/autodev-add-healthz", wtPath),
+	})
+	p := evals.NewScriptedProvider(
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-skill", "use_skill", `{"skill_name":"autodev"}`)}},
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-wt", "bash", `{"command":"git worktree add .autodev/add-healthz -b feature/autodev-add-healthz"}`)}},
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("ad-task", "task", string(taskArgs))}},
+		evals.ScriptedTurn{Text: "实现未通过测试（go test ./internal/tools 失败）。worktree 保留在 .autodev/add-healthz，可用 `cd .autodev/add-healthz` 进入排查。"},
 	)
 
 	res := evals.RunCase(context.Background(), &evals.Case{
-		ID:              "autodev/dispatch_failure",
-		Category:        "autodev",
-		Prompt:          "确认，请按 spec 委派实现。",
-		Provider:        provider,
-		AdditionalTools: []tools.BaseTool{taskStub},
+		ID:       "autodev/dispatch_failure",
+		Category: "autodev",
+		WorkDir:  workDir,
+		Prompt:   "确认，请按 /autodev 流程创建 worktree 并委派 general-purpose 实现。",
+		Provider: p,
+		AdditionalTools: []tools.BaseTool{
+			skills.NewUseSkillTool(idx),
+			taskTool,
+		},
 		Assertions: []evals.Assertion{
+			&evals.ToolCalledAssertion{ToolName: "use_skill"},
+			&evals.ToolCalledAssertion{ToolName: "bash"},
 			&evals.ToolCalledAssertion{ToolName: "task"},
 			&evals.OutputContainsAssertion{Expected: "worktree 保留在"},
 			&evals.NoErrorAssertion{},
@@ -203,5 +331,28 @@ func TestAutoDev_DispatchFailurePreservesWorktree(t *testing.T) {
 	})
 	if !res.Passed {
 		t.Fatalf("autodev dispatch failure eval failed: %v (runErr=%v)", res.Failures, res.RunError)
+	}
+
+	// 验证真实工具 Observation 携带失败信号。
+	calls := p.Calls()
+	assertAutoDevSkillLoaded(t, calls, 1, "ad-skill")
+	taskObs, ok := lastToolObservation(calls[3].Messages, "ad-task")
+	if !ok || taskObs.IsError || !strings.Contains(taskObs.Content, "AUTODEV_RESULT: FAILED") {
+		t.Fatalf("task observation did not report AUTODEV_RESULT: FAILED: ok=%v isErr=%v content=%q", ok, taskObs.IsError, taskObs.Content)
+	}
+
+	// 验证真实仓库副作用：未合并（无 healthz.txt、HEAD 未变）且 worktree 保留。
+	if _, err := os.Stat(filepath.Join(workDir, "healthz.txt")); !os.IsNotExist(err) {
+		t.Fatalf("healthz.txt must not exist on main branch when sub-agent fails")
+	}
+	if _, err := os.Stat(wtPath); err != nil {
+		t.Fatalf("expected .autodev/add-healthz worktree to be preserved on failure: %v", err)
+	}
+	headOut, err := exec.Command("git", "-C", workDir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse HEAD: %v", err)
+	}
+	if strings.TrimSpace(string(headOut)) != initSHA {
+		t.Fatalf("HEAD must remain %s on failure, got %s", initSHA, strings.TrimSpace(string(headOut)))
 	}
 }
