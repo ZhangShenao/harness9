@@ -44,6 +44,9 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
+      - name: Repo guardrails (AST & contract lint)
+        run: go test -count=1 ./internal/repoguard/...
+
       - name: AutoCorrect lint
         uses: huacnlee/autocorrect-action@main
 
