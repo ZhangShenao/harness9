@@ -20,14 +20,16 @@ type sseEvent struct {
 
 // sseReader 按 SSE 规范从流中读取事件。
 type sseReader struct {
-	r *bufio.Reader
+	r     *bufio.Reader
+	retry int // 最近一次完整事件携带的 retry；-1 表示尚未设置
 }
 
 func newSSEReader(r io.Reader) *sseReader {
-	return &sseReader{r: bufio.NewReaderSize(r, 64*1024)}
+	return &sseReader{r: bufio.NewReaderSize(r, 64*1024), retry: -1}
 }
 
-// next 读取下一条事件。流结束时返回 io.EOF。
+// next 读取下一条完整事件。流结束时返回 io.EOF。
+// 按 WHATWG SSE 规范，EOF 时丢弃尚未以空行结束的不完整事件。
 func (s *sseReader) next() (sseEvent, error) {
 	ev := sseEvent{Retry: -1}
 	var data []string
@@ -37,35 +39,37 @@ func (s *sseReader) next() (sseEvent, error) {
 	for {
 		line, err := s.r.ReadString('\n')
 		if err != nil && len(line) == 0 {
-			if err == io.EOF && gotField {
-				ev.Data = strings.Join(data, "\n")
-				return ev, nil
-			}
-			return sseEvent{}, err
+			return sseEvent{Retry: -1}, err
 		}
 		total += len(line)
 		if total > sseMaxEventBytes {
-			return sseEvent{}, fmt.Errorf("sse event exceeds %d bytes", sseMaxEventBytes)
+			return sseEvent{Retry: -1}, fmt.Errorf("sse event exceeds %d bytes", sseMaxEventBytes)
+		}
+
+		if err == io.EOF && !strings.HasSuffix(line, "\n") {
+			// 最后一行没有换行且流已结束：事件不完整，丢弃。
+			return sseEvent{Retry: -1}, io.EOF
 		}
 
 		line = strings.TrimRight(line, "\r\n")
 		if line == "" {
 			if !gotField {
 				if err == io.EOF {
-					return sseEvent{}, io.EOF
+					return sseEvent{Retry: -1}, io.EOF
 				}
 				continue
 			}
 			ev.Data = strings.Join(data, "\n")
+			if ev.Retry >= 0 {
+				s.retry = ev.Retry
+			} else {
+				ev.Retry = s.retry
+			}
 			return ev, nil
 		}
 		if strings.HasPrefix(line, ":") {
 			if err == io.EOF {
-				if gotField {
-					ev.Data = strings.Join(data, "\n")
-					return ev, nil
-				}
-				return sseEvent{}, io.EOF
+				return sseEvent{Retry: -1}, io.EOF
 			}
 			continue
 		}
@@ -87,8 +91,7 @@ func (s *sseReader) next() (sseEvent, error) {
 		}
 
 		if err == io.EOF {
-			ev.Data = strings.Join(data, "\n")
-			return ev, nil
+			return sseEvent{Retry: -1}, io.EOF
 		}
 	}
 }

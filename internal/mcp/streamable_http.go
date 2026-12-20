@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +25,7 @@ const (
 	headerMCPProtocolVersion  = "MCP-Protocol-Version"
 	headerLastEventID         = "Last-Event-ID"
 	jsonRPCCancelledMethod    = "notifications/cancelled"
+	jsonRPCMethodNotFound     = -32601
 )
 
 // protocolVersionTransport 由需要协商 MCP 协议版本的传输实现。
@@ -32,6 +34,14 @@ type protocolVersionTransport interface {
 	offeredProtocolVersion() string
 	applyNegotiatedProtocolVersion(version string) error
 }
+
+// rpcCompletedError 表示已经收到匹配的 JSON-RPC 错误响应，请求已结束，不应再恢复 SSE 流。
+type rpcCompletedError struct {
+	err error
+}
+
+func (e *rpcCompletedError) Error() string { return e.err.Error() }
+func (e *rpcCompletedError) Unwrap() error { return e.err }
 
 // StreamableHTTPTransport 实现 MCP Streamable HTTP 传输：
 // POST JSON-RPC、解析 JSON 或 SSE 响应、跟踪 Mcp-Session-Id，
@@ -46,15 +56,22 @@ type StreamableHTTPTransport struct {
 	mu              sync.Mutex
 	sessionID       string
 	protocolVersion string
+
+	lifeCtx    context.Context
+	lifeCancel context.CancelFunc
+	cancelWG   sync.WaitGroup
 }
 
 // NewStreamableHTTPTransport 创建 StreamableHTTPTransport。
 func NewStreamableHTTPTransport(url string, headers map[string]string) *StreamableHTTPTransport {
+	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	return &StreamableHTTPTransport{
 		url:             url,
 		headers:         headers,
 		client:          &http.Client{},
 		protocolVersion: streamableProtocolVersion,
+		lifeCtx:         lifeCtx,
+		lifeCancel:      lifeCancel,
 	}
 }
 
@@ -101,7 +118,7 @@ func (t *StreamableHTTPTransport) Send(ctx context.Context, method string, param
 		return nil, fmt.Errorf("marshal request: %w", err)
 	}
 
-	result, lastEventID, err := t.postRPC(ctx, body, id)
+	result, lastEventID, retryMS, err := t.postRPC(ctx, body, id)
 	if err == nil {
 		return result, nil
 	}
@@ -109,11 +126,14 @@ func (t *StreamableHTTPTransport) Send(ctx context.Context, method string, param
 		t.sendCancelled(id)
 		return nil, ctx.Err()
 	}
+	if isRPCCompleted(err) {
+		return nil, err
+	}
 	if lastEventID == "" {
 		return nil, err
 	}
 
-	resumed, resumeErr := t.resumeRPC(ctx, id, lastEventID)
+	resumed, resumeErr := t.resumeRPC(ctx, id, lastEventID, retryMS)
 	if resumeErr != nil {
 		if ctx.Err() != nil {
 			t.sendCancelled(id)
@@ -124,44 +144,51 @@ func (t *StreamableHTTPTransport) Send(ctx context.Context, method string, param
 	return resumed, nil
 }
 
-func (t *StreamableHTTPTransport) postRPC(ctx context.Context, body []byte, id int64) (json.RawMessage, string, error) {
+func isRPCCompleted(err error) bool {
+	var done *rpcCompletedError
+	return errors.As(err, &done)
+}
+
+func (t *StreamableHTTPTransport) postRPC(ctx context.Context, body []byte, id int64) (json.RawMessage, string, int, error) {
 	httpReq, err := t.newRequest(ctx, http.MethodPost, bytes.NewReader(body))
 	if err != nil {
-		return nil, "", err
+		return nil, "", -1, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", streamableAccept)
 
 	resp, err := t.client.Do(httpReq)
 	if err != nil {
-		return nil, "", fmt.Errorf("http post: %w", err)
+		return nil, "", -1, fmt.Errorf("http post: %w", err)
 	}
 	defer resp.Body.Close()
 
 	t.captureSessionID(resp)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return nil, "", fmt.Errorf("http post: status %d", resp.StatusCode)
+		return nil, "", -1, fmt.Errorf("http post: status %d", resp.StatusCode)
 	}
 
 	ct := mediaType(resp.Header.Get("Content-Type"))
 	switch ct {
 	case "application/json":
 		result, decErr := decodeRPCResult(resp.Body, id)
-		return result, "", decErr
+		if decErr != nil {
+			return nil, "", -1, &rpcCompletedError{err: decErr}
+		}
+		return result, "", -1, nil
 	case "text/event-stream":
-		result, lastID, sseErr := readSSEUntilResponse(ctx, resp.Body, id)
-		return result, lastID, sseErr
+		return t.readSSEUntilResponse(ctx, resp.Body, id)
 	default:
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return nil, "", fmt.Errorf("unexpected content type %q", resp.Header.Get("Content-Type"))
+		return nil, "", -1, fmt.Errorf("unexpected content type %q", resp.Header.Get("Content-Type"))
 	}
 }
 
-func (t *StreamableHTTPTransport) resumeRPC(ctx context.Context, id int64, lastEventID string) (json.RawMessage, error) {
+func (t *StreamableHTTPTransport) resumeRPC(ctx context.Context, id int64, lastEventID string, retryMS int) (json.RawMessage, error) {
 	var lastErr error
 	for attempt := 0; attempt < streamableMaxResume; attempt++ {
-		if err := ctx.Err(); err != nil {
+		if err := waitRetry(ctx, retryMS); err != nil {
 			return nil, err
 		}
 		httpReq, err := t.newRequest(ctx, http.MethodGet, nil)
@@ -191,7 +218,7 @@ func (t *StreamableHTTPTransport) resumeRPC(ctx context.Context, id int64, lastE
 			return nil, fmt.Errorf("resume unexpected content type %q", resp.Header.Get("Content-Type"))
 		}
 
-		result, nextID, sseErr := readSSEUntilResponse(ctx, resp.Body, id)
+		result, nextID, nextRetry, sseErr := t.readSSEUntilResponse(ctx, resp.Body, id)
 		resp.Body.Close()
 		if sseErr == nil {
 			return result, nil
@@ -199,8 +226,14 @@ func (t *StreamableHTTPTransport) resumeRPC(ctx context.Context, id int64, lastE
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if isRPCCompleted(sseErr) {
+			return nil, sseErr
+		}
 		if nextID != "" {
 			lastEventID = nextID
+		}
+		if nextRetry >= 0 {
+			retryMS = nextRetry
 		}
 		lastErr = sseErr
 	}
@@ -210,16 +243,37 @@ func (t *StreamableHTTPTransport) resumeRPC(ctx context.Context, id int64, lastE
 	return nil, lastErr
 }
 
+func waitRetry(ctx context.Context, retryMS int) error {
+	if retryMS <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(time.Duration(retryMS) * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
 // Notify 通过 HTTP POST 发送 JSON-RPC 通知，期望 202 Accepted。
 func (t *StreamableHTTPTransport) Notify(method string, params json.RawMessage) error {
+	ctx, cancel := context.WithTimeout(t.lifeContext(), streamableNotifyTimeout)
+	defer cancel()
+	return t.notify(ctx, method, params)
+}
+
+func (t *StreamableHTTPTransport) notify(ctx context.Context, method string, params json.RawMessage) error {
 	req := rpcRequest{JSONRPC: "2.0", Method: method, Params: params}
 	body, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), streamableNotifyTimeout)
-	defer cancel()
+	return t.postMessage(ctx, body)
+}
 
+func (t *StreamableHTTPTransport) postMessage(ctx context.Context, body []byte) error {
 	httpReq, err := t.newRequest(ctx, http.MethodPost, bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -240,8 +294,13 @@ func (t *StreamableHTTPTransport) Notify(method string, params json.RawMessage) 
 	return nil
 }
 
-// Close 在存在会话时发送 DELETE，并释放空闲连接。
+// Close 取消后台通知、等待其退出，并在存在会话时发送 DELETE。
 func (t *StreamableHTTPTransport) Close() error {
+	if t.lifeCancel != nil {
+		t.lifeCancel()
+	}
+	t.cancelWG.Wait()
+
 	t.mu.Lock()
 	sessionID := t.sessionID
 	t.mu.Unlock()
@@ -260,6 +319,13 @@ func (t *StreamableHTTPTransport) Close() error {
 	}
 	t.client.CloseIdleConnections()
 	return nil
+}
+
+func (t *StreamableHTTPTransport) lifeContext() context.Context {
+	if t.lifeCtx != nil {
+		return t.lifeCtx
+	}
+	return context.Background()
 }
 
 func (t *StreamableHTTPTransport) newRequest(ctx context.Context, method string, body io.Reader) (*http.Request, error) {
@@ -301,7 +367,13 @@ func (t *StreamableHTTPTransport) sendCancelled(id int64) {
 	if err != nil {
 		return
 	}
-	_ = t.Notify(jsonRPCCancelledMethod, params)
+	t.cancelWG.Add(1)
+	go func() {
+		defer t.cancelWG.Done()
+		ctx, cancel := context.WithTimeout(t.lifeContext(), streamableNotifyTimeout)
+		defer cancel()
+		_ = t.notify(ctx, jsonRPCCancelledMethod, params)
+	}()
 }
 
 func mediaType(contentType string) string {
@@ -328,71 +400,127 @@ func rpcResult(rpcResp rpcResponse, wantID int64) (json.RawMessage, error) {
 }
 
 // readSSEUntilResponse 读取 SSE 直到得到匹配 id 的 JSON-RPC 响应。
-// 返回的 lastEventID 是目前收到的最后一个 event id，供 Last-Event-ID 恢复使用。
-func readSSEUntilResponse(ctx context.Context, body io.Reader, wantID int64) (json.RawMessage, string, error) {
+// 返回的 lastEventID 是目前收到的最后一个完整 event id，供 Last-Event-ID 恢复使用。
+func (t *StreamableHTTPTransport) readSSEUntilResponse(ctx context.Context, body io.Reader, wantID int64) (json.RawMessage, string, int, error) {
 	reader := newSSEReader(body)
 	lastID := ""
+	retryMS := -1
 	for {
 		if err := ctx.Err(); err != nil {
-			return nil, lastID, err
+			return nil, lastID, retryMS, err
 		}
 		ev, err := reader.next()
 		if ev.ID != "" {
 			lastID = ev.ID
 		}
+		if ev.Retry >= 0 {
+			retryMS = ev.Retry
+		}
 		if ev.Data != "" {
-			result, done, parseErr := parseSSEData(ev.Data, wantID)
+			result, done, parseErr := t.handleSSEData(ctx, ev.Data, wantID)
 			if parseErr != nil {
-				return nil, lastID, parseErr
+				return nil, lastID, retryMS, parseErr
 			}
 			if done {
-				return result, lastID, nil
+				return result, lastID, retryMS, nil
 			}
 		}
 		if err != nil {
 			if err == io.EOF {
-				return nil, lastID, fmt.Errorf("sse stream ended before json-rpc response")
+				return nil, lastID, retryMS, fmt.Errorf("sse stream ended before json-rpc response")
 			}
-			return nil, lastID, fmt.Errorf("read sse: %w", err)
+			return nil, lastID, retryMS, fmt.Errorf("read sse: %w", err)
 		}
 	}
 }
 
-func parseSSEData(data string, wantID int64) (json.RawMessage, bool, error) {
+type inboundRPC struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Method  string          `json:"method"`
+	Result  json.RawMessage `json:"result"`
+	Error   *rpcError       `json:"error"`
+}
+
+func (t *StreamableHTTPTransport) handleSSEData(ctx context.Context, data string, wantID int64) (json.RawMessage, bool, error) {
 	trim := strings.TrimSpace(data)
 	if trim == "" {
 		return nil, false, nil
 	}
 	if strings.HasPrefix(trim, "[") {
-		var batch []rpcResponse
+		var batch []json.RawMessage
 		if err := json.Unmarshal([]byte(trim), &batch); err != nil {
 			return nil, false, fmt.Errorf("decode sse batch: %w", err)
 		}
-		for _, msg := range batch {
-			if msg.ID == nil {
-				continue
-			}
-			result, err := rpcResult(msg, wantID)
-			if err != nil {
-				return nil, false, err
-			}
-			if msg.ID != nil && *msg.ID == wantID {
-				return result, true, nil
+		for _, item := range batch {
+			result, done, err := t.handleSSEMessage(ctx, item, wantID)
+			if err != nil || done {
+				return result, done, err
 			}
 		}
 		return nil, false, nil
 	}
+	return t.handleSSEMessage(ctx, json.RawMessage(trim), wantID)
+}
 
-	var msg rpcResponse
-	if err := json.Unmarshal([]byte(trim), &msg); err != nil {
+func (t *StreamableHTTPTransport) handleSSEMessage(ctx context.Context, raw json.RawMessage, wantID int64) (json.RawMessage, bool, error) {
+	var msg inboundRPC
+	if err := json.Unmarshal(raw, &msg); err != nil {
 		return nil, false, fmt.Errorf("decode sse data: %w", err)
 	}
-	if msg.ID == nil {
+	if msg.Method != "" {
+		if hasRPCID(msg.ID) {
+			if err := t.replyServerRequest(ctx, msg); err != nil {
+				return nil, false, err
+			}
+		}
 		return nil, false, nil
 	}
-	result, err := rpcResult(msg, wantID)
-	if err != nil {
-		return nil, false, err
+	if !hasRPCID(msg.ID) {
+		return nil, false, nil
 	}
-	return result, true, nil
+	id, ok := parseNumericRPCID(msg.ID)
+	if !ok || id != wantID {
+		return nil, false, nil
+	}
+	if msg.Error != nil {
+		return nil, false, &rpcCompletedError{err: fmt.Errorf("rpc error %d: %s", msg.Error.Code, msg.Error.Message)}
+	}
+	return msg.Result, true, nil
+}
+
+func hasRPCID(id json.RawMessage) bool {
+	trim := strings.TrimSpace(string(id))
+	return trim != "" && trim != "null"
+}
+
+func parseNumericRPCID(id json.RawMessage) (int64, bool) {
+	var n int64
+	if err := json.Unmarshal(id, &n); err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+func (t *StreamableHTTPTransport) replyServerRequest(ctx context.Context, msg inboundRPC) error {
+	reply := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      json.RawMessage(msg.ID),
+	}
+	if msg.Method == "ping" {
+		reply["result"] = map[string]any{}
+	} else {
+		reply["error"] = map[string]any{
+			"code":    jsonRPCMethodNotFound,
+			"message": "method not found",
+		}
+	}
+	body, err := json.Marshal(reply)
+	if err != nil {
+		return fmt.Errorf("marshal server request reply: %w", err)
+	}
+	if err := t.postMessage(ctx, body); err != nil {
+		return fmt.Errorf("reply server request: %w", err)
+	}
+	return nil
 }
