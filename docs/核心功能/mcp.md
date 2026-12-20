@@ -11,7 +11,7 @@ harness9 的 MCP 集成让 Agent 可以无缝调用任意遵循 [Model Context P
     ↓ LoadConfig
 Config（Servers map）
     ↓ Manager.Start（并发 goroutine，30s timeout/server，fail-soft）
-    ↓ newTransport（stdio / http）
+    ↓ newTransport（stdio / http / streamable-http）
     ↓ Client.Connect（initialize → notifications/initialized → tools/list）
 ServerStatus + ToolDetails
     ↓ sendNotify → appservice 事件桥 → 桌面端MCP 设置面板
@@ -45,6 +45,13 @@ harness9 在每次启动时从项目根目录的 `.mcp.json` 加载 MCP 配置�
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN"
       }
+    },
+    "remote-stream": {
+      "type": "streamable-http",
+      "url": "https://mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
     }
   }
 }
@@ -54,11 +61,11 @@ harness9 在每次启动时从项目根目录的 `.mcp.json` 加载 MCP 配置�
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `type` | string | 传输类型：`"stdio"` 或 `"http"`；省略时根据 `command` / `url` 自动推断 |
+| `type` | string | 传输类型：`"stdio"`、`"http"` 或 `"streamable-http"`；省略时根据 `command` / `url` 自动推断（有 URL 时仍推断为 `"http"`，以保持旧配置兼容） |
 | `command` | string | stdio 服务器的可执行程序（如 `"npx"`, `"python"`）|
 | `args` | []string | 命令行参数（如 `["-y", "@upstash/context7-mcp"]`） |
 | `env` | []string | 注入子进程的额外环境变量（`"KEY=VALUE"` 格式） |
-| `url` | string | HTTP 服务器地址（type=http 时必填） |
+| `url` | string | HTTP 服务器地址（type=http 或 streamable-http 时必填） |
 | `headers` | map | HTTP 请求头（如认证 Bearer Token） |
 
 ### 加载逻辑
@@ -78,7 +85,7 @@ func LoadConfig(path string) (Config, error) {
 
 ---
 
-## 传输层（`internal/mcp/transport.go`）
+## 传输层（`internal/mcp/transport.go`、`internal/mcp/streamable_http.go`）
 
 ### Transport 接口
 
@@ -194,6 +201,12 @@ func (t *HTTPTransport) Send(ctx context.Context, method string, params json.Raw
 }
 ```
 
+### StreamableHTTPTransport
+
+`type: "streamable-http"` 走 MCP Streamable HTTP：每次请求独立 POST，响应可以是 `application/json` 或 `text/event-stream`。传输层会记录 `Mcp-Session-Id`，在后续请求带上协商后的 `MCP-Protocol-Version`，并在 SSE 流中断且已收到 event id 时用 `Last-Event-ID` 发起 GET 恢复。当前不打开用于非请求通知的长连接 GET 流。
+
+`stdio` 与无状态 `http` 仍在 `initialize` 中提供 `2024-11-05`。`streamable-http` 提供 `2025-11-25`，并以服务器在 `initialize` 结果中返回的版本作为后续请求的协议版本；客户端不支持该版本时握手失败。
+
 ---
 
 ## 客户端（`internal/mcp/client.go`）
@@ -210,6 +223,7 @@ MCP 规范要求客户端在开始使用工具前完成三步握手：
                                 "clientInfo":{"name":"harness9","version":"1.0.0"},
                                 "capabilities":{}}}
    Server → Client: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{},...}}
+   （streamable-http 改为提供 "2025-11-25"，并以服务器返回的 protocolVersion 作为协商结果）
 
 2. Client → Server: {"jsonrpc":"2.0","method":"notifications/initialized"}
    （通知，无 ID，Server 不返回响应）
@@ -442,7 +456,7 @@ harness9 MCP 实现参考了 6 个主流 Agent Harness 框架的设计，核心�
 | 命名规范 | `mcp__{server}__{tool}` **双下划线** | Claude Agent SDK、OpenHarness |
 | Server 生命周期 | **Session 级**（main.go 启动时连接，退出时 Stop） | OpenHarness（connect_all/close） |
 | 连接策略 | **并发 fail-soft**（每 Server 独立 goroutine，失败不阻断） | OpenHarness（connect_all 并发） |
-| 传输层 | **stdio + HTTP**（接口抽象，两种实现） | OpenCode（stdio + HTTP + SSE） |
+| 传输层 | **stdio + HTTP + Streamable HTTP**（接口抽象，三种实现） | OpenCode（stdio + HTTP + SSE） |
 | 大工具集 | 当前无特殊优化 | Claude Agent SDK（Tool Search，≤10,000 工具） |
 
 **选择 Adapter 而非 lazy merge 的原因**：harness9 的 Registry 是 Engine 调用路径上的单一入口，Adapter 模式让 MCP 工具在注册阶段就"成为" harness9 工具，无需在 LLM 调用时做任何 MCP 特殊处理。对比 OpenCode 的 `MCP.tools()` lazy merge 方案，Adapter 模式的好处是：工具注册失败（如命名冲突）在启动时就能发现，而非在 LLM 调用时才暴露。

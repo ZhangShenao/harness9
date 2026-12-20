@@ -152,6 +152,11 @@ func newTransport(cfg ServerConfig) (Transport, error) {
 			return nil, fmt.Errorf("http transport requires url field")
 		}
 		return NewHTTPTransport(cfg.URL, cfg.Headers), nil
+	case "streamable-http":
+		if cfg.URL == "" {
+			return nil, fmt.Errorf("streamable-http transport requires url field")
+		}
+		return NewStreamableHTTPTransport(cfg.URL, cfg.Headers), nil
 	default:
 		return nil, fmt.Errorf("unsupported transport type: %q", cfg.transportType())
 	}
