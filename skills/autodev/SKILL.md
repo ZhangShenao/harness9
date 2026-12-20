@@ -1,6 +1,6 @@
 ---
 name: autodev
-description: Feature auto-development — clarify requirements, generate spec, dispatch dev sub-agent to implement and merge into current branch
+description: Feature auto-development — clarify requirements, generate spec, dispatch general-purpose sub-agent to implement and merge into current branch
 trigger: /autodev, autodev
 ---
 
@@ -97,12 +97,12 @@ git worktree add .autodev/<slug> -b feature/autodev-<slug>
 readlink -f .autodev/<slug>
 ```
 
-### 3.3 委派 dev sub-agent
+### 3.3 委派 general-purpose sub-agent
 
-调用 task 工具委派 dev sub-agent：
+调用 `task` 工具委派内置已注册的 `general-purpose` sub-agent（并明确给出实现、验证与结构化返回约定）：
 
 ```
-task("dev", "以下是需要实现的 Feature Spec：\n\n<spec 全文>\n\n工作目录（git worktree 绝对路径）：<worktreePath>")
+task("general-purpose", "以下是需要实现的 Feature Spec：\n\n<spec 全文>\n\n工作目录（git worktree 绝对路径）：<worktreePath>\n分支名：feature/autodev-<slug>\n\n执行要求：\n1. 在 <worktreePath> 内阅读 AGENTS.md 与相关代码，完成实现与单元测试（如涉及 Agent 行为补充 internal/evals/dataset/ 用例）\n2. 运行 gofmt -w、go build ./...、go vet ./...、go test ./...，失败时最多迭代修复 3 轮\n3. 全部通过后在 worktree 分支提交代码（不提交无关文件）\n4. 最终回复必须包含以下两行之一：\n   - 成功时：`AUTODEV_RESULT: SUCCESS` 与 `BRANCH: feature/autodev-<slug>`\n   - 失败时：`AUTODEV_RESULT: FAILED` 与失败原因摘要")
 ```
 
 ### 3.4 处理结果

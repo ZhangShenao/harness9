@@ -3,10 +3,12 @@
 package repoguard
 
 import (
+	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -480,8 +482,9 @@ func TestAgentsMdBudget(t *testing.T) {
 	}
 }
 
-// TestNoHardcodedSecrets 扫描仓库文本文件，防止真实密钥（飞书 App Secret、
+// TestNoHardcodedSecrets 扫描 Git 已跟踪的文本文件，防止真实密钥（飞书 App Secret、
 // Anthropic/GitHub/AWS 凭据等）误提交到代码或文档中。
+// 仅扫描已跟踪文件（通过 git ls-files），避免误报被 .gitignore 排除的本地 .env 配置。
 func TestNoHardcodedSecrets(t *testing.T) {
 	patterns := []struct {
 		name string
@@ -493,9 +496,6 @@ func TestNoHardcodedSecrets(t *testing.T) {
 		{"aws_access_key", regexp.MustCompile(`AKIA[0-9A-Z]{16}`)},
 	}
 
-	skipDirs := map[string]bool{
-		".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
-	}
 	textExts := map[string]bool{
 		".go": true, ".md": true, ".yml": true, ".yaml": true, ".json": true,
 		".toml": true, ".sh": true, ".py": true, ".ts": true, ".tsx": true,
@@ -503,7 +503,53 @@ func TestNoHardcodedSecrets(t *testing.T) {
 	}
 
 	root := repoRoot(t)
-	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+	files := listTrackedFiles(t, root)
+	selfRel := filepath.Join("internal", "repoguard", "repoguard_test.go")
+
+	for _, rel := range files {
+		if rel == selfRel {
+			continue
+		}
+		if !textExts[strings.ToLower(filepath.Ext(rel))] {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		for _, p := range patterns {
+			if p.re.Match(data) {
+				t.Errorf("%s: potential hardcoded secret matched pattern %q", rel, p.name)
+			}
+		}
+	}
+}
+
+func listTrackedFiles(t *testing.T, root string) []string {
+	t.Helper()
+	cmd := exec.Command("git", "ls-files", "-z")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err == nil {
+		raw := bytes.Split(out, []byte{0})
+		files := make([]string, 0, len(raw))
+		for _, item := range raw {
+			if len(item) > 0 {
+				files = append(files, filepath.FromSlash(string(item)))
+			}
+		}
+		return files
+	}
+
+	// 非 git 工作区回退：遍历文件系统但显式排除 .env 本地凭据文件（保留 .env.example）。
+	skipDirs := map[string]bool{
+		".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
+	}
+	var files []string
+	walkErr := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -513,25 +559,16 @@ func TestNoHardcodedSecrets(t *testing.T) {
 			}
 			return nil
 		}
-		if !textExts[strings.ToLower(filepath.Ext(entry.Name()))] {
+		name := entry.Name()
+		if name == ".env" || (strings.HasPrefix(name, ".env.") && name != ".env.example") {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		if rel == filepath.Join("internal", "repoguard", "repoguard_test.go") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, p := range patterns {
-			if p.re.Match(data) {
-				t.Errorf("%s: potential hardcoded secret matched pattern %q", rel, p.name)
-			}
-		}
+		files = append(files, rel)
 		return nil
 	})
-	if err != nil {
-		t.Fatalf("walk repo for secrets: %v", err)
+	if walkErr != nil {
+		t.Fatalf("walk repo for secrets: %v", walkErr)
 	}
+	return files
 }
