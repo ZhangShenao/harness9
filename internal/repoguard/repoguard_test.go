@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -476,5 +477,61 @@ func TestAgentsMdBudget(t *testing.T) {
 	}
 	if info.Size() > maxAgentsMdBytes {
 		t.Errorf("AGENTS.md size is %d bytes, exceeds %d-byte budget; move enforceable rules to internal/repoguard/", info.Size(), maxAgentsMdBytes)
+	}
+}
+
+// TestNoHardcodedSecrets 扫描仓库文本文件，防止真实密钥（飞书 App Secret、
+// Anthropic/GitHub/AWS 凭据等）误提交到代码或文档中。
+func TestNoHardcodedSecrets(t *testing.T) {
+	patterns := []struct {
+		name string
+		re   *regexp.Regexp
+	}{
+		{"feishu_app_secret", regexp.MustCompile(`FEISHU_APP_SECRET\s*=\s*[A-Za-z0-9]{24,}`)},
+		{"anthropic_key", regexp.MustCompile(`sk-ant-api03-[A-Za-z0-9_-]{20,}`)},
+		{"github_pat", regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{36,}`)},
+		{"aws_access_key", regexp.MustCompile(`AKIA[0-9A-Z]{16}`)},
+	}
+
+	skipDirs := map[string]bool{
+		".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
+	}
+	textExts := map[string]bool{
+		".go": true, ".md": true, ".yml": true, ".yaml": true, ".json": true,
+		".toml": true, ".sh": true, ".py": true, ".ts": true, ".tsx": true,
+		".js": true, ".mjs": true, ".env": true, ".example": true, ".txt": true,
+	}
+
+	root := repoRoot(t)
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if skipDirs[entry.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !textExts[strings.ToLower(filepath.Ext(entry.Name()))] {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, path)
+		if rel == filepath.Join("internal", "repoguard", "repoguard_test.go") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, p := range patterns {
+			if p.re.Match(data) {
+				t.Errorf("%s: potential hardcoded secret matched pattern %q", rel, p.name)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk repo for secrets: %v", err)
 	}
 }
