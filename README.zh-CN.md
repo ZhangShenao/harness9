@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img alt="harness9 演示：无需 API Key 的工具错误恢复与并发会话" src="docs/assets/harness9-demo.gif" width="100%">
+  <img alt="harness9 桌面端演示：选择工作目录、流式工具调用、审批命令，并审查 Plan/Diff" src="docs/assets/harness9-demo.gif" width="100%">
 </p>
 
 harness9 把可调用工具的 Agent 循环嵌进你自己的 Go 服务，支持流式事件、`context` 取消、工具超时和并发工具执行。想要界面而不是 `import` 时，用 macOS 桌面端或 `harness9-server` HTTP/SSE 服务。

@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img alt="harness9 demo: tool error recovery and concurrent sessions with no API key" src="docs/assets/harness9-demo.gif" width="100%">
+  <img alt="harness9 desktop demo: choose a workspace, stream tool calls, approve a command, and review Plan/Diff" src="docs/assets/harness9-demo.gif" width="100%">
 </p>
 
 harness9 embeds a tool-calling Agent loop in your own Go service, with streaming events, `context` cancellation, tool timeouts, and concurrent tool execution. Prefer a UI over an import? Use the macOS desktop app or the `harness9-server` HTTP/SSE service.
