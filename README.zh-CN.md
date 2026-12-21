@@ -16,44 +16,89 @@
 </p>
 
 <p align="center">
-  <strong>把一套本地优先的 Agent 运行时嵌进 Go 服务。</strong><br>
-  从公开 SDK 开始：<code>go get github.com/ZhangShenao/harness9/v2</code>
+  <strong>一个显式、可嵌入 Go 服务的 Agent 循环。</strong><br>
+  公开 Go SDK：<code>go get github.com/ZhangShenao/harness9/v2</code>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> | 简体中文
 </p>
 
-harness9 面向要把生产级 Agent 循环放进自己服务的 Go 开发者：工具、记忆和权限都在一个模块里。内置默认工具（包括 bash）在本地进程执行，除非你传入自己的工具。想要界面而不是 `import` 时，用桌面端或 HTTP/SSE 服务。
+<p align="center">
+  <img alt="harness9 桌面端演示：选择工作目录、流式工具调用、审批命令，并审查 Plan/Diff" src="docs/assets/harness9-demo.gif" width="100%">
+</p>
 
-macOS 桌面端和 `harness9-server` 是另外两种用法。
+harness9 把可调用工具的 Agent 循环嵌进你自己的 Go 服务，支持流式事件、`context` 取消、工具超时和并发工具执行。想要界面而不是 `import` 时，用 macOS 桌面端或 `harness9-server` HTTP/SSE 服务。
+
+- **无需 API Key 试用：** `go run ./examples/tool-failure`（见[快速开始](#快速开始)）。
+- **SWE-bench Lite 自评 88.7%**（266/300，kimi-k3，严格 pass@1，[详见](#swe-bench-benchmark)）。
 
 | 入口 | 适合谁 | 怎么开始 |
 |---|---|---|
 | **Go SDK（`/v2`）** | 把 Agent 嵌进 Go 服务 | `go get github.com/ZhangShenao/harness9/v2` |
-| **macOS 桌面端** | 本地工作台：会话、对话、审批、Plan/Diff | [v2.1.4 Apple Silicon 应用](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
-| **`harness9-server`** | 任意 Web 客户端，走 HTTP/SSE | [v2.1.4 Linux 与 macOS 二进制](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
+| **macOS 桌面端** | 本地工作台：会话、对话、审批、Plan/Diff | [v2.2.0 Apple Silicon 应用](https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_darwin_arm64.zip) |
+| **`harness9-server`** | 任意 Web 客户端，走 HTTP/SSE | [v2.2.0 Linux 与 macOS 二进制](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) |
 
-**目录：** [为什么选择 harness9？](#为什么选择-harness9) · [快速开始](#快速开始) · [架构总览](#架构总览) · [核心特性](#核心特性) · [生态](#生态) · [SWE-bench](#swe-bench-benchmark) · [文档](#文档)
+**目录：** [为什么选择 harness9？](#为什么选择-harness9) · [快速开始](#快速开始) · [参与贡献](#参与贡献) · [架构总览](#架构总览) · [核心特性](#核心特性) · [生态](#生态) · [执行模型与安全边界](#执行模型与安全边界) · [SWE-bench](#swe-bench-benchmark) · [文档](#文档)
 
 ---
 
 ## 为什么选择 harness9？
 
-大多数 Agent 框架要么过于臃肿（满屏抽象层、数百个依赖），要么过于简陋（仅能跑个 demo）。harness9 走中间路线：
-
-| 原则 | 说明 |
+| | |
 |---|---|
-| **Local-First** | 会话数据留在本机（SQLite、tool_results、plans）。公开 SDK 与 `harness9-server` 的内置工具调用（包括 bash）在本地进程执行。macOS 桌面端在沙箱设置未指定时把 bash 送进 Docker（`SANDBOX_ENABLED=false` 时 bash 在本地执行），选中 Seatbelt 后端时走 `sandbox-exec`。代码留在本机，除非你启用的工具把它发出去。 |
-| **轻量级** | 最小化抽象层，代码直白易读，极少的直接依赖 |
-| **功能完备** | 覆盖 Agent 运行所需的全部核心模块 |
-| **生产可用** | 错误恢复、上下文管理、超时控制、并发工具执行等生产级特性 |
+| **显式 Go 循环** | 工具调用循环是本仓库里的普通 Go 代码，不是由其他框架编译出来的图。你可以阅读、单步调试并扩展它。 |
+| **可嵌入的公开 SDK** | `github.com/ZhangShenao/harness9/v2` 提供 `Agent`、`Run` / `RunStream`、通过 `NewFuncTool` 注册的自定义工具，以及带类型的事件流。 |
+| **可控的运行** | `context` 取消、`WithToolTimeout`、`WithMaxTurns` 和 `WithMaxConcurrentTools`。自定义工具错误会作为 `tool.completed` 观察结果返回，模型可以据此修正调用。 |
+| **三种运行方式** | Go SDK、`harness9-server` HTTP/SSE 服务，以及 macOS 桌面端。内置 OpenTelemetry 追踪与指标，MCP 服务器通过 `.mcp.json` 接入。SWE-bench Lite 自评 88.7%（[详见](#swe-bench-benchmark)）。 |
 
-v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息由调用方通过 `history` 传入。内置工具不构成安全边界。
+内置工具在哪里执行、公开 SDK 不包含哪些能力，见[执行模型与安全边界](#执行模型与安全边界)。
 
 ---
 
 ## 快速开始
+
+### 无需 API Key 试用
+
+克隆仓库后，运行其中一个进程内的确定性示例：
+
+```bash
+git clone https://github.com/ZhangShenao/harness9.git
+cd harness9
+go run ./examples/tool-failure
+```
+
+输出（录自 v2.2.0）：
+
+```text
+events: task.started model.finished model.usage tool.started tool.completed model.finished model.usage tool.started tool.completed text.delta model.finished model.usage run.completed
+tool divide is_error=true output="Error executing divide: division by zero"
+tool divide is_error=false output="5"
+run.completed turns=3 output="10 / 2 = 5"
+```
+
+`divide` 工具在除数为 0 时失败。错误会作为 `is_error=true` 的 `tool.completed` 观察结果返回给模型，模型修正参数后重试，这次运行随后完成。
+
+```bash
+go run ./examples/concurrent-sessions
+```
+
+```text
+billing session: billing: invoice 1042
+billing events: task.started text.delta model.finished model.usage run.completed
+support session: support: ticket 88
+support events: task.started text.delta model.finished model.usage run.completed
+distinct runs: true
+concurrent: overlapped
+```
+
+同一个 `Agent` 同时服务两个重叠的 session，每次 `Run` 保留自己的历史和 run id。
+
+| 程序 | 行为 | API Key |
+|---|---|---|
+| [tool-failure](examples/tool-failure/main.go) | 自定义工具错误会变成带 `is_error` 的 `tool.completed` 观察结果。这次运行继续，模型可以修正参数后再完成。 | 不需要 |
+| [concurrent-sessions](examples/concurrent-sessions/main.go) | 同一个 `Agent` 可以同时服务多个重叠的 session。每次 `Run` 保留自己的历史、run id 和 context。 | 不需要 |
+| [cancellation](examples/cancellation/main.go) | 取消传给 `Run` 的 context 会以 `context.Canceled` 和一个 `run.cancelled` 事件结束这次运行。context 在调用前就已取消时，模型不会被调用。工具执行过程中取消，会传给该工具。 | 不需要 |
 
 <p align="center">
   <picture>
@@ -97,52 +142,38 @@ func main() {
 }
 ```
 
-自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。全部示例见 [examples 说明](examples/README.zh-CN.md)。
-
-下面三个程序展示一次运行在基础调用之外的行为。它们都使用进程内的确定性 Provider，不需要 API Key：
-
-```bash
-go run ./examples/cancellation
-go run ./examples/concurrent-sessions
-go run ./examples/tool-failure
-```
-
-| 程序 | 行为 |
-|---|---|
-| [cancellation](examples/cancellation/main.go) | 取消传给 `Run` 的 context 会以 `context.Canceled` 和一个 `run.cancelled` 事件结束这次运行。context 在调用前就已取消时，模型不会被调用。工具执行过程中取消，会传给该工具。 |
-| [concurrent-sessions](examples/concurrent-sessions/main.go) | 同一个 `Agent` 可以同时服务多个重叠的 session。每次 `Run` 保留自己的历史、run id 和 context。 |
-| [tool-failure](examples/tool-failure/main.go) | 自定义工具返回的错误会变成 `is_error` 为真的 `tool.completed` 观察结果。这次运行继续，模型可以修正参数后再完成。 |
+这个程序会调用真实模型，需要 Provider API Key。自定义工具与流式事件（`RunStream`）完整示例见 [examples/quickstart/main.go](examples/quickstart/main.go)。全部示例见 [examples 说明](examples/README.zh-CN.md)。
 
 ### 预编译二进制
 
-[v2.1.4](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) 发布了 Linux / macOS 的 `harness9-server`，以及 macOS 桌面应用。该 Release 里的 `harness9_2.1.4_SHA256SUMS` 覆盖全部文件。之后的版本见 [GitHub Releases](https://github.com/ZhangShenao/harness9/releases)。
+[v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) 发布了 Linux / macOS 的 `harness9-server`，以及 macOS 桌面应用。该 Release 里的 `harness9_2.2.0_SHA256SUMS` 覆盖全部文件。之后的版本见 [GitHub Releases](https://github.com/ZhangShenao/harness9/releases)。
 
 | 文件 | 内容 |
 |---|---|
-| `harness9-server_2.1.4_linux_amd64.tar.gz` | Server，Linux x86_64。压缩包顶层是 `harness9-server` 和 `README.md`。 |
-| `harness9-server_2.1.4_linux_arm64.tar.gz` | Server，Linux arm64。布局相同。 |
-| `harness9-server_2.1.4_darwin_amd64.tar.gz` | Server，macOS Intel。布局相同。 |
-| `harness9-server_2.1.4_darwin_arm64.tar.gz` | Server，macOS Apple Silicon。布局相同。 |
-| `harness9_2.1.4_darwin_arm64.zip` | 桌面应用，仅 Apple Silicon，ad hoc 签名。压缩包内是 `harness9.app`。 |
+| `harness9-server_2.2.0_linux_amd64.tar.gz` | Server，Linux x86_64。压缩包顶层是 `harness9-server` 和 `README.md`。 |
+| `harness9-server_2.2.0_linux_arm64.tar.gz` | Server，Linux arm64。布局相同。 |
+| `harness9-server_2.2.0_darwin_amd64.tar.gz` | Server，macOS Intel。布局相同。 |
+| `harness9-server_2.2.0_darwin_arm64.tar.gz` | Server，macOS Apple Silicon。布局相同。 |
+| `harness9_2.2.0_darwin_arm64.zip` | 桌面应用，仅 Apple Silicon，ad hoc 签名。压缩包内是 `harness9.app`。 |
 
 ```bash
 # Linux x86_64 的 server。其他平台换成对应文件名。
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9-server_2.1.4_linux_amd64.tar.gz
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_SHA256SUMS
-grep linux_amd64 harness9_2.1.4_SHA256SUMS | sha256sum -c -
-tar -xzf harness9-server_2.1.4_linux_amd64.tar.gz
-./harness9-server -version   # harness9-server 2.1.4
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9-server_2.2.0_linux_amd64.tar.gz
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_SHA256SUMS
+grep linux_amd64 harness9_2.2.0_SHA256SUMS | sha256sum -c -
+tar -xzf harness9-server_2.2.0_linux_amd64.tar.gz
+./harness9-server -version   # harness9-server 2.2.0
 ./harness9-server --mock     # http://127.0.0.1:8787，无需 API Key
 ```
 
 ```bash
 # macOS Apple Silicon 桌面应用
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip
-unzip harness9_2.1.4_darwin_arm64.zip
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_darwin_arm64.zip
+unzip harness9_2.2.0_darwin_arm64.zip
 open harness9.app
 ```
 
-v2.1.4 没有 Intel Mac 的桌面应用。Intel Mac 可用上面的 server 包，或按下一节从源码构建桌面端。
+v2.2.0 没有 Intel Mac 的桌面应用。Intel Mac 可用上面的 server 包，或按下一节从源码构建桌面端。
 
 ### 桌面客户端（macOS）
 
@@ -183,6 +214,24 @@ macOS 桌面客户端已内置该控制台：使用侧栏「⚡ SSE 控制台」
 协议、事件表与分层设计见 [SSE 协议设计](https://zhangshenao.github.io/harness9/zh/docs/sse-protocol)。
 
 > 完整安装选项、Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara/Kunavo 配置、AGENTS.md 设置和常见问题，见[快速启动指南](https://zhangshenao.github.io/harness9/zh/docs/quick-start)。
+
+---
+
+## 参与贡献
+
+欢迎贡献。开发环境、PR 流程和 DCO 签名（`git commit -s`）见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。开始前请先在对应 issue 下留言，避免重复工作。
+
+适合新手的 issue：
+
+| Issue | 领域 | 要做什么 |
+|---|---|---|
+| [#132 用公开 Go SDK 增加多轮交互 CLI 示例](https://github.com/ZhangShenao/harness9/issues/132) | SDK 示例 | 新增 `examples/chat/main.go`，包含多轮 `history`、`RunStream` 输出和优雅取消。英文原题：Add multi-turn interactive CLI example using the public Go SDK。 |
+| [#138 增加只读的 git_status 与 git_diff 内置工具](https://github.com/ZhangShenao/harness9/issues/138) | 工具 | 两个只读 git 工具，带工作区范围限制、输出上限和表驱动测试。英文原题：Add read-only git_status and git_diff built-in tools。 |
+| [#139 增加感知 .gitignore 的工作区目录树工具](https://github.com/ZhangShenao/harness9/issues/139) | 工具 | `list_tree` 工具，带深度与条目上限、`.gitignore` 过滤和路径穿越检查。英文原题：Add workspace directory tree tool with .gitignore awareness。 |
+| [#142 用多轮工具错误恢复用例扩展 hermetic 黄金数据集](https://github.com/ZhangShenao/harness9/issues/142) | 评测 | 5 个以上确定性评测用例，覆盖工具错误恢复，无需 API Key。英文原题：Expand hermetic golden dataset with multi-turn tool error recovery cases。 |
+| [#146 为导出的公开 SDK 与 Provider 辅助函数补齐英文 GoDoc](https://github.com/ZhangShenao/harness9/issues/146) | SDK 文档 | 打磨公开 API 的 GoDoc 注释和可运行的 `Example*` 测试。英文原题：Add English GoDoc comments across exported public SDK and provider helpers。 |
+
+更多：[全部 good first issue](https://github.com/ZhangShenao/harness9/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [help wanted](https://github.com/ZhangShenao/harness9/labels/help%20wanted)
 
 ---
 
@@ -296,10 +345,25 @@ flowchart LR
 
 与 harness9 有关的已核实关系收集在 [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md)。它们不是合作名单，也不是生产采用。
 
-- **Provider 集成**随本仓库发布：OpenAI、Anthropic、OpenRouter、[OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115)（维护者 PR）、[Nodecode](https://github.com/ZhangShenao/harness9/pull/127)（贡献者披露与 Foresight Labs 有所属关系）、[Atlara](https://github.com/ZhangShenao/harness9/pull/128)（贡献者披露在 Atlara 工作）、[Kunavo](https://github.com/ZhangShenao/harness9/pull/130)（贡献者披露运营 Kunavo）。
-- **打包**：AUR 上的 [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) 目前打包 v2.0.0 的 Linux CLI 二进制。打包不等于嵌入 SDK。见 [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154)。
-- **外部 SDK 嵌入**：GitHub 代码搜索和 [pkg.go.dev](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2?tab=importedby) 没有发现导入 `github.com/ZhangShenao/harness9/v2` 的外部项目。
-- **采用者**：[ADOPTERS.zh-CN.md](ADOPTERS.zh-CN.md) 目前只记录了项目自己的 SWE-bench 自评。
+- **本仓库中的 Provider 适配器：** OpenAI、Anthropic、OpenRouter、[OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115)、[Nodecode](https://github.com/ZhangShenao/harness9/pull/127)、[Atlara](https://github.com/ZhangShenao/harness9/pull/128) 和 [Kunavo](https://github.com/ZhangShenao/harness9/pull/130)。MCP 服务器（包括 [v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) 新增的 Streamable HTTP 传输）通过 `.mcp.json` 接入。
+- **打包：** AUR 上的 [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) 打包 harness9 的 Linux CLI 二进制（[Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154)）。
+- **目录收录：** [Awesome Agentic Atlas](https://aaa.jeremyfhall.com/topic/harnesses-runtime-infra/target/mcp/)、[promacanthus/awesome-golang-ai](https://github.com/promacanthus/awesome-golang-ai) 和 [crazy54/awesome-agentic-atlas](https://github.com/crazy54/awesome-agentic-atlas)。
+- **公开评测产物：** SWE-bench Lite 自评的预测、日志和轨迹在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)。
+
+外部 SDK 嵌入和采用者的现状记录在 [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md) 和 [ADOPTERS.zh-CN.md](ADOPTERS.zh-CN.md)。
+
+---
+
+## 执行模型与安全边界
+
+- **公开 Go SDK：** 公开 SDK 没有沙箱选项。`WithDefaultTools` 会在本地进程执行内置工具（包括 bash），除非你传入自己的工具。
+- **`harness9-server`：** 与公开 SDK 共用 `internal/agentengine`，注册同样的内置工具，没有沙箱环境，因此在本地执行。
+- **macOS 桌面端：** 经过 `internal/appservice` 和 `internal/engine`。沙箱设置未指定时，bash 通过 Docker 执行；`SANDBOX_ENABLED=false` 时 bash 在本地执行；选中 Seatbelt 后端时使用 `sandbox-exec`。
+- **公开 SDK 选项：** v2.2.0 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息由调用方通过 `history` 传入。
+- **本地数据：** 会话数据留在本机（SQLite、tool_results、plans）。代码留在本机，除非你启用的工具把它发出去。
+- **不是安全边界：** 内置工具不构成安全边界。
+
+见 [Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox) 和 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
 ---
 
@@ -326,6 +390,7 @@ flowchart LR
 | [快速启动](https://zhangshenao.github.io/harness9/zh/docs/quick-start) | SDK、桌面端、服务、Provider、常见问题 |
 | [示例](examples/README.zh-CN.md) | 可运行的 SDK 程序 |
 | [Sandbox](https://zhangshenao.github.io/harness9/zh/docs/sandbox) | 哪个入口会给 bash 加沙箱 |
+| [执行模型与安全边界](#执行模型与安全边界) | 内置工具在哪里执行，以及公开 SDK 不包含哪些能力 |
 | [贡献指南](CONTRIBUTING.zh-CN.md) | 环境、DCO、Pull Request |
 | [生态](ECOSYSTEM.zh-CN.md) | Provider 集成、打包、目录收录 |
 | [采用者](ADOPTERS.zh-CN.md) | 已记录的生产、内部或评估用途 |

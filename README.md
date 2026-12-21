@@ -16,44 +16,89 @@
 </p>
 
 <p align="center">
-  <strong>A local-first Agent harness you embed in Go.</strong><br>
-  Start with the public SDK: <code>go get github.com/ZhangShenao/harness9/v2</code>
+  <strong>An explicit, embeddable Agent loop for Go services.</strong><br>
+  Public Go SDK: <code>go get github.com/ZhangShenao/harness9/v2</code>
 </p>
 
 <p align="center">
   English | <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-harness9 is for Go developers who want a production Agent loop inside their own service: tools, memory, and permissions, in one module. The built-in default tools, including bash, run locally unless you pass tools that do otherwise. Use the desktop app or the HTTP/SSE server when you want a UI instead of an import.
+<p align="center">
+  <img alt="harness9 desktop demo: choose a workspace, stream tool calls, approve a command, and review Plan/Diff" src="docs/assets/harness9-demo.gif" width="100%">
+</p>
 
-The macOS desktop app and `harness9-server` are the other two ways to run it.
+harness9 embeds a tool-calling Agent loop in your own Go service, with streaming events, `context` cancellation, tool timeouts, and concurrent tool execution. Prefer a UI over an import? Use the macOS desktop app or the `harness9-server` HTTP/SSE service.
+
+- **Try it with no API key:** `go run ./examples/tool-failure` (see [Quick Start](#quick-start)).
+- **Self-evaluated 88.7%** on SWE-bench Lite (266/300, kimi-k3, strict pass@1; [details](#swe-bench-benchmark)).
 
 | Entry point | Who it's for | Start |
 |---|---|---|
 | **Go SDK (`/v2`)** | Embed an Agent in a Go service | `go get github.com/ZhangShenao/harness9/v2` |
-| **macOS desktop** | A local workspace: sessions, chat, approvals, Plan/Diff | [v2.1.4 Apple Silicon app](https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip) |
-| **`harness9-server`** | Any web client over HTTP/SSE | [v2.1.4 Linux and macOS binaries](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) |
+| **macOS desktop** | A local workspace: sessions, chat, approvals, Plan/Diff | [v2.2.0 Apple Silicon app](https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_darwin_arm64.zip) |
+| **`harness9-server`** | Any web client over HTTP/SSE | [v2.2.0 Linux and macOS binaries](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) |
 
-**Contents:** [Why harness9?](#why-harness9) · [Quick Start](#quick-start) · [Architecture](#architecture-overview) · [Core Features](#core-features) · [Ecosystem](#ecosystem) · [SWE-bench](#swe-bench-benchmark) · [Documentation](#documentation)
+**Contents:** [Why harness9?](#why-harness9) · [Quick Start](#quick-start) · [Contribute](#contribute) · [Architecture](#architecture-overview) · [Core Features](#core-features) · [Ecosystem](#ecosystem) · [Execution Model & Security Boundaries](#execution-model--security-boundaries) · [SWE-bench](#swe-bench-benchmark) · [Documentation](#documentation)
 
 ---
 
 ## Why harness9?
 
-Most Agent frameworks are either bloated (screens of abstraction, hundreds of dependencies) or too thin (barely runs a demo). harness9 takes the middle path:
-
-| Principle | Description |
+| | |
 |---|---|
-| **Local-First** | Session data stays on your machine (SQLite, tool_results, plans). The public SDK and `harness9-server` run built-in tool calls, including bash, in the local process. The macOS app routes bash through Docker when its sandbox setting is unset (`SANDBOX_ENABLED=false` runs bash locally) and through Seatbelt (`sandbox-exec`) when that backend is selected. Code stays on the machine unless a tool you enable sends it out. |
-| **Lightweight** | Minimal abstraction layers, straightforward code, very few direct dependencies. |
-| **Complete** | Covers every core module an Agent needs to run. |
-| **Production-Ready** | Error recovery, context management, timeout control, concurrent tool execution — production-grade, not a demo. |
+| **Explicit Go loop** | The tool-calling loop is plain Go in this repository, not a graph compiled by another framework. You can read it, step through it, and extend it. |
+| **Embeddable public SDK** | `github.com/ZhangShenao/harness9/v2` exposes `Agent`, `Run` / `RunStream`, custom tools via `NewFuncTool`, and a typed event stream. |
+| **Controllable runs** | `context` cancellation, `WithToolTimeout`, `WithMaxTurns`, and `WithMaxConcurrentTools`. A custom tool error comes back as a `tool.completed` observation, so the model can correct the call. |
+| **Three ways to run** | The Go SDK, the `harness9-server` HTTP/SSE service, and a macOS desktop app. OpenTelemetry tracing and metrics are built in, and MCP servers connect through `.mcp.json`. Self-evaluated 88.7% on SWE-bench Lite ([details](#swe-bench-benchmark)). |
 
-The public SDK in v2.1.4 has no session-persistence option and no tool-authorization option. Earlier messages are passed by the caller via `history`. Built-in tools are not a security boundary.
+Where built-in tools run, and what the public SDK does not include, is described in [Execution Model & Security Boundaries](#execution-model--security-boundaries).
 
 ---
 
 ## Quick Start
+
+### Try it with no API key
+
+Clone the repository, then run one of the deterministic in-process examples:
+
+```bash
+git clone https://github.com/ZhangShenao/harness9.git
+cd harness9
+go run ./examples/tool-failure
+```
+
+Output (recorded from v2.2.0):
+
+```text
+events: task.started model.finished model.usage tool.started tool.completed model.finished model.usage tool.started tool.completed text.delta model.finished model.usage run.completed
+tool divide is_error=true output="Error executing divide: division by zero"
+tool divide is_error=false output="5"
+run.completed turns=3 output="10 / 2 = 5"
+```
+
+The `divide` tool fails on a zero divisor. The error is returned to the model as a `tool.completed` observation with `is_error=true`, the model retries with corrected arguments, and the run finishes.
+
+```bash
+go run ./examples/concurrent-sessions
+```
+
+```text
+billing session: billing: invoice 1042
+billing events: task.started text.delta model.finished model.usage run.completed
+support session: support: ticket 88
+support events: task.started text.delta model.finished model.usage run.completed
+distinct runs: true
+concurrent: overlapped
+```
+
+One `Agent` serves two overlapping sessions, and each `Run` keeps its own history and run id.
+
+| Program | Behavior | API key |
+|---|---|---|
+| [tool-failure](examples/tool-failure/main.go) | A custom tool error becomes a `tool.completed` observation with `is_error` set. The run stays open, so the model can correct the call and finish. | Not required |
+| [concurrent-sessions](examples/concurrent-sessions/main.go) | One `Agent` serves overlapping sessions. Each `Run` keeps its own history, run id, and context. | Not required |
+| [cancellation](examples/cancellation/main.go) | Cancelling the `Run` context ends the run with `context.Canceled` and one `run.cancelled` event. An already-cancelled context returns before the model is called. Cancelling while a tool is executing is forwarded to that tool. | Not required |
 
 <p align="center">
   <picture>
@@ -97,52 +142,38 @@ func main() {
 }
 ```
 
-See [examples/quickstart/main.go](examples/quickstart/main.go) for custom tools and real-time event streaming (`RunStream`). The [examples guide](examples/README.md) lists every sample program.
-
-Three more programs show how a run behaves past that basic call. Each one uses a deterministic in-process provider, so it runs with no API key:
-
-```bash
-go run ./examples/cancellation
-go run ./examples/concurrent-sessions
-go run ./examples/tool-failure
-```
-
-| Program | Behavior |
-|---|---|
-| [cancellation](examples/cancellation/main.go) | Cancelling the `Run` context ends the run with `context.Canceled` and one `run.cancelled` event. An already-cancelled context returns before the model is called. Cancelling while a tool is executing is forwarded to that tool. |
-| [concurrent-sessions](examples/concurrent-sessions/main.go) | One `Agent` serves overlapping sessions. Each `Run` keeps its own history, run id, and context. |
-| [tool-failure](examples/tool-failure/main.go) | An error returned by a custom tool becomes a `tool.completed` observation with `is_error` set. The run stays open, so the model can correct the call and finish. |
+This program calls a real model and needs a provider API key. See [examples/quickstart/main.go](examples/quickstart/main.go) for custom tools and real-time event streaming (`RunStream`). The [examples guide](examples/README.md) lists every sample program.
 
 ### Prebuilt binaries
 
-[v2.1.4](https://github.com/ZhangShenao/harness9/releases/tag/v2.1.4) publishes `harness9-server` for Linux and macOS, and the macOS desktop app. `harness9_2.1.4_SHA256SUMS` covers every file in that release. Later releases are listed on [GitHub Releases](https://github.com/ZhangShenao/harness9/releases).
+[v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) publishes `harness9-server` for Linux and macOS, and the macOS desktop app. `harness9_2.2.0_SHA256SUMS` covers every file in that release. Later releases are listed on [GitHub Releases](https://github.com/ZhangShenao/harness9/releases).
 
 | File | Contents |
 |---|---|
-| `harness9-server_2.1.4_linux_amd64.tar.gz` | Server, Linux x86_64. The archive contains `harness9-server` and `README.md` at the top level. |
-| `harness9-server_2.1.4_linux_arm64.tar.gz` | Server, Linux arm64. Same layout. |
-| `harness9-server_2.1.4_darwin_amd64.tar.gz` | Server, macOS Intel. Same layout. |
-| `harness9-server_2.1.4_darwin_arm64.tar.gz` | Server, macOS Apple Silicon. Same layout. |
-| `harness9_2.1.4_darwin_arm64.zip` | Desktop app, Apple Silicon only, ad hoc signature. The zip contains `harness9.app`. |
+| `harness9-server_2.2.0_linux_amd64.tar.gz` | Server, Linux x86_64. The archive contains `harness9-server` and `README.md` at the top level. |
+| `harness9-server_2.2.0_linux_arm64.tar.gz` | Server, Linux arm64. Same layout. |
+| `harness9-server_2.2.0_darwin_amd64.tar.gz` | Server, macOS Intel. Same layout. |
+| `harness9-server_2.2.0_darwin_arm64.tar.gz` | Server, macOS Apple Silicon. Same layout. |
+| `harness9_2.2.0_darwin_arm64.zip` | Desktop app, Apple Silicon only, ad hoc signature. The zip contains `harness9.app`. |
 
 ```bash
 # Linux x86_64 server. Swap the archive name for your OS and CPU.
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9-server_2.1.4_linux_amd64.tar.gz
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_SHA256SUMS
-grep linux_amd64 harness9_2.1.4_SHA256SUMS | sha256sum -c -
-tar -xzf harness9-server_2.1.4_linux_amd64.tar.gz
-./harness9-server -version   # harness9-server 2.1.4
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9-server_2.2.0_linux_amd64.tar.gz
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_SHA256SUMS
+grep linux_amd64 harness9_2.2.0_SHA256SUMS | sha256sum -c -
+tar -xzf harness9-server_2.2.0_linux_amd64.tar.gz
+./harness9-server -version   # harness9-server 2.2.0
 ./harness9-server --mock     # http://127.0.0.1:8787, no API key
 ```
 
 ```bash
 # macOS Apple Silicon desktop app
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.1.4/harness9_2.1.4_darwin_arm64.zip
-unzip harness9_2.1.4_darwin_arm64.zip
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_darwin_arm64.zip
+unzip harness9_2.2.0_darwin_arm64.zip
 open harness9.app
 ```
 
-v2.1.4 has no Intel Mac desktop build. Use the Intel server archive above, or build the app from source below.
+v2.2.0 has no Intel Mac desktop build. Use the Intel server archive above, or build the app from source below.
 
 ### Desktop App (macOS)
 
@@ -183,6 +214,24 @@ The macOS desktop client also bundles this console: use the sidebar“⚡ SSE �
 See the [SSE Protocol design](https://zhangshenao.github.io/harness9/docs/sse-protocol) for the full protocol, event table, and layering.
 
 > For full install options, Anthropic/OpenRouter/OrcaRouter/Nodecode/Atlara/Kunavo configuration, AGENTS.md setup, and FAQ, see the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start).
+
+---
+
+## Contribute
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the pull request workflow, and DCO sign-off (`git commit -s`). Please comment on an issue before you start, so work is not duplicated.
+
+Good first issues:
+
+| Issue | Area | What it asks for |
+|---|---|---|
+| [#132 Add multi-turn interactive CLI example using the public Go SDK](https://github.com/ZhangShenao/harness9/issues/132) | SDK examples | Add `examples/chat/main.go` with multi-turn `history`, `RunStream` output, and graceful cancellation. |
+| [#138 Add read-only git_status and git_diff built-in tools](https://github.com/ZhangShenao/harness9/issues/138) | Tools | Two read-only git tools with workspace scoping, bounded output, and table-driven tests. |
+| [#139 Add workspace directory tree tool with .gitignore awareness](https://github.com/ZhangShenao/harness9/issues/139) | Tools | A `list_tree` tool with depth and entry limits, `.gitignore` filtering, and path-traversal checks. |
+| [#142 Expand hermetic golden dataset with multi-turn tool error recovery cases](https://github.com/ZhangShenao/harness9/issues/142) | Evals | 5+ deterministic eval cases for tool error recovery, no API key. |
+| [#146 Add English GoDoc comments across exported public SDK and provider helpers](https://github.com/ZhangShenao/harness9/issues/146) | SDK docs | Polish GoDoc comments and runnable `Example*` tests on public APIs. |
+
+More: [all good first issues](https://github.com/ZhangShenao/harness9/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [help wanted](https://github.com/ZhangShenao/harness9/labels/help%20wanted)
 
 ---
 
@@ -296,10 +345,25 @@ Each feature below links to its full technical writeup on the [documentation sit
 
 Documented relationships around harness9 are collected in [ECOSYSTEM.md](ECOSYSTEM.md). They are not a partner list and not production adoption.
 
-- **Provider integrations** ship in this repository: OpenAI, Anthropic, OpenRouter, [OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115) (maintainer PR), [Nodecode](https://github.com/ZhangShenao/harness9/pull/127) (contributor disclosed a Foresight Labs affiliation), [Atlara](https://github.com/ZhangShenao/harness9/pull/128) (contributor disclosed they work on Atlara), and [Kunavo](https://github.com/ZhangShenao/harness9/pull/130) (contributor disclosed they operate Kunavo).
-- **Packaging**: [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) on the AUR currently packages the v2.0.0 Linux CLI binaries. Packaging is not SDK embedding. See [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154).
-- **External SDK embedding**: GitHub code search and [pkg.go.dev](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2?tab=importedby) did not show an external project importing `github.com/ZhangShenao/harness9/v2`.
-- **Adopters**: [ADOPTERS.md](ADOPTERS.md) currently records only the project's own SWE-bench self-evaluation.
+- **Provider adapters in this repository:** OpenAI, Anthropic, OpenRouter, [OrcaRouter](https://github.com/ZhangShenao/harness9/pull/115), [Nodecode](https://github.com/ZhangShenao/harness9/pull/127), [Atlara](https://github.com/ZhangShenao/harness9/pull/128), and [Kunavo](https://github.com/ZhangShenao/harness9/pull/130). MCP servers, including the Streamable HTTP transport added in [v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0), connect through `.mcp.json`.
+- **Packaging:** [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) on the AUR packages harness9 Linux CLI binaries ([Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154)).
+- **Directory listings:** [Awesome Agentic Atlas](https://aaa.jeremyfhall.com/topic/harnesses-runtime-infra/target/mcp/), [promacanthus/awesome-golang-ai](https://github.com/promacanthus/awesome-golang-ai), and [crazy54/awesome-agentic-atlas](https://github.com/crazy54/awesome-agentic-atlas).
+- **Public evaluation artifacts:** predictions, logs, and trajectories for the SWE-bench Lite self-evaluation are in [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913).
+
+Current status of external SDK embedding and adopters is tracked in [ECOSYSTEM.md](ECOSYSTEM.md) and [ADOPTERS.md](ADOPTERS.md).
+
+---
+
+## Execution Model & Security Boundaries
+
+- **Public Go SDK:** The public SDK has no sandbox option. `WithDefaultTools` runs the built-in tools, including bash, in the local process unless you pass tools that do otherwise.
+- **`harness9-server`:** Shares `internal/agentengine` with the public SDK and registers the same built-in tools with no sandbox environment, so they run locally.
+- **macOS desktop app:** Goes through `internal/appservice` and `internal/engine`. When its sandbox setting is unset, bash runs through Docker. `SANDBOX_ENABLED=false` runs bash locally. Seatbelt (`sandbox-exec`) is used when that backend is selected.
+- **Public SDK options:** The public SDK in v2.2.0 has no session-persistence option and no tool-authorization option. Earlier messages are passed by the caller via `history`.
+- **Local data:** Session data stays on your machine (SQLite, tool_results, plans). Code stays on the machine unless a tool you enable sends it out.
+- **Not a security boundary:** Built-in tools are not a security boundary.
+
+See [Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox) and [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -326,6 +390,7 @@ Full documentation, architecture write-ups, and technical blog posts live on the
 | [Quick Start](https://zhangshenao.github.io/harness9/docs/quick-start) | SDK, desktop, server, providers, FAQ |
 | [Examples](examples/README.md) | Runnable SDK programs |
 | [Sandbox](https://zhangshenao.github.io/harness9/docs/sandbox) | Which entry point sandboxes bash |
+| [Execution Model & Security Boundaries](#execution-model--security-boundaries) | Where built-in tools run and what the public SDK does not include |
 | [Contributing](CONTRIBUTING.md) | Setup, DCO, pull requests |
 | [Ecosystem](ECOSYSTEM.md) | Provider integrations, packaging, listings |
 | [Adopters](ADOPTERS.md) | Documented production, internal, or evaluation use |
