@@ -16,8 +16,9 @@ go get github.com/ZhangShenao/harness9/v2
 | [cancellation](cancellation/main.go) | 取消 `Run` 后以 `context.Canceled` 和 `run.cancelled` 结束 | 不需要 |
 | [concurrent-sessions](concurrent-sessions/main.go) | 同一个 `Agent` 同时服务重叠的 `Run` | 不需要 |
 | [tool-failure](tool-failure/main.go) | 自定义工具错误变成 `tool.completed` 观察结果 | 不需要 |
+| [fix-test](fix-test/main.go) | 在临时 Go 模块中用 bash 复现测试失败，读取并修改源码，再运行测试 | 不需要 |
 
-从仓库根目录运行下列命令。三个本地示例无需密钥。
+从仓库根目录运行下列命令。四个本地示例无需密钥。
 
 ```bash
 # 需要 Provider Key
@@ -27,6 +28,7 @@ OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mi
 go run ./examples/cancellation
 go run ./examples/concurrent-sessions
 go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
 
 另见[快速启动指南](https://zhangshenao.github.io/harness9/zh/docs/quick-start)与[贡献指南](../CONTRIBUTING.zh-CN.md)。

@@ -16,7 +16,9 @@ if (!pages.includes('index.html') || !pages.includes('zh/index.html')) {
 let count = 0
 for (const page of pages) {
   const html = fs.readFileSync(path.join(dist, page), 'utf8')
-  for (const [, href] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+  // Include single-source picture alternatives such as the animated hero.
+  for (const [, attr, href] of html.matchAll(/\b(href|src|srcset)="([^"]+)"/g)) {
+    if (attr === 'srcset' && /[\s,]/.test(href)) continue
     if (/^(?:#|\/\/|[a-z]+:)/i.test(href)) continue
     const url = new URL(href, 'https://local.invalid' + base + page)
     const target = decodeURIComponent(url.pathname)
