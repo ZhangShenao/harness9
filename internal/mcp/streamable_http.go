@@ -53,8 +53,10 @@ type StreamableHTTPTransport struct {
 	client  *http.Client
 	nextID  atomic.Int64
 
-	mu              sync.Mutex
-	sessionID       string
+	mu        sync.Mutex
+	sessionID string
+	// protocolVersion 在 initialize 协商完成前为空。
+	// 2025-06-18 / 2025-11-25 规定 MCP-Protocol-Version 只用于后续请求。
 	protocolVersion string
 
 	lifeCtx    context.Context
@@ -66,12 +68,11 @@ type StreamableHTTPTransport struct {
 func NewStreamableHTTPTransport(url string, headers map[string]string) *StreamableHTTPTransport {
 	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	return &StreamableHTTPTransport{
-		url:             url,
-		headers:         headers,
-		client:          &http.Client{},
-		protocolVersion: streamableProtocolVersion,
-		lifeCtx:         lifeCtx,
-		lifeCancel:      lifeCancel,
+		url:        url,
+		headers:    headers,
+		client:     &http.Client{},
+		lifeCtx:    lifeCtx,
+		lifeCancel: lifeCancel,
 	}
 }
 

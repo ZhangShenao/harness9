@@ -19,6 +19,7 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 	defer assertNoGoroutineLeak(t)()
 
 	var sawOffer string
+	var initVersionHeader string
 	var versionsAfterInit []string
 	var mu sync.Mutex
 
@@ -39,6 +40,7 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 				t.Errorf("initialize params: %v", err)
 			}
 			sawOffer = params.ProtocolVersion
+			initVersionHeader = r.Header.Get(headerMCPProtocolVersion)
 			w.Header().Set(headerMCPSessionID, "sess-1")
 			writeJSONRPC(w, req.ID, map[string]any{
 				"protocolVersion": "2025-06-18",
@@ -85,6 +87,9 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 	if sawOffer != streamableProtocolVersion {
 		t.Errorf("initialize offered %q, want %q (must negotiate, not hardcode 2024-11-05)", sawOffer, streamableProtocolVersion)
 	}
+	if initVersionHeader != "" {
+		t.Errorf("initialize MCP-Protocol-Version = %q, want omitted until negotiation completes", initVersionHeader)
+	}
 	if len(client.Tools) != 1 || client.Tools[0].Name != "echo" {
 		t.Fatalf("tools = %+v", client.Tools)
 	}
@@ -108,6 +113,125 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 	for _, v := range versionsAfterInit {
 		if v != "2025-06-18" {
 			t.Errorf("MCP-Protocol-Version = %q, want negotiated 2025-06-18", v)
+		}
+	}
+}
+
+func TestStreamableHTTP_ProtocolVersionHeaderAfterInitialize(t *testing.T) {
+	defer assertNoGoroutineLeak(t)()
+
+	const negotiated = "2025-06-18"
+	var (
+		mu             sync.Mutex
+		initHeader     string
+		initializedHdr string
+		listHeader     string
+		callHeader     string
+		resumeHeader   string
+		deleteHeader   string
+		callID         atomic.Int64
+	)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodDelete:
+			mu.Lock()
+			deleteHeader = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
+			w.WriteHeader(http.StatusOK)
+			return
+		case http.MethodGet:
+			mu.Lock()
+			resumeHeader = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
+			id := callID.Load()
+			writeSSE(w, []sseWrite{
+				{ID: "evt-2", Data: fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"resumed"}],"isError":false}}`, id)},
+			})
+			return
+		case http.MethodPost:
+		default:
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+
+		req := decodeTestRPC(t, r)
+		switch req.Method {
+		case "initialize":
+			got := r.Header.Get(headerMCPProtocolVersion)
+			mu.Lock()
+			initHeader = got
+			mu.Unlock()
+			if got != "" {
+				http.Error(w, "MCP-Protocol-Version must be omitted on initialize", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set(headerMCPSessionID, "sess-ver")
+			writeJSONRPC(w, req.ID, map[string]any{"protocolVersion": negotiated})
+		case "notifications/initialized":
+			mu.Lock()
+			initializedHdr = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
+			w.WriteHeader(http.StatusAccepted)
+		case "tools/list":
+			mu.Lock()
+			listHeader = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
+			writeJSONRPC(w, req.ID, toolsListResult{Tools: []ToolInfo{{Name: "slow", InputSchema: json.RawMessage(`{}`)}}})
+		case "tools/call":
+			mu.Lock()
+			callHeader = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
+			callID.Store(derefID(req.ID))
+			writeSSE(w, []sseWrite{
+				{ID: "evt-1", Data: `{"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":0.5}}`},
+			})
+		default:
+			if req.ID == nil {
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			http.Error(w, "unknown", http.StatusBadRequest)
+		}
+	}))
+	defer srv.Close()
+
+	tr := NewStreamableHTTPTransport(srv.URL, nil)
+	client := newClient("stream", tr)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := client.Connect(ctx); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+
+	out, err := client.CallTool(ctx, "slow", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if out != "resumed" {
+		t.Errorf("output = %q, want resumed", out)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if initHeader != "" {
+		t.Errorf("initialize MCP-Protocol-Version = %q, want omitted", initHeader)
+	}
+	for _, got := range []struct {
+		name string
+		val  string
+	}{
+		{"notifications/initialized", initializedHdr},
+		{"tools/list", listHeader},
+		{"tools/call", callHeader},
+		{"GET resume", resumeHeader},
+		{"DELETE", deleteHeader},
+	} {
+		if got.val != negotiated {
+			t.Errorf("%s MCP-Protocol-Version = %q, want negotiated %s", got.name, got.val, negotiated)
 		}
 	}
 }
