@@ -56,6 +56,10 @@ type StreamableHTTPTransport struct {
 	mu              sync.Mutex
 	sessionID       string
 	protocolVersion string
+	// negotiated 仅在 initialize 响应带回协议版本后为 true。
+	// MCP-Protocol-Version 只在协商完成后发送：initialize 请求本身必须不带该头部，
+	// 否则部分服务器会以 HTTP 400 拒绝握手。
+	negotiated bool
 
 	lifeCtx    context.Context
 	lifeCancel context.CancelFunc
@@ -88,6 +92,7 @@ func (t *StreamableHTTPTransport) applyNegotiatedProtocolVersion(version string)
 	}
 	t.mu.Lock()
 	t.protocolVersion = version
+	t.negotiated = true
 	t.mu.Unlock()
 	return nil
 }
@@ -339,11 +344,13 @@ func (t *StreamableHTTPTransport) newRequest(ctx context.Context, method string,
 	t.mu.Lock()
 	sessionID := t.sessionID
 	version := t.protocolVersion
+	negotiated := t.negotiated
 	t.mu.Unlock()
 	if sessionID != "" {
 		httpReq.Header.Set(headerMCPSessionID, sessionID)
 	}
-	if version != "" {
+	// initialize 请求在协议版本协商完成前发出，不能带 MCP-Protocol-Version 头部。
+	if negotiated && version != "" {
 		httpReq.Header.Set(headerMCPProtocolVersion, version)
 	}
 	return httpReq, nil

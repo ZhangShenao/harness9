@@ -19,6 +19,7 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 	defer assertNoGoroutineLeak(t)()
 
 	var sawOffer string
+	var initVersionHeader string
 	var versionsAfterInit []string
 	var mu sync.Mutex
 
@@ -39,6 +40,9 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 				t.Errorf("initialize params: %v", err)
 			}
 			sawOffer = params.ProtocolVersion
+			mu.Lock()
+			initVersionHeader = r.Header.Get(headerMCPProtocolVersion)
+			mu.Unlock()
 			w.Header().Set(headerMCPSessionID, "sess-1")
 			writeJSONRPC(w, req.ID, map[string]any{
 				"protocolVersion": "2025-06-18",
@@ -102,6 +106,9 @@ func TestStreamableHTTP_InitializeListCall(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+	if initVersionHeader != "" {
+		t.Errorf("initialize sent %s = %q, want empty (version is negotiated via the JSON-RPC body)", headerMCPProtocolVersion, initVersionHeader)
+	}
 	if len(versionsAfterInit) == 0 {
 		t.Fatal("expected protocol version header on requests after initialize")
 	}
