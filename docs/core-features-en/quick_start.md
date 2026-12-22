@@ -205,6 +205,18 @@ Credentials come from the environment variables above or from the shared credent
 
 The endpoint defaults to `https://bedrock-runtime.<region>.amazonaws.com`; override it with `BEDROCK_BASE_URL`. The adapter talks to Converse (`/converse`) and ConverseStream (`/converse-stream`) directly over HTTP with SigV4 signing, so no AWS SDK dependency is added. Model IDs are region- and account-specific: list them with `aws bedrock list-foundation-models` or use the inference profile IDs shown in the Bedrock console.
 
+### Using Google Gemini
+
+The Gemini adapter speaks Google's native `generateContent` REST protocol rather than an OpenAI-compatible shim, so it maps tool results to `functionResponse` parts and turns `thought` parts into thinking deltas. Get a key at [Google AI Studio](https://aistudio.google.com/apikey):
+
+```bash
+export LLM_PROVIDER=gemini
+export GEMINI_API_KEY="<your-gemini-key>"
+export LLM_MODEL=gemini-2.5-flash
+```
+
+With only `GEMINI_API_KEY` configured, harness9 selects Gemini and defaults to `gemini-2.5-flash`. Set `LLM_PROVIDER=gemini` explicitly if you also have other keys. The endpoint defaults to `https://generativelanguage.googleapis.com/v1beta`; override `GEMINI_BASE_URL` only for a trusted proxy.
+
 ### Anthropic Messages API
 
 In Go, replace the provider constructor with `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`. This adapter requires both variables below. The SDK’s `NewProviderFromEnv` and the standalone server select OpenAI-compatible endpoints only.

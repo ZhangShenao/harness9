@@ -259,8 +259,9 @@ func preflight(cfg Config) error {
 		return fmt.Errorf("--sample 必须 >= 1，当前值：%d", cfg.SampleN)
 	}
 	if os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("ORCAROUTER_API_KEY") == "" &&
-		os.Getenv("NODECODE_API_KEY") == "" && os.Getenv("ATLARA_API_KEY") == "" && os.Getenv("KUNAVO_API_KEY") == "" {
-		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY、ATLARA_API_KEY 或 KUNAVO_API_KEY）")
+		os.Getenv("NODECODE_API_KEY") == "" && os.Getenv("ATLARA_API_KEY") == "" && os.Getenv("KUNAVO_API_KEY") == "" &&
+		os.Getenv("GEMINI_API_KEY") == "" {
+		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY、ATLARA_API_KEY、KUNAVO_API_KEY 或 GEMINI_API_KEY）")
 	}
 	if _, err := os.Stat(cfg.DatasetPath); err != nil {
 		return fmt.Errorf("dataset 文件不可读：%w", err)

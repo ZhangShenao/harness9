@@ -49,7 +49,7 @@ func providerFromEnv() (string, error) {
 		return "openai", nil
 	}
 	var keys []string
-	for _, key := range []string{"ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY"} {
+	for _, key := range []string{"ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "GEMINI_API_KEY"} {
 		if os.Getenv(key) != "" {
 			keys = append(keys, key)
 		}
@@ -83,9 +83,12 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 		return NewOllamaProvider(model, opts...)
 	case "bedrock":
 		return NewBedrockProvider(model)
+	case "gemini":
+		// Gemini 使用原生 REST 协议，不是 OpenAI 兼容端点，因此不接收 OpenAIOption。
+		return NewGeminiProvider(model)
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、ollama 或 bedrock", name)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、ollama、bedrock 或 gemini", name)
 	}
 }

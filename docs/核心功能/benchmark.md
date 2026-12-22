@@ -507,7 +507,9 @@ go run ./cmd/swebench --help
 | `NODECODE_API_KEY` | Nodecode API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `ATLARA_API_KEY` | Atlara API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `KUNAVO_API_KEY` | Kunavo API Key（可选，可替代 `OPENAI_API_KEY`）| - |
-| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` |
+| `GEMINI_API_KEY` | Google Gemini API Key（可选，可替代 `OPENAI_API_KEY`）| - |
+| `GEMINI_BASE_URL` | Gemini API 根地址（可选）| `https://generativelanguage.googleapis.com/v1beta` |
+| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` / `gemini` |
 | `LLM_MODEL` | 模型名称 | `openai/gpt-4o` |
 | `LLM_REQUEST_TIMEOUT_SECS` | 单次 LLM 请求超时（秒）| `600`（默认）|
 | `LLM_MAX_RETRIES` | SDK 内置重试次数（429/5xx）| `5`（默认）|
