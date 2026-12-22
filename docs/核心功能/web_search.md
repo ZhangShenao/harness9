@@ -1,4 +1,6 @@
-# 网页搜索与抓取技术方案
+# 网页搜索与抓取
+
+用 `web_search` 寻找页面，用 `web_fetch` 读取内容，并了解请求前的 URL 检查。
 
 harness9 通过 `web_search` 和 `web_fetch` 两个内置工具赋予 Agent 实时访问互联网的能力，无需任何 API Key，内置生产级 SSRF 防护。
 

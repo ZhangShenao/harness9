@@ -1,4 +1,6 @@
-# MCP Tool Integration Technical Design
+# MCP servers
+
+Connect an external tool server to the desktop workspace and diagnose registration failures.
 
 harness9's MCP integration lets Agents seamlessly call any external tool server that follows the [Model Context Protocol](https://modelcontextprotocol.io) specification. MCP tools are injected into the unified tool registry in the `mcp__{server}__{tool}` format, fully transparent to the Engine — concurrent execution, timeout control, error propagation, and all other existing mechanisms apply automatically, with zero changes to the core loop.
 
@@ -467,11 +469,7 @@ harness9's MCP implementation draws on the design of 6 mainstream Agent Harness 
 
 **Server connection failure (desktop state shows failed)**
 
-Check the `[mcp]`-prefixed lines in the startup logs:
-```bash
-go run ./cmd/harness9-server 2>&1 | grep '\[mcp\]'
-# [mcp] server "context7" connect failed: start process npx: ...
-```
+Check the MCP panel and the desktop startup log. The standalone HTTP server does not load `.mcp.json`.
 
 Common causes:
 - `npx` is not installed or not on PATH

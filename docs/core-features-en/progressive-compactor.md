@@ -1,4 +1,6 @@
-# ProgressiveCompactor: Tiered Progressive Context Compression
+# Progressive compaction
+
+Compare the four compaction tiers and find where large tool results go when they leave the prompt.
 
 ## 1. Overview
 

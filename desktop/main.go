@@ -2,8 +2,8 @@
 //
 // 架构：本文件与 app.go 只承担「壳」的职责——装配 Wails 运行时、把
 // internal/appservice 的方法暴露为前端绑定、把服务层事件转发为 Wails
-// EventsEmit。业务逻辑一律下沉到 appservice，保证 CLI / 桌面端 / 桌面端
-// 三种客户端共用同一装配与运行时语义。
+// EventsEmit。桌面工作区由 appservice 装配。内置 SSE 控制台
+// 通过独立的 harness9-server 进程提供服务。
 //
 // 构建（需 wails CLI + Node）：
 //

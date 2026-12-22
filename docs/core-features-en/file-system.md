@@ -1,4 +1,6 @@
-# File System Capability Technical Design
+# File access
+
+Check how file tools resolve workspace paths, handle concurrent edits and report failures.
 
 ## 1. Overview
 

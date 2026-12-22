@@ -1,34 +1,41 @@
-# harness9 Quick Start Guide
+# Quick start
 
-This guide walks you through installation, configuration, and running your first harness9 Agent session in 5 minutes.
+Run a local example without credentials, then choose the SDK, HTTP server or desktop app.
 
-Start with the public Go SDK:
+## 1. Run without an API key
+
+Use Go 1.25.3 or later. The first build downloads Go modules. The example itself uses an in-process provider.
 
 ```bash
-go get github.com/ZhangShenao/harness9/v2
+git clone https://github.com/ZhangShenao/harness9.git
+cd harness9
+go run ./examples/tool-failure
 ```
 
-The v2.1.4 SDK has no session-persistence option and no tool-authorization option. Pass earlier messages through `history`. Built-in tools, including bash, run locally. See the [examples guide](https://github.com/ZhangShenao/harness9/blob/master/examples/README.md).
+A tool reports division by zero. The model receives the error, retries with a valid divisor and finishes with `run.completed turns=3 output="10 / 2 = 5"`.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-developer-flow-dark.png">
-    <img alt="harness9 developer flow" src="../assets/harness9-developer-flow.png" width="100%">
-  </picture>
-</p>
+![Tool failure, corrected arguments and final answer](../assets/tool-recovery.svg)
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
-    <img alt="harness9 architecture" src="../assets/harness9-architecture.png" width="100%">
-  </picture>
-</p>
+### Try the browser console
 
----
+Run these commands from the repository root. Node.js 22 builds the client. Open [the local console](http://127.0.0.1:8787/) and send a prompt.
 
-## 1. Installation
+```bash
+(cd web && npm ci && npm run build)
+go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
+```
 
-### Option 1: public Go SDK (recommended)
+The mock uses a real local shell to run `pwd && ls -la`. Stop the server with Ctrl+C. To use a real provider, configure it below and omit `--mock`. The server runs shell commands locally without a desktop approval panel. Use a trusted workspace and keep the listener on loopback.
+
+### Embed in a Go application
+
+In a separate directory, create a Go module and save the following program as `main.go`. Configure OpenAI in step 2 before running `go run .`.
+
+```bash
+mkdir hello-harness9 && cd hello-harness9
+go mod init example.com/hello-harness9
+go get github.com/ZhangShenao/harness9/v2
+```
 
 ```go
 package main
@@ -42,15 +49,15 @@ import (
 )
 
 func main() {
-	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	p, err := harness9.NewOpenAIProvider("gpt-4o-mini")
 	if err != nil {
 		log.Fatal(err)
 	}
-	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	agent, err := harness9.New(p, harness9.WithMaxTurns(3))
 	if err != nil {
 		log.Fatal(err)
 	}
-	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	res, err := agent.Run(context.Background(), "What does context cancellation do in Go?")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,48 +65,31 @@ func main() {
 }
 ```
 
-### Option 2: macOS desktop app
+The SDK starts with no tools. Use `WithTools` for selected functions. `WithDefaultTools(".")` enables local file, shell and web tools. Pass prior user and assistant messages as `history` to continue a chat. See [runnable examples](https://github.com/ZhangShenao/harness9/blob/master/examples/README.md).
+
+### Build the macOS app
+
+From the repository root with Xcode command line tools and Node.js 22 installed, use the Wails version pinned in `desktop/go.mod`.
 
 ```bash
-git clone https://github.com/ZhangShenao/harness9
-cd harness9
-
-# Prerequisites: Go 1.25+, Node 18+, Xcode CLT, wails CLI
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
-cd desktop && wails build
+cd desktop
+version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
+wails build
 open build/bin/harness9.app
 ```
 
-### Option 3: Web / SSE console
+## 2. Connect a model
+
+Set the variables in the shell that launches the program. Use a model ID accepted by your endpoint. The OpenAI adapter requires both a key and a base URL.
 
 ```bash
-git clone https://github.com/ZhangShenao/harness9
-cd harness9
-
-# Terminal 1: backend
-go run ./cmd/harness9-server
-
-# Terminal 2: web client
-cd web && npm install && npm run dev
+export OPENAI_API_KEY="<your-key>"
+export OPENAI_BASE_URL="https://api.openai.com/v1"
+export LLM_MODEL="gpt-4o-mini"
 ```
 
----
-
-## 2. Configure the API Key
-
-harness9 uses an OpenAI-compatible interface (Anthropic, OpenRouter, and others are also supported).
-
-```bash
-export OPENAI_API_KEY="sk-..."
-```
-
-It's recommended to add the command above to `~/.zshrc` or `~/.bashrc` so you don't need to set it every time.
-
-### Optional: switch models
-
-```bash
-export LLM_MODEL="openai/gpt-4o"          # Default: openai/gpt-4o-mini
-```
+The example above passes a model ID directly. For gateway selection in Go, import `os` and use `harness9.NewProviderFromEnv(os.Getenv("LLM_MODEL"))`. An empty argument selects the provider default. When switching providers, clear unused keys or set `LLM_PROVIDER` explicitly.
 
 ### Optional: use OpenRouter or another compatible API
 
@@ -162,49 +152,22 @@ With only `KUNAVO_API_KEY` configured, harness9 selects Kunavo and defaults to `
 
 The default base URL is `https://api.kunavo.com/v1`. Only override `KUNAVO_BASE_URL` for a trusted proxy. After starting the server, check `provider` and `model` at `GET /api/info` before your first request.
 
-### Using Anthropic
+### Anthropic Messages API
+
+In Go, replace the provider constructor with `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`. This adapter requires both variables below. The SDK’s `NewProviderFromEnv` and the standalone server select OpenAI-compatible endpoints only.
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."
-export LLM_MODEL="claude-sonnet-4-6"
+export ANTHROPIC_API_KEY="<your-key>"
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"
 ```
 
-### Using a project-level `.env` file
+### Workspace configuration
 
-Place a `.env` file in the project directory (**do not commit it to Git**):
+The server reads `.env` from `--workdir`. Exported variables take precedence. SDK constructors read the process environment, so load any files in your application first. Keep credentials out of version control.
 
-```env
-OPENAI_API_KEY=sk-...
-LLM_MODEL=openai/gpt-4o-mini
-```
+## 3. Work in the desktop app
 
-> Priority: `export`-ed environment variables > `.env` file
-
----
-
-## 3. First Run
-
-### Go SDK
-
-Run the snippet in Option 1. The built-in tools execute locally. To continue a conversation, pass earlier messages as `history` on the next `Run` call.
-
-### Desktop app
-
-1. Open `harness9.app` and choose your project directory as the workspace.
-2. Describe a task in the composer; the agent plans, calls tools, and renders progress in the conversation.
-3. The approval panel pauses before high-risk operations that need human confirmation.
-
-### Web console
-
-1. The backend listens on `127.0.0.1:8787` by default; pass a workspace explicitly if needed:
-
-```bash
-go run ./cmd/harness9-server --workdir /your/project
-```
-
-2. Open the Vite URL (default `http://localhost:5173`) and send a task. Add `--mock` to exercise the full event stream without an API key.
-
----
+Select a project, send a task and review approval prompts and file changes. See [desktop sessions](desktop-app.md) and [shell isolation](sandbox.md).
 
 ## 4. Basic Operations
 
@@ -212,7 +175,7 @@ go run ./cmd/harness9-server --workdir /your/project
 |------|------|
 | New conversation | Clear the current session and subscription, then start a new task |
 | Send / stop | Stop a running task; the terminal event is `run.cancelled` |
-| Approval | High-risk tool calls pause in the desktop/console approval panel |
+| Approval | High-risk tool calls pause in the desktop workspace only |
 | Execution trace | The right-hand panel shows tool calls, timing, and token usage |
 | Session restore | Pick a historical session from the desktop sidebar; in the web console, start a new run |
 
@@ -220,7 +183,7 @@ go run ./cmd/harness9-server --workdir /your/project
 
 ## 5. Configure Project Conventions (optional)
 
-Place an `AGENTS.md` file in the project root; it is automatically injected into the System Prompt at startup:
+In the desktop workspace, place an `AGENTS.md` file in the project root. It is automatically injected into the System Prompt at startup:
 
 ```markdown
 # My Project Conventions
@@ -235,7 +198,7 @@ Place an `AGENTS.md` file in the project root; it is automatically injected into
 
 ---
 
-## 6. Add Skills (optional)
+## 6. Add desktop skills (optional)
 
 Place domain knowledge that the Agent can load on demand under `skills/<name>/SKILL.md`:
 
@@ -260,9 +223,7 @@ description: Use when refactoring Go code — explains team conventions
 
 On the desktop app and related runtime paths, conversation history is persisted to `~/.harness9/sessions.db`; the desktop app restores it from the sidebar. The public SDK does not persist sessions: the caller passes earlier messages via `history`. The execution panel shows live token usage.
 
-When the context approaches the model limit, harness9 automatically calls the LLM to generate a conversation summary (SummarizationCompactor), retaining key information while continuing the session:
-
-Compaction records are surfaced through the execution events.
+The desktop runtime can [compact long conversations](progressive-compactor.md) as they approach the context limit. Look for compaction events in the execution trace.
 
 ---
 
@@ -281,10 +242,7 @@ See the [SSE Protocol Design](sse-protocol.md) for the protocol and examples.
 ## FAQ
 
 **Q: The API Key isn't working?**
-Confirm that `export` was run in the current shell, or check whether the `.env` file is in the correct directory.
-
-**Q: How do I use an Anthropic Claude model?**
-Set `ANTHROPIC_API_KEY` and set `LLM_MODEL` to a Claude model name such as `claude-sonnet-4-6`.
+Check the key and base URL in the process environment. For a server, check `GET /api/info` for the active provider and model.
 
 **Q: Where is session data stored?**
 The desktop runtime stores sessions in `~/.harness9/sessions.db` (SQLite); deleting this file clears those historical sessions. The public SDK does not write that database.

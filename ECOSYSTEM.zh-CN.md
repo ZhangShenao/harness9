@@ -45,7 +45,7 @@ English: [ECOSYSTEM.md](ECOSYSTEM.md)
 |---|---|---|
 | [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) | Arch User Repository 软件包，安装 Linux 发行二进制。撰写本文时版本为 **2.0.0-1**，最后更新于 2026-11-28，安装的是 v2.0.0 的 `harness9` CLI 压缩包。AUR 维护者是 `ahp`。GitHub 用户 [Panahifarah](https://github.com/Panahifarah) 在 [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154) 中说明自己维护 `harness9-bin`。公开资料显示 Panahifarah 与 AUR `ahp` 均为 Amir Husayn Panahifar。 | [AUR 软件包](https://aur.archlinux.org/packages/harness9-bin)、[PKGBUILD](https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=harness9-bin)、[Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154) |
 
-v2.1.4 发布的是 `harness9-server` 的 Linux 压缩包和 macOS 桌面 zip。AUR 配方仍针对旧的 v2.0.0 CLI 二进制名称。打包这些二进制不等于嵌入 Go SDK。
+[v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) 提供 Linux 与 macOS 服务端压缩包，以及 Apple Silicon 桌面应用。AUR 配方仍针对旧的 v2.0.0 CLI 二进制名称。打包这些二进制不等于嵌入 Go SDK。
 
 ## 自评
 

@@ -1,4 +1,6 @@
-# Tool Calling System
+# Tool calls
+
+Trace a tool from registration to concurrent execution and see how errors reach the model.
 
 ## Overview
 

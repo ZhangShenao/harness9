@@ -1,17 +1,15 @@
-# Code Governance
+# Code and docs checks
 
-Code governance in harness9 rests on **three automated quality gates** (jscpd duplication, autocorrect + typos prose formatting, and check-doc-drift documentation drift detection) plus **one documentation sync pipeline** (/sync-docs). The goal is singular: keep code, comments, and docs from drifting apart. When code changes, comments follow; when comments change, docs follow — and CI enforces all of it, so it never depends on individual discipline.
+Run the same checks as CI and distinguish blocking failures from documentation drift warnings.
 
+For site changes, run the following from the repository root with Node.js 22. Edit the bilingual Markdown sources and `docs/assets/`. The build generates the sidebar, pages and public images.
+
+```bash
+cd website
+npm ci
+npm test
+npm run build
 ```
-Duplication gate    jscpd                → code duplication never grows (threshold gate)
-Prose formatting    autocorrect + typos  → comments and docs are consistently formatted and typo-free
-Drift detection     check-doc-drift.sh   → code changes must carry doc changes
-Sync pipeline       /sync-docs           → the execution path: code → Chinese docs → English mirror
-```
-
-All three gates run in the CI `lint` job alongside the existing checks (gofmt / goimports / go vet), while jscpd gets a dedicated `duplication` job. This document covers the principles, configuration, and usage of each.
-
----
 
 ## Duplication Gate
 
@@ -91,7 +89,7 @@ Two details matter: `set -o pipefail` ensures jscpd's over-threshold non-zero ex
 ```
 
 - `paths`: an array of glob patterns matching the module's source paths (e.g. `cmd/harness9-server`, or a plain directory like `internal/engine`);
-- `docs`: the list of Chinese docs that must stay in sync;
+- `docs`: Chinese source paths. The script checks each path and its English counterpart, reporting only missing files;
 - An empty `docs` array (`[]`) means the module has no doc yet — it is **registered but not checked**. This is the incremental path for onboarding modules before their docs exist, so a missing doc never blocks registering a module.
 
 ### Detection Algorithm
@@ -177,32 +175,12 @@ Unlike many English lint tools, autocorrect runs with **no automatic hard wrappi
 
 ---
 
-## The /sync-docs Three-Phase Pipeline
+## How bilingual publishing works
 
-Drift detection can only tell you that docs did not move; it cannot move them for you. The execution path is the `/sync-docs` command (`.opencode/commands/sync-docs.md`), which covers three phases in a single run:
-
-### Phase 1: Code Changes → Chinese Docs
-
-1. Determine the changeset (user-supplied range / uncommitted working-tree changes / `git diff --name-only origin/master...HEAD`, falling back to `master...HEAD`, then the working tree), filtering out `*_test.go` and generated artifacts;
-2. Consult `docs/doc-map.json`: entries whose `paths` hit the changeset and whose `docs` is non-empty form the candidate list;
-3. For each candidate doc: read it in full alongside the relevant code diff, then update stale descriptions, add sections for new features, and fix outdated code snippets; skipping a change with no real doc impact is allowed but must be justified.
-
-### Phase 2: Chinese → English Mirror
-
-1. **Scan**: compare every `docs/核心功能/*.md` against its same-named file in `docs/core-features-en/` for existence and modification time, classifying each as MISSING (English doc absent — must be created) / STALE (English doc outdated — review and update) / OK;
-2. **Create MISSING docs**: English versions follow the **independently written** principle — not sentence-by-sentence machine translation, but re-authored with English technical writing conventions; structure stays aligned (same sections, tables, and code blocks), and code blocks and CLI examples pass through unchanged;
-3. **Update STALE docs**: compare section by section — Chinese sections added are mirrored, modified ones aligned, removed ones dropped;
-4. **Verify**: re-run the scan and require zero MISSING and zero STALE.
-
-### Phase 3: Wrap-Up Report
-
-The final report lists, for both phases, every updated doc with its change highlights, the reasons for any skipped items, items needing human confirmation, and the doc counts of both directories (which must match).
-
-### Command vs. CI
-
-The two mechanisms **complement** rather than duplicate each other: `check-doc-drift.sh` is the mechanical gate that makes "did the docs move" objectively verifiable in CI, while `/sync-docs` is the LLM-assisted execution path that answers "did they move correctly". The workflow convention: run `/sync-docs` after code changes, and the CI drift check passes naturally when the PR opens.
-
----
+1. Update both Markdown files in `docs/core-features-en` and `docs/核心功能`. Keep the filenames identical. The repository guard checks parity.
+2. Use one H1 and a short opening paragraph for the page title and search description. Update both documentation maps when adding a page.
+3. Run `npm run sync` in `website` to regenerate the sidebar and pages. The script converts filename underscores into hyphens. Place new topics in the appropriate group in `scripts/sync-docs.mjs`.
+4. Run `npm run build`. The final check verifies local page, language switch and image paths under `/harness9/`. Review the translations and runnable examples separately.
 
 ## Local Usage
 
@@ -231,11 +209,9 @@ cargo install typos-cli
 | `npx jscpd@5.0.16 .` | Local duplication report (reads `.jscpd.json`) |
 | `scripts/check-doc-drift.sh` | Doc drift detection, warn mode by default |
 | `DOC_DRIFT_STRICT=1 scripts/check-doc-drift.sh` | Strict mode: drift exits 1 |
-| `/sync-docs` | opencode command: the three-phase doc sync pipeline |
 
 CI pins jscpd to the same version (`npx jscpd@5.0.16`); when upgrading jscpd, update the version in both CI and this cheat sheet, and re-measure the duplication baseline.
 
-Recommended personal workflow: run `autocorrect --fix .` and `typos` over your changes before committing, and run `/sync-docs` whenever you touched anything under `internal/`, `cmd/`, or `skills/`.
 
 ---
 
@@ -265,7 +241,7 @@ The `quality-report` job runs after all four gate jobs (lint / build / test / du
 | Gate matrix | Each job's result | One row per gate: ✅ success / ❌ failure / ⏭ skipped at a glance |
 | Unit test coverage | `coverage.out` (test job artifact) | Total coverage plus a per-package breakdown table (ascending); **reference value only, no threshold gate** |
 | Code duplication | jscpd metrics JSON (duplication job artifact) | Percentage vs. threshold comparison, clone count and duplicated lines |
-| Doc drift warnings | The lint job's `drifts` output | Warn-mode count, with a hint to fix via `/sync-docs` |
+| Doc drift warnings | The lint job's `drifts` output | Warn-mode count, review the mapped sources |
 | Eval status | `gh api` lookup of the Eval CI run by head SHA (best-effort) | Conclusion badge plus a run link; a failed lookup degrades to a single hint line without breaking the report |
 
 The update mechanism relies on an HTML marker at the top of the comment (`<!-- harness9-ci-quality-report -->`): the script first lists the PR's comments, PATCHes the existing report when the marker matches, and only POSTs a new comment when none is found — repeated pushes to the same PR keep exactly one report comment instead of flooding the thread.

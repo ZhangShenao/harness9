@@ -1,4 +1,6 @@
-# Human-in-the-Loop Permission Control
+# Tool approvals
+
+Trace allow, deny and ask decisions in the desktop workspace before a tool runs.
 
 The Human-in-the-Loop (HITL) module in harness9 addresses one core problem: **how can humans retain substantive control over high-risk operations without disrupting the smooth operation of the Agent?**
 

@@ -9,6 +9,7 @@
     "dev": "vitepress dev",
     "prebuild": "npm run sync",
     "build": "vitepress build",
+    "postbuild": "node scripts/check-site.mjs",
     "preview": "vitepress preview"
   },
   "devDependencies": {

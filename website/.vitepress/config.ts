@@ -4,7 +4,7 @@ import { docsSidebarEn, docsSidebarZh } from './sidebar.generated.js'
 
 export default withMermaid(defineConfig({
   title: 'harness9',
-  description: 'A lightweight, complete, production-ready Go Agent Harness framework',
+  description: 'A Go runtime for tool-calling agents with streaming events and cancellation',
   base: '/harness9/',
   appearance: 'dark',
   themeConfig: {
@@ -64,12 +64,14 @@ export default withMermaid(defineConfig({
               items: [
                 { text: 'All Posts', link: '/blog/' },
                 { text: '88.7% on the Full SWE-bench Lite 300: A harness9 Technical Report', link: '/blog/swebench-lite-887/' },
+                { text: 'When should an agent stop retrying?', link: '/blog/agent-loop-guardrails/' },
                 { text: 'Agent Loop: A Production-Grade ReAct Loop in 500 Lines of Go', link: '/blog/agent-loop/' },
                 { text: "harness9's Tool Calling System: From Interface Contracts to Concurrent Sandboxing", link: '/blog/tool-calling/' },
                 { text: 'The Planning Module: Plan Mode, TodoStore, and Execution Automation', link: '/blog/planning-module/' },
                 { text: 'The Agent Skills System: Extending LLM Capabilities via Progressive Disclosure', link: '/blog/agent-skills/' },
                 { text: 'Context Engineering: How an Agent Stays Sane Within a Limited Token Window', link: '/blog/context-engineering/' },
                 { text: 'Context Compaction Is Not Deleting History: How harness9 Keeps an Agent on Track', link: '/blog/progressive-context-compaction/' },
+                { text: 'From individual runs to coordinated local work', link: '/blog/m1-to-local-agent-os/' },
                 { text: "Hooks and Human-in-the-Loop: harness9's Tool Permission Interception System", link: '/blog/hooks-human-in-the-loop/' },
                 { text: 'Sub-Agent: How harness9 Lets the Main Agent Delegate Work', link: '/blog/sub-agent/' },
                 { text: "Sandbox: Locking the Agent's Hands and Feet on a Floating Island", link: '/blog/sandbox/' },
@@ -90,7 +92,7 @@ export default withMermaid(defineConfig({
       lang: 'zh-CN',
       link: '/zh/',
       title: 'harness9',
-      description: '轻量级、功能完备、生产可用的 Go Agent Harness 框架',
+      description: '在 Go 中运行可调用工具、支持流式事件与取消任务的 Agent',
       themeConfig: {
         nav: [
           { text: '首页', link: '/zh/' },

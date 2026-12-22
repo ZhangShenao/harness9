@@ -1,4 +1,6 @@
-# Benchmark — SWE-bench Evaluation System
+# SWE-bench
+
+Prepare a dataset, generate patches and score them separately with the SWE-bench harness.
 
 ## 1. Technical Background
 

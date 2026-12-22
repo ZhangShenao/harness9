@@ -1,6 +1,8 @@
-# Agent Loop Core Implementation Principles
+# Agent loop
 
-> 2026-12 update: this document describes `internal/engine`, used by the desktop workspace, SWE-bench, and Eval. The public Go SDK and `harness9-server` use `internal/agentengine` + standard `AgentEvent` + HTTP/SSE; its event model, seq replay, and terminal guarantees are documented in [SSE Protocol Design](sse-protocol.md). Both engines share the Provider/Tool ecosystem but have different event contracts. Start embedding with `go get github.com/ZhangShenao/harness9/v2`.
+Follow one turn through the desktop engine, from a model response to a tool observation or a final answer.
+
+The SDK and server use `internal/agentengine`. For their event contract, see [HTTP and SSE](sse-protocol.md).
 
 ## 1. Architecture Overview
 

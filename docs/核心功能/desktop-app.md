@@ -1,6 +1,6 @@
-# Desktop App 桌面客户端
+# macOS 桌面端
 
-harness9 Desktop 是 harness9 的 macOS 桌面客户端（一期），对标 OpenAI Codex 桌面版的产品形态：会话工作台、流式对话、人类审批、Plan/Diff 审查闭环，底层完整复用 harness9 的 Go 引擎。一期只做 Mac；技术栈为 Wails v2（Go 进程内嵌 WKWebView）+ React/TypeScript。
+在 Wails 客户端中打开工作区、恢复会话、审批工具调用并查看文件差异。
 
 > 2026-12 更新：桌面端保留 Wails 主工作台，并新增内置 SSE 控制台（侧栏「⚡ SSE 控制台」/菜单「SSE」）。本文“事件协议”一节描述的是 Wails 主工作台的**进程内事件**；跨客户端标准协议（9 种 `AgentEvent`、seq 回放、SSE 三接口）见 [SSE 协议设计](sse-protocol.md)。
 
@@ -186,10 +186,10 @@ open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 ## 构建与运行
 
 ```bash
-# 依赖：Go 1.25+、Node 18+、Xcode Command Line Tools、wails CLI
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
+# 依赖：Go 1.25.3+、Node.js 22、Xcode Command Line Tools、wails CLI
 cd desktop
+version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
 wails build            # 产物：desktop/build/bin/harness9.app（arm64，ad-hoc 签名）
 open build/bin/harness9.app
 ```

@@ -8,65 +8,14 @@
 
 import assert from 'node:assert/strict'
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 从脚本中复制的纯函数（与 sync-docs.mjs 保持同步；如修改原函数需同步更新此处）
-// ─────────────────────────────────────────────────────────────────────────────
+import { toSlug, extractMeta, rewriteLinks, yamlQuote } from './docs-utils.mjs'
 
-function toSlug(filename) {
-  return filename.replace(/\.md$/, '').replace(/_/g, '-')
-}
-
-function extractMeta(content) {
-  const lines = content.split('\n')
-  let title = ''
-  let titleInFence = false
-  for (const line of lines) {
-    if (line.trim().startsWith('```')) {
-      titleInFence = !titleInFence
-      continue
-    }
-    if (titleInFence) continue
-    const m = line.match(/^#\s+(.+?)\s*$/)
-    if (m) {
-      title = m[1].trim()
-      break
-    }
-  }
-  let description = ''
-  let inFence = false
-  for (const line of lines) {
-    const t = line.trim()
-    if (t.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || !t) continue
-    if (/^(#{1,6}\s|>|\||[-*+]\s|\d+\.\s)/.test(t)) continue
-    description = t
-      .replace(/`([^`]*)`/g, '$1')
-      .replace(/\*\*?([^*]*)\*\*?/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .trim()
-    break
-  }
-  if (description.length > 120) description = description.slice(0, 117) + '...'
-  return { title, description }
-}
-
-function rewriteLinks(content) {
-  return content.replace(/\]\(([^)#]+\.md)(#[^)]*)?\)/g, (full, target, frag = '') => {
-    if (/^[a-z]+:\/\//i.test(target)) return full
-    return `](${target.replace(/_/g, '-')}${frag})`
-  })
-}
-
-function yamlQuote(value) {
-  return `"${String(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')}"`
-}
+assert.equal(extractMeta('# Title\n\n![Diagram](a.svg)\n\nOverview').description, 'Overview')
+assert.equal(rewriteLinks('![a](../assets/a_b.svg)'), '![a](/assets/a_b.svg)')
+assert.equal(rewriteLinks('<img src="../assets/x.png">'), '<img src="/assets/x.png">')
+assert.equal(rewriteLinks('[a](./a_b.md?q=x_y#link)'), '[a](./a-b.md?q=x_y#link)')
+const sample = '```md\n[a](a_b.md)\n```\n`[a](a_b.md)`'
+assert.equal(rewriteLinks(sample), sample)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // toSlug

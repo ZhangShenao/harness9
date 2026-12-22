@@ -45,7 +45,7 @@ Setup for these providers is in the [Quick Start Guide](https://zhangshenao.gith
 |---|---|---|
 | [harness9-bin](https://aur.archlinux.org/packages/harness9-bin) | Arch User Repository package that installs Linux release binaries. As of this writing the package is **2.0.0-1**, last updated 2026-11-28, and installs the v2.0.0 `harness9` CLI archives. The AUR maintainer is `ahp`. GitHub user [Panahifarah](https://github.com/Panahifarah) opened [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154) stating that they maintain `harness9-bin`. Public profiles identify Panahifarah and AUR `ahp` as Amir Husayn Panahifar. | [AUR package](https://aur.archlinux.org/packages/harness9-bin), [PKGBUILD](https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=harness9-bin), [Discussion #154](https://github.com/ZhangShenao/harness9/discussions/154) |
 
-v2.1.4 publishes `harness9-server` Linux archives and a macOS desktop zip. The AUR recipe still targets the older v2.0.0 CLI binary name. Packaging those binaries is not the same as embedding the Go SDK.
+[v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) includes Linux and macOS server archives and an Apple Silicon desktop zip. The AUR recipe still targets the older v2.0.0 CLI binary name. Packaging those binaries is not the same as embedding the Go SDK.
 
 ## Self-evaluation
 

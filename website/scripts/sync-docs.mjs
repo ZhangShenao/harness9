@@ -4,12 +4,11 @@
 //
 // 转换规则（两个 locale 共用）：
 //   - slug：文件名 _ -> -，去 .md（quick_start -> quick-start）
-//   - title：正文首个 # 一级标题（缺失则回退为 slug 并 warning）
+//   - title：正文首个 # 一级标题
 //   - description：首个非空正文段落，剥离常见 markdown 标记，截断到 ~120 字
 //   - 正文中 .md 链接目标统一 _ -> -
-//   - 侧边栏：quick-start 单列一组，其余进核心功能组；
-//     组内先按 CORE_ORDER 排序，未列出的新文档按字典序追加末尾（加文档零改动）
-
+//   - sidebar groups follow the reading order below. New pages stay discoverable.
+import { toSlug, extractMeta, rewriteLinks, yamlQuote } from './docs-utils.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,20 +16,12 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..') // website/scripts -> website -> repo 根
 
-// 唯一手工配置：核心功能组的展示顺序（未列出的新文档自动追加末尾）
-const CORE_ORDER = [
-  'desktop-app',
-  'agent-loop',
-  'sse-protocol',
-  'tool-calling',
-  'context-engineering',
-  'long-term-memory',
-  'planning',
-  'human-in-the-loop',
-  'agent-skills',
-  'sub-agent',
-  'file-system',
-  'eval',
+const groups = [
+  { en: 'Get started', zh: '开始使用', pages: ['quick-start', 'desktop-app', 'sse-protocol'] },
+  { en: 'Run an agent', zh: '运行机制', pages: ['agent-loop', 'tool-calling', 'planning', 'sub-agent'] },
+  { en: 'Context and memory', zh: '上下文与记忆', pages: ['context-engineering', 'progressive-compactor', 'long-term-memory'] },
+  { en: 'Tools and permissions', zh: '工具与权限', pages: ['file-system', 'web-search', 'human-in-the-loop', 'sandbox', 'mcp', 'agent-skills'] },
+  { en: 'Evaluate and contribute', zh: '评测与贡献', pages: ['eval', 'benchmark', 'autodev', 'code-governance'] },
 ]
 
 const LOCALES = [
@@ -40,7 +31,6 @@ const LOCALES = [
     outDir: path.resolve(__dirname, '../docs'),
     docsPrefix: '/docs/',
     sidebarExport: 'docsSidebarEn',
-    quickStartGroup: 'Quick Start',
     coreGroup: 'Core Features',
   },
   {
@@ -49,76 +39,9 @@ const LOCALES = [
     outDir: path.resolve(__dirname, '../zh/docs'),
     docsPrefix: '/zh/docs/',
     sidebarExport: 'docsSidebarZh',
-    quickStartGroup: '快速开始',
     coreGroup: '核心功能',
   },
 ]
-
-function toSlug(filename) {
-  return filename.replace(/\.md$/, '').replace(/_/g, '-')
-}
-
-function extractMeta(content) {
-  const lines = content.split('\n')
-  let title = ''
-  let titleInFence = false
-  for (const line of lines) {
-    if (line.trim().startsWith('```')) {
-      titleInFence = !titleInFence
-      continue
-    }
-    if (titleInFence) continue
-    const m = line.match(/^#\s+(.+?)\s*$/)
-    if (m) {
-      title = m[1].trim()
-      break
-    }
-  }
-  let description = ''
-  let inFence = false
-  for (const line of lines) {
-    const t = line.trim()
-    if (t.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || !t) continue
-    // 跳过标题/引用/表格/有序与无序列表行；列表标记要求其后跟空格，
-    // 避免误跳过以 **加粗** 等行内标记开头的正文段落
-    if (/^(#{1,6}\s|>|\||[-*+]\s|\d+\.\s)/.test(t)) continue
-    description = t
-      .replace(/`([^`]*)`/g, '$1')
-      .replace(/\*\*?([^*]*)\*\*?/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .trim()
-    break
-  }
-  if (description.length > 120) description = description.slice(0, 117) + '...'
-  return { title, description }
-}
-
-function rewriteLinks(content) {
-  // 仅改写指向本地 .md 的相对链接目标中的下划线（保留 #fragment，跳过外链）
-  const rewritten = content.replace(/\]\(([^)#]+\.md)(#[^)]*)?\)/g, (full, target, frag = '') => {
-    if (/^[a-z]+:\/\//i.test(target)) return full // 外部 URL 不改写
-    return `](${target.replace(/_/g, '-')}${frag})`
-  })
-  // docs/核心功能 与 docs/core-features-en 用 ../assets/ 引用仓库图；
-  // 同步到 website/docs 后改为站点 public 路径。
-  return rewritten.replaceAll('../assets/', '/assets/')
-}
-
-function yamlQuote(value) {
-  // 生成安全的 YAML 双引号标量。
-  // YAML 规范要求双引号标量内必须转义：反斜杠、双引号、换行符（\n）、回车符（\r）。
-  // 当前 extractMeta 逐行处理，title/description 理论上不含换行；
-  // 此处仍做防御性转义，确保未来若源文件出现 CRLF 或异常内容时不会生成破损的 frontmatter。
-  return `"${String(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')}"`
-}
 
 function buildLocale(locale) {
   if (!fs.existsSync(locale.sourceDir)) {
@@ -129,50 +52,38 @@ function buildLocale(locale) {
   fs.rmSync(locale.outDir, { recursive: true, force: true })
   fs.mkdirSync(locale.outDir, { recursive: true })
 
-  const files = fs.readdirSync(locale.sourceDir).filter((f) => f.endsWith('.md'))
-  const generated = []
+  const files = fs.readdirSync(locale.sourceDir).filter(f => f.endsWith('.md')).sort()
+  const generated = new Map()
   for (const file of files) {
     const raw = fs.readFileSync(path.join(locale.sourceDir, file), 'utf8')
     const { title, description } = extractMeta(raw)
     const slug = toSlug(file)
-    const finalTitle = title || slug
-    if (!title) {
-      console.warn(`[sync-docs:${locale.id}] warning: ${file} 无 # 标题，title 回退为 ${slug}`)
-    }
-    const fm = `---\ntitle: ${yamlQuote(finalTitle)}\ndescription: ${yamlQuote(description)}\n---\n\n`
+    if (!title || !description) throw new Error(`Missing page metadata in ${file}`)
+    if (generated.has(slug)) throw new Error(`Duplicate page slug: ${slug}`)
+    const fm = `---\ntitle: ${yamlQuote(title)}\ndescription: ${yamlQuote(description)}\n---\n\n`
     fs.writeFileSync(path.join(locale.outDir, `${slug}.md`), fm + rewriteLinks(raw))
-    generated.push({ slug, title: finalTitle })
+    generated.set(slug, { text: title, link: locale.docsPrefix + slug })
   }
 
-  const quick = generated.find((g) => g.slug === 'quick-start')
-  const core = generated.filter((g) => g.slug !== 'quick-start')
-  // 排序策略：在 CORE_ORDER 中出现的文档按其下标排列；
-  // 未列出的新文档（indexOf 返回 -1）统一映射到 MAX_SAFE_INTEGER，
-  // 追加到末尾并按 slug 字典序互相排列，实现「加文档零改动 CORE_ORDER」。
-  core.sort((a, b) => {
-    const ia = CORE_ORDER.indexOf(a.slug)
-    const ib = CORE_ORDER.indexOf(b.slug)
-    const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia
-    const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib
-    return ra !== rb ? ra - rb : a.slug.localeCompare(b.slug)
-  })
+  const sidebar = groups.map(group => ({
+    text: group[locale.id],
+    items: group.pages.map(slug => {
+      const item = generated.get(slug)
+      if (!item) throw new Error(`Missing or repeated page: ${slug}`)
+      generated.delete(slug)
+      return item
+    }),
+  }))
+  if (generated.size) sidebar.push({ text: locale.coreGroup, items: [...generated.values()] })
 
-  const sidebar = []
-  if (quick) {
-    sidebar.push({ text: locale.quickStartGroup, items: [{ text: quick.title, link: `${locale.docsPrefix}quick-start` }] })
-  }
-  if (core.length > 0) {
-    sidebar.push({
-      text: locale.coreGroup,
-      items: core.map((g) => ({ text: g.title, link: `${locale.docsPrefix}${g.slug}` })),
-    })
-  }
-
-  console.log(`[sync-docs:${locale.id}] 已生成 ${generated.length} 个页面 (${locale.outDir})`)
+  console.log(`[sync-docs:${locale.id}] 已生成 ${files.length} 个页面 (${locale.outDir})`)
   return sidebar
 }
 
 function main() {
+  // Keep a single versioned copy of shared artwork in docs/assets.
+  const assets = path.resolve(__dirname, '../public/assets')
+  fs.cpSync(path.join(repoRoot, 'docs/assets'), assets, { recursive: true })
   const sidebarOut = path.resolve(__dirname, '../.vitepress/sidebar.generated.js')
   const exportBlocks = []
   for (const locale of LOCALES) {

@@ -35,7 +35,7 @@ website/.vitepress/cache/
 website/docs/
 website/.vitepress/sidebar.generated.js
 website/zh/docs/
-website/package-lock.json
+website/public/assets/
 
 /swebench
 

@@ -1,6 +1,6 @@
-# Desktop App
+# macOS desktop
 
-harness9 Desktop is the macOS desktop client of harness9 (phase 1), benchmarked against the OpenAI Codex desktop app: a session workspace, streaming conversation, human approvals, and a Plan/Diff review loop — all on top of the same Go engine. Phase 1 is macOS-only; the stack is Wails v2 (Go embedding WKWebView in-process) + React/TypeScript.
+Open a workspace, resume a session and review tool approvals and diffs in the Wails client.
 
 > 2026-12 update: the desktop app keeps the Wails workspace and now also bundles an SSE console (sidebar“⚡ SSE 控制台” / `SSE` menu). The “Event Protocol” section below describes the **in-process Wails events**; the cross-client standard protocol (nine `AgentEvent` types, seq replay, three SSE endpoints) is documented in [SSE Protocol Design](sse-protocol.md).
 
@@ -186,10 +186,10 @@ Desktop settings persist in `~/.harness9/desktop/settings.json` (model / permiss
 ## Build & Run
 
 ```bash
-# Prerequisites: Go 1.25+, Node 18+, Xcode CLT, wails CLI
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
+# Prerequisites: Go 1.25.3+, Node.js 22, Xcode CLT, wails CLI
 cd desktop
+version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
 wails build            # Artifact: desktop/build/bin/harness9.app (arm64, ad-hoc signed)
 open build/bin/harness9.app
 ```

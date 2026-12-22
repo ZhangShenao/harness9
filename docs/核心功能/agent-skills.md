@@ -1,4 +1,6 @@
-# Agent Skills 技术方案
+# Agent 技能
+
+把项目经验写进 `SKILL.md`，让 Agent 在任务需要时加载完整指令。
 
 ## 1. 设计原理：Progressive Disclosure
 

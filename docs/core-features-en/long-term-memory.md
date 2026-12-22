@@ -1,4 +1,6 @@
-# Long-Term Memory: Cross-Session Long-Term Memory Implementation Principles
+# Long-term memory
+
+Follow a memory from SQLite storage and search to the next session’s prompt.
 
 ## 1. Background and Design Goals
 
