@@ -419,6 +419,7 @@ L4 — 逐行去缩进匹配（Line-by-Line Indent-Agnostic Matching）
 - **执行方式**：通过 `bash -c <command>` 包裹，支持管道 `|`、逻辑与/或 `&& ||`、环境变量、重定向等复杂 Shell 语法。
 - **错误原样回传（Self-Correction Loopback）**：命令以非零退出码结束时，**仍返回 `(string, nil)`**，把错误内容（含 `exit status N`）作为可读文本回传给 LLM，触发自愈（Self-Healing）重试，而非中断 agent loop。
 - **时间预算（Time Budgeting）**：引擎层 `ToolTimeout` + 工具内 `defaultBashTimeout`（120s，可经 `timeout_secs` 放宽至 600s）双重保险，防止 `top` / `tail -f` / Web 服务器等阻塞型命令卡死引擎。
+- **取消与超时清理**：本地路径在 Unix 上将 `bash -c` 放入独立进程组；ctx 取消或命令超时会 `SIGKILL` 整个进程组，避免后台子进程变成孤儿。命令正常结束时不杀后台进程。Windows 无 POSIX 进程组，取消时仍只终止直接 bash 进程。
 - **空命令保护**：`command == ""` 时直接返回 `Error: 命令为空字符串`，不调用 `exec`。
 
 **为什么不做沙箱**：bash 工具本质上提供完整 shell 访问，加 `cd /` 即可逃逸 `workDir`，做"半沙箱"反而给安全制造假象。如需路径安全请使用 `read_file` / `write_file`。

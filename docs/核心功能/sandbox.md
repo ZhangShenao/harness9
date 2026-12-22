@@ -71,7 +71,7 @@ type Environment interface {
 ```
 
 两个实现：
-- **LocalEnvironment**：进程级。`SANDBOX_ENABLED=false` 时使用；公开 SDK 与 `harness9-server` 始终走这条路径。行为与未加沙箱时一致。
+- **LocalEnvironment**：进程级。`SANDBOX_ENABLED=false` 时使用；公开 SDK 与 `harness9-server` 始终走这条路径。行为与未加沙箱时一致。Unix 上 `RunBash` 将命令放入独立进程组，ctx 取消或超时时终止整组；正常完成不误杀后台进程。Windows 取消时仍只终止直接 bash 进程。
 - **DockerEnvironment**：容器级，`bash` 命令通过 `docker exec` 路由进容器，文件读写通过 bind mount 与容器共享
 
 ### 工具路由
@@ -156,7 +156,7 @@ Sub-Agent B Sandbox（sub-2）           ← 独立容器，互不影响
 
 ## Seatbelt 后端（macOS 原生沙箱）
 
-除 Docker 外，harness9 还提供 macOS 原生的 Seatbelt 后端（`internal/sandbox/seatbelt.go`，对标 OpenAI Codex 的 macOS 沙箱实现）：每次 `RunBash` 通过 `sandbox-exec -p <profile>` 以 **deny-by-default** profile 拉起子进程，无容器生命周期、零守护进程依赖、秒级启动。
+除 Docker 外，harness9 还提供 macOS 原生的 Seatbelt 后端（`internal/sandbox/seatbelt.go`，对标 OpenAI Codex 的 macOS 沙箱实现）：每次 `RunBash` 通过 `sandbox-exec -p <profile>` 以 **deny-by-default** profile 拉起子进程，无容器生命周期、零守护进程依赖、秒级启动。`sandbox-exec` 同样运行在独立进程组中，ctx 取消或超时时终止整组。
 
 两档策略：
 

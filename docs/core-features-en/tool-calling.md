@@ -419,6 +419,7 @@ L4 — Line-by-Line Indent-Agnostic Matching
 - **Execution method**: Wrapped via `bash -c <command>`, supporting pipes `|`, logical and/or `&& ||`, environment variables, redirection, and other complex shell syntax.
 - **Errors relayed as-is (Self-Correction Loopback)**: When a command exits with a non-zero exit code, it **still returns `(string, nil)`**, relaying the error content (including `exit status N`) back to the LLM as readable text to trigger a self-healing retry, rather than interrupting the agent loop.
 - **Time Budgeting**: A double safeguard of the engine-layer `ToolTimeout` plus the tool-internal `defaultBashTimeout` (120s, relaxable to 600s via `timeout_secs`), preventing blocking commands such as `top` / `tail -f` / web servers from hanging the engine.
+- **Cancel and timeout cleanup**: On Unix the local path starts `bash -c` in its own process group; context cancellation or command timeout sends `SIGKILL` to the whole group so background children do not survive as orphans. A command that finishes normally still leaves background processes running. Windows has no POSIX process groups, so cancellation still kills only the direct bash process.
 - **Empty command protection**: When `command == ""`, directly returns `Error: command is an empty string` without invoking `exec`.
 
 **Why no sandboxing is applied**: The bash tool inherently provides full shell access; adding `cd /` alone would escape `workDir`, so a "semi-sandbox" would only create a false sense of security. For path-level security, use `read_file` / `write_file` instead.

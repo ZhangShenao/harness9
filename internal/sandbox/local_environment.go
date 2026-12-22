@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 // LocalEnvironment 在本地进程中执行工具调用，不提供容器级隔离。
@@ -20,10 +22,12 @@ func (e *LocalEnvironment) ID() string { return "local" }
 func (e *LocalEnvironment) Close(_ context.Context) error { return nil }
 
 // RunBash 在本地以子进程方式执行 bash 命令。
-// 使用 exec.CommandContext 绑定 ctx：超时或取消时子进程被自动终止，
-// 满足 Environment 接口"ctx 控制调用生命周期"的契约（与 BashTool.runLocal 一致）。
+// 使用 exec.CommandContext 绑定 ctx：超时或取消时终止命令。
+// Unix 上将命令放入独立进程组并在取消时杀掉整组，避免后台子进程成为孤儿；
+// Windows 回退为只终止直接 bash 进程。正常完成不会误杀后台进程。
 func (e *LocalEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	c := exec.CommandContext(ctx, "bash", "-c", cmd)
+	proc.ConfigureCommand(c)
 	c.Dir = workDir
 	out, err := c.CombinedOutput()
 	if err != nil {
