@@ -17,6 +17,7 @@ The public SDK has no session-persistence option and no tool-authorization optio
 | [concurrent-sessions](concurrent-sessions/main.go) | One `Agent` serving overlapping `Run` calls | Not required |
 | [tool-failure](tool-failure/main.go) | Custom tool errors become `tool.completed` observations | Not required |
 | [fix-test](fix-test/main.go) | Use bash to reproduce a failing Go test, read and edit the source, then rerun the test in a temporary module | Not required |
+| [chat](chat/main.go) | Interactive multi-turn CLI with `history`, streamed content and thinking, tool and usage events, and Ctrl+C cancellation | Required (`NewProviderFromEnv`) |
 
 Run these commands from the repository root. The four local examples need no credentials.
 
