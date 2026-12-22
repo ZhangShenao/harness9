@@ -302,7 +302,7 @@ The tool calling process is output through **Block-Style Structured Logs**. Desi
 
 ## Implemented Tools
 
-harness9 currently ships with four built-in tools, covering a Minimum Viable Toolset for file I/O and shell command execution:
+harness9's basic built-in tools cover a Minimum Viable Toolset for file I/O, shell command execution, and read-only git inspection:
 
 | Tool | File | Main capability | Sandbox protection |
 |------|------|---------|---------|
@@ -310,6 +310,8 @@ harness9 currently ships with four built-in tools, covering a Minimum Viable Too
 | `write_file` | `internal/tools/write_file.go` | Create/overwrite a file in the workspace | Yes — safePath validation |
 | `edit_file`  | `internal/tools/edit_file.go`  | Precise text replacement (multi-level fuzzy matching) | Yes — safePath validation |
 | `bash`       | `internal/tools/bash.go`       | Execute arbitrary bash commands  | No — YOLO philosophy, no command whitelist |
+| `git_status` | `internal/tools/git_status.go` | Read-only git status (`--porcelain=v1 --branch`, paths relative to the repository root) | Partial — read-only hardening, refuses a `.git` file or `core.worktree` pointing outside workDir (not a complete boundary); runs on the host, not registered when a sandbox is enabled |
+| `git_diff`   | `internal/tools/git_diff.go`   | Read-only unstaged/staged diff, optional `path` (paths relative to workDir) | Partial — safePath validation plus the same |
 
 ### Shared Security Module: safePath (Path Sandbox)
 
@@ -507,6 +509,8 @@ Error information is valuable context for the LLM. When a tool execution fails, 
 | `internal/tools/write_file.go` | `write_file` tool implementation |
 | `internal/tools/edit_file.go` | `edit_file` tool implementation (multi-level fuzzy matching replacement) |
 | `internal/tools/bash.go` | `bash` tool implementation |
+| `internal/tools/git_status.go` | `git_status` tool implementation and the shared read-only git runner (runGit) |
+| `internal/tools/git_diff.go` | `git_diff` tool implementation |
 | `internal/provider/interface.go` | LLMProvider interface definition |
 | `internal/provider/openai.go` | OpenAI-compatible API adapter |
 | `internal/provider/anthropic.go` | Anthropic-compatible API adapter |

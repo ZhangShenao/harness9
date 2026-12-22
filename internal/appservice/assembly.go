@@ -365,8 +365,14 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 	}
 	offloadHook := hooks.NewOffloadHook(workDir, sessionID)
 
+	// git 工具在宿主机运行，而沙箱内的 bash 能改写 .git/config 并与之并发：启用沙箱时不注册。
+	var gitTools []tools.BaseTool
+	if ss.sandboxEnv == nil {
+		gitTools = []tools.BaseTool{tools.NewGitStatusTool(workDir), tools.NewGitDiffTool(workDir)}
+	}
+
 	registry := tools.NewRegistry()
-	for _, tool := range []tools.BaseTool{
+	for _, tool := range append([]tools.BaseTool{
 		tools.NewReadFileTool(workDir, tools.ReadFileWithEnvironment(ss.sandboxEnv)),
 		tools.NewWriteFileTool(workDir, tools.WriteFileWithEnvironment(ss.sandboxEnv)),
 		tools.NewBashTool(workDir, tools.WithEnvironment(ss.sandboxEnv)),
@@ -377,7 +383,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		tools.NewMemorySearchTool(ss.ltmStore),
 		tools.NewWebFetchTool(),
 		tools.NewWebSearchTool(),
-	} {
+	}, gitTools...) {
 		if err := registry.Register(tool); err != nil {
 			return nil, fmt.Errorf("注册工具 %s：%w", tool.Name(), err)
 		}
@@ -398,7 +404,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 	if ss.sandboxMgr != nil {
 		subAgentEnv = nil
 	}
-	subAgentBaseTools := []tools.BaseTool{
+	subAgentBaseTools := append([]tools.BaseTool{
 		tools.NewReadFileTool(workDir, tools.ReadFileWithEnvironment(subAgentEnv)),
 		tools.NewWriteFileTool(workDir, tools.WriteFileWithEnvironment(subAgentEnv)),
 		tools.NewBashTool(workDir, tools.WithEnvironment(subAgentEnv)),
@@ -406,7 +412,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		skills.NewUseSkillTool(ss.skillsIndex),
 		tools.NewWebFetchTool(),
 		tools.NewWebSearchTool(),
-	}
+	}, gitTools...)
 	subAgentReg := subagent.NewRegistry()
 	if err := subAgentReg.Register(subagent.SubAgentDefinition{
 		Name:         "general-purpose",
