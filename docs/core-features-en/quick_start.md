@@ -187,6 +187,8 @@ export LLM_MODEL=qwen2.5-coder:7b
 
 The endpoint defaults to `http://localhost:11434/v1`; override it with `OLLAMA_BASE_URL` when Ollama runs remotely or inside a container. Because there is no key to detect, Ollama is never selected automatically: set `LLM_PROVIDER=ollama` explicitly. Pull the model first with `ollama pull qwen2.5-coder:7b`.
 
+Ollama sizes a model's context from the available VRAM, and can allocate as little as 4K, while harness9 plans from the model limits it knows (for example 32K for `qwen2.5-coder:7b`). Compaction can therefore start later than the context Ollama actually allocated. Raise it on the Ollama side with `OLLAMA_CONTEXT_LENGTH` (for example `export OLLAMA_CONTEXT_LENGTH=32768`) if you see truncated prompts. See https://docs.ollama.com/context-length.
+
 ### Anthropic Messages API
 
 In Go, replace the provider constructor with `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`. This adapter requires both variables below. The SDK’s `NewProviderFromEnv` and the standalone server select OpenAI-compatible endpoints only.

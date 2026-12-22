@@ -187,6 +187,8 @@ export LLM_MODEL=qwen2.5-coder:7b
 
 默认接口地址为 `http://localhost:11434/v1`；当 Ollama 运行在远程主机或容器内时，用 `OLLAMA_BASE_URL` 覆盖。由于没有密钥可供探测，Ollama 不会被自动选择，请显式设置 `LLM_PROVIDER=ollama`。首次使用前先执行 `ollama pull qwen2.5-coder:7b` 拉取模型。
 
+Ollama 会根据可用显存决定模型的上下文长度，最小可能只有 4K，而 harness9 按其已知的模型上限规划（例如 `qwen2.5-coder:7b` 为 32K）。因此上下文压缩可能比 Ollama 实际分配的上下文更晚触发。如果发现提示被截断，可在 Ollama 一侧用 `OLLAMA_CONTEXT_LENGTH` 提高（例如 `export OLLAMA_CONTEXT_LENGTH=32768`）。参见 https://docs.ollama.com/context-length。
+
 ### Anthropic Messages API
 
 在 Go 中把创建模型服务的那一行改为 `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`。该适配器需要同时设置下面两个变量。SDK 的 `NewProviderFromEnv` 与独立服务端只选择兼容 OpenAI 的接口。
