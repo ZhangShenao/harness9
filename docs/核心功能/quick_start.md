@@ -189,6 +189,22 @@ export LLM_MODEL=qwen2.5-coder:7b
 
 Ollama 会根据可用显存决定模型的上下文长度，最小可能只有 4K，而 harness9 按其已知的模型上限规划（例如 `qwen2.5-coder:7b` 为 32K）。因此上下文压缩可能比 Ollama 实际分配的上下文更晚触发。如果发现提示被截断，可在 Ollama 一侧用 `OLLAMA_CONTEXT_LENGTH` 提高（例如 `export OLLAMA_CONTEXT_LENGTH=32768`）。参见 https://docs.ollama.com/context-length。
 
+### 使用 AWS Bedrock
+
+[Amazon Bedrock](https://aws.amazon.com/bedrock/) 通过厂商无关的 [Converse API](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html) 提供 Claude、Nova、Llama 等模型。它使用 AWS 凭证（IAM 角色、SigV4 签名）而不是 API Key 认证，因此可以把 LLM 流量留在自己的 AWS 账户内，并支持 VPC 端点：
+
+```bash
+export LLM_PROVIDER=bedrock
+export AWS_REGION=us-east-1
+export AWS_ACCESS_KEY_ID="<your-access-key-id>"
+export AWS_SECRET_ACCESS_KEY="<your-secret-access-key>"
+export LLM_MODEL=us.anthropic.claude-sonnet-4-6-v1:0
+```
+
+凭证来自上面的环境变量，或 `AWS_PROFILE` 指定的共享凭证文件（默认 `default`）；STS 临时凭证还需要 `AWS_SESSION_TOKEN`。适配器不读取 IMDS / ECS / EKS 角色凭证、`credential_process` 或 SSO profile：依赖这些来源时请导出静态凭证。区域依次读取 `AWS_REGION`、`AWS_DEFAULT_REGION`，最后是 profile 中的 `region`。由于没有密钥可供探测，Bedrock 不会被自动选择，请显式设置 `LLM_PROVIDER=bedrock`。
+
+默认接口地址为 `https://bedrock-runtime.<region>.amazonaws.com`，仅在 VPC 端点或代理场景下用 `BEDROCK_BASE_URL` 覆盖。适配器直接用 HTTP 调用 Converse（`/converse`）与 ConverseStream（`/converse-stream`）并自行完成 SigV4 签名，因此不引入 AWS SDK 依赖。模型 ID 与区域、账户相关：可用 `aws bedrock list-foundation-models` 查看，或直接使用 Bedrock 控制台中显示的 inference profile ID。
+
 ### Anthropic Messages API
 
 在 Go 中把创建模型服务的那一行改为 `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`。该适配器需要同时设置下面两个变量。SDK 的 `NewProviderFromEnv` 与独立服务端只选择兼容 OpenAI 的接口。

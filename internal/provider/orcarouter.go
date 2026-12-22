@@ -81,9 +81,11 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 		return NewKunavoProvider(model, opts...)
 	case "ollama":
 		return NewOllamaProvider(model, opts...)
+	case "bedrock":
+		return NewBedrockProvider(model)
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo 或 ollama", name)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、ollama 或 bedrock", name)
 	}
 }

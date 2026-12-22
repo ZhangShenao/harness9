@@ -189,6 +189,22 @@ The endpoint defaults to `http://localhost:11434/v1`; override it with `OLLAMA_B
 
 Ollama sizes a model's context from the available VRAM, and can allocate as little as 4K, while harness9 plans from the model limits it knows (for example 32K for `qwen2.5-coder:7b`). Compaction can therefore start later than the context Ollama actually allocated. Raise it on the Ollama side with `OLLAMA_CONTEXT_LENGTH` (for example `export OLLAMA_CONTEXT_LENGTH=32768`) if you see truncated prompts. See https://docs.ollama.com/context-length.
 
+### Using AWS Bedrock
+
+[Amazon Bedrock](https://aws.amazon.com/bedrock/) serves Claude, Nova, Llama and other models behind the vendor-neutral [Converse API](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html). It authenticates with AWS credentials (IAM roles, SigV4) instead of an API key, which keeps LLM traffic inside your AWS account and works with VPC endpoints:
+
+```bash
+export LLM_PROVIDER=bedrock
+export AWS_REGION=us-east-1
+export AWS_ACCESS_KEY_ID="<your-access-key-id>"
+export AWS_SECRET_ACCESS_KEY="<your-secret-access-key>"
+export LLM_MODEL=us.anthropic.claude-sonnet-4-6-v1:0
+```
+
+Credentials come from the environment variables above or from the shared credentials file selected by `AWS_PROFILE` (default `default`); temporary STS credentials also need `AWS_SESSION_TOKEN`. The adapter does not read IMDS / ECS / EKS role credentials, `credential_process` or SSO profiles: export static credentials when you rely on those. The region is read from `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the profile's `region`. Because there is no API key to detect, Bedrock is never selected automatically: set `LLM_PROVIDER=bedrock` explicitly.
+
+The endpoint defaults to `https://bedrock-runtime.<region>.amazonaws.com`; override it with `BEDROCK_BASE_URL`. The adapter talks to Converse (`/converse`) and ConverseStream (`/converse-stream`) directly over HTTP with SigV4 signing, so no AWS SDK dependency is added. Model IDs are region- and account-specific: list them with `aws bedrock list-foundation-models` or use the inference profile IDs shown in the Bedrock console.
+
 ### Anthropic Messages API
 
 In Go, replace the provider constructor with `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`. This adapter requires both variables below. The SDK’s `NewProviderFromEnv` and the standalone server select OpenAI-compatible endpoints only.
