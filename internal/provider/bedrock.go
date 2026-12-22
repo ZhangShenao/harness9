@@ -666,7 +666,7 @@ func signAWSRequest(req *http.Request, body []byte, creds awsCredentials, region
 
 	canonicalRequest := strings.Join([]string{
 		req.Method,
-		req.URL.EscapedPath(),
+		canonicalURI(req.URL),
 		canonicalQueryString(req.URL),
 		canonicalHeaders,
 		strings.Join(signedHeaders, ";"),
@@ -690,6 +690,37 @@ func signAWSRequest(req *http.Request, body []byte, creds awsCredentials, region
 	req.Header.Set("Authorization", fmt.Sprintf(
 		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
 		creds.AccessKeyID, scope, strings.Join(signedHeaders, ";"), signature))
+}
+
+// canonicalURI 返回 SigV4 规范化 URI：除 S3 外，每个路径段在已转义的路径上
+// 再转义一次，"/" 分隔符保留。它重新编码线路上实际出现的字符：字面的
+// "：" 变成 "%3A"，已经是 "%3A" 的则变成 "%253A"。
+// 模型 ID 通常以 ":0" 结尾，缺少这步会导致签名不匹配。
+func canonicalURI(u *url.URL) string {
+	escaped := u.EscapedPath()
+	if escaped == "" {
+		return "/"
+	}
+	segments := strings.Split(escaped, "/")
+	for i, segment := range segments {
+		segments[i] = awsURIEncode(segment)
+	}
+	return strings.Join(segments, "/")
+}
+
+// awsURIEncode 按 RFC 3986（AWS 变体）编码：只保留非保留字符 A-Z a-z 0-9 - _ . ~。
+func awsURIEncode(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' ||
+			c == '-' || c == '_' || c == '.' || c == '~' {
+			b.WriteByte(c)
+			continue
+		}
+		fmt.Fprintf(&b, "%%%02X", c)
+	}
+	return b.String()
 }
 
 // canonicalQueryString 按 SigV4 要求对查询参数排序并做 RFC 3986 编码。

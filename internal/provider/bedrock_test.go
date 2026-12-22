@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -248,6 +249,38 @@ func TestSignAWSRequest(t *testing.T) {
 	}
 	if withToken.Header.Get("X-Amz-Security-Token") != "TOKEN" {
 		t.Error("缺少 X-Amz-Security-Token 头")
+	}
+}
+
+// TestSignAWSRequestKnownAnswer 对照一个独立实现的 SigV4 向量（Python 按 AWS
+// 文档算法单独计算），模型 ID 含 ":"：线路路径是 %3A，规范 URI 必须是 %253A。
+func TestSignAWSRequestKnownAnswer(t *testing.T) {
+	creds := awsCredentials{AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"}
+	body := []byte(`{"messages":[{"content":[{"text":"hi"}],"role":"user"}]}`)
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	req, err := http.NewRequest(http.MethodPost,
+		"https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-6-v1:0/converse",
+		bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signAWSRequest(req, body, creds, "us-east-1", bedrockService, now)
+
+	want := "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261222/us-east-1/bedrock/aws4_request, " +
+		"SignedHeaders=host;x-amz-content-sha256;x-amz-date, " +
+		"Signature=28794422123a9eae192878c624e9d4697c2f7535ffeca50d02a5b3f8c563b954"
+	if got := req.Header.Get("Authorization"); got != want {
+		t.Fatalf("Authorization =\n  %s\nwant\n  %s", got, want)
+	}
+	// 规范 URI 重新编码线路上实际出现的字符：字面的 ":" 变成 %3A。
+	canonical := &url.URL{Path: "/model/us.anthropic.claude-sonnet-4-6-v1:0/converse"}
+	if got := canonicalURI(canonical); got != "/model/us.anthropic.claude-sonnet-4-6-v1%3A0/converse" {
+		t.Errorf("canonicalURI = %s", got)
+	}
+	// Path 里是字面的 "%3A" 字符序列（"%" 本身也要编码为 %25），所以得到 %25253A。
+	literalPercent := &url.URL{Path: "/model/a%3A0/converse"}
+	if got := canonicalURI(literalPercent); got != "/model/a%25253A0/converse" {
+		t.Errorf("canonicalURI on a path containing literal %%3A = %s", got)
 	}
 }
 
