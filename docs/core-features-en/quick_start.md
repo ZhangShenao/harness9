@@ -67,6 +67,30 @@ func main() {
 
 The SDK starts with no tools. Use `WithTools` for selected functions. `WithDefaultTools(".")` enables local file, shell and web tools. Pass prior user and assistant messages as `history` to continue a chat. See [runnable examples](https://github.com/ZhangShenao/harness9/blob/master/examples/README.md).
 
+### Intercept tool calls with hooks
+
+Implement `harness9.Hook` to add middleware around tool execution, then register it with `WithHooks`. `BeforeTool` can allow, deny or rewrite a call's arguments; `AfterTool` can inspect or rewrite the result. Hooks run in registration order before the tool and in reverse order after it.
+
+```go
+type auditHook struct{}
+
+func (auditHook) BeforeTool(ctx context.Context, call harness9.ToolCall) (harness9.ToolDecision, error) {
+	if call.Name == "bash" {
+		return harness9.DenyTool("bash is disabled in this deployment"), nil
+	}
+	return harness9.AllowTool(), nil
+}
+
+func (auditHook) AfterTool(ctx context.Context, call harness9.ToolCall, result harness9.ToolResult) harness9.ToolResult {
+	result.Output = strings.TrimSpace(result.Output)
+	return result
+}
+
+agent, err := harness9.New(p, harness9.WithDefaultTools("."), harness9.WithHooks(auditHook{}))
+```
+
+A denied call never reaches the tool. The model receives the reason as an error observation, so the ReAct loop continues and the model can adapt. Hooks may run concurrently when the model requests several tools in one turn, so implementations must be safe for concurrent use.
+
 ### Build the macOS app
 
 From the repository root with Xcode command line tools and Node.js 22 installed, use the Wails version pinned in `desktop/go.mod`.
