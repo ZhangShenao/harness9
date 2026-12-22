@@ -1,27 +1,117 @@
-/* 覆盖 VitePress 品牌色为绿色，匹配 harness9 深色品牌风格 */
 :root {
-  --vp-c-brand-1: #4ade80;
-  --vp-c-brand-2: #22c55e;
-  --vp-c-brand-3: #16a34a;
-  --vp-c-brand-soft: rgba(74, 222, 128, 0.1);
+  --vp-c-brand-1: #006b58;
+  --vp-c-brand-2: #087662;
+  --vp-c-brand-3: #086453;
+  --vp-c-brand-soft: rgba(12, 149, 120, 0.12);
+  --vp-c-bg-soft: #f1f6f6;
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
 }
 
-/* 深色背景使用 GitHub Dark 配色 */
 .dark {
-  --vp-c-bg: #0d1117;
-  --vp-c-bg-soft: #161b22;
-  --vp-c-bg-mute: #21262d;
-  --vp-c-border: #30363d;
-  --vp-c-divider: #21262d;
+  --vp-c-bg: #09151d;
+  --vp-c-bg-alt: #08121a;
+  --vp-c-bg-soft: #11242f;
+  --vp-c-bg-mute: #19333f;
+  --vp-c-border: #35515e;
+  --vp-c-divider: #223946;
+  --vp-c-brand-1: #7be9c8;
+  --vp-c-brand-2: #57d5b1;
+  --vp-c-brand-3: #35bc97;
+  --vp-button-brand-text: #071e1d;
+  --vp-button-brand-hover-text: #071e1d;
 }
 
-/* Hero 区域：收窄高度 */
-.VPHero {
-  padding-top: 48px !important;
-  padding-bottom: 48px !important;
+.VPHome .VPHero {
+  margin-top: 0;
+  padding-block: 48px;
 }
 
-/* 代码块使用深色背景 */
-.dark .vp-code-group .tabs {
-  background-color: #161b22;
+.VPHome .VPHero .container {
+  align-items: center;
+  gap: 32px;
+}
+
+.VPHome .VPHero .name {
+  font: 600 22px/1.5 var(--vp-font-family-mono);
+  letter-spacing: -1px;
+  margin-bottom: 12px;
+}
+
+.VPHome .VPHero .text {
+  text-wrap: balance;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+.VPHome .VPHero .tagline {
+  font-size: 18px;
+  line-height: 1.6;
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+
+.VPHome .VPHero .image {
+  margin: 0;
+  width: 100%;
+  max-width: 540px;
+}
+
+/* The wordmark is already in the heading. Show the summit on the right. */
+.VPHome .VPHero .image-container {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.5;
+  transform: none;
+}
+
+.VPHome .VPHero .image-src {
+  position: static;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: right;
+  border-radius: 20px;
+}
+
+.VPHome .VPFeature .title {
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+
+.VPHome .VPFeature .details {
+  font-size: 15px;
+}
+
+.vp-doc :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.vp-doc :is(p, li) {
+  overflow-wrap: anywhere;
+}
+
+:lang(zh-CN) .vp-doc p {
+  line-height: 1.9;
+}
+
+@media (min-width: 960px) {
+  .VPHome .VPHero .main {
+    width: 50%;
+  }
+}
+
+@media (max-width: 959px) {
+  .VPHome .VPHero {
+    padding-block: 24px 36px;
+  }
+  .VPHome .VPHero .image {
+    max-width: 360px;
+  }
+  .VPHome .VPHero .tagline {
+    margin-inline: auto;
+    font-size: 16px;
+  }
 }

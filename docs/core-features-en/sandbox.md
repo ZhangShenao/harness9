@@ -1,6 +1,6 @@
-# Sandbox System
+# Shell isolation
 
-harness9's Sandbox backends isolate **macOS desktop** bash execution. They are not the default path for the public Go SDK or `harness9-server`.
+Check where bash runs for each entry point before choosing Docker, Seatbelt or local execution on macOS.
 
 | Entry point | Built-in bash |
 |---|---|

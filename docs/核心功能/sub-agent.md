@@ -1,4 +1,6 @@
-# Sub-Agent 系统实现原理
+# 子 Agent
+
+为子任务分配独立上下文和更小的工具集，再把结果交给主 Agent。
 
 harness9 的 Sub-Agent 系统让主代理可以把**边界清晰的子任务**委派给拥有独立上下文、受限工具集与可选模型覆盖的专门代理执行。子代理不是新的抽象——它就是一个运行在隔离 Session 上的普通 `engine.AgentEngine` 实例，复用现有 `RunStream` 流水线，不改动核心 `runLoop` 一行代码。
 

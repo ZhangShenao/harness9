@@ -30,7 +30,7 @@ fi
 
 DRIFT=0
 while IFS= read -r entry; do
-  DOCS=$(jq -r 'if (.docs | length) == 0 then empty else .docs[] end' <<<"$entry")
+  DOCS=$(jq -r '.docs[] | ., (select(startswith("docs/核心功能/")) | sub("^docs/核心功能/"; "docs/core-features-en/"))' <<<"$entry")
   [ -z "$DOCS" ] && continue
 
   # 该映射的任一 path 是否命中非测试代码变更
@@ -46,17 +46,12 @@ while IFS= read -r entry; do
   done <<<"$(jq -r '.paths[]' <<<"$entry")"
   [ "$TOUCHED" -eq 1 ] || continue
 
-  # 所有映射文档是否都出现在本次变更中
-  SYNCED=1
+  # 只报告尚未同步的文档，避免多文件映射把已更新的页面也列为缺失。
   while IFS= read -r doc; do
-    grep -Fxq "$doc" <<<"$CHANGED" || { SYNCED=0; break; }
-  done <<<"$DOCS"
-  [ "$SYNCED" -eq 1 ] && continue
-
-  while IFS= read -r doc; do
+    grep -Fxq "$doc" <<<"$CHANGED" && continue
     echo "DRIFT: 代码已变更但文档未同步 -> $doc"
+    DRIFT=1
   done <<<"$DOCS"
-  DRIFT=1
 done < <(jq -c '.[]' "$MAP_FILE")
 
 if [ "$DRIFT" -eq 0 ]; then

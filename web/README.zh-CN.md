@@ -6,6 +6,8 @@
 
 `harness9-server` 与公开 Go SDK 共用 `internal/agentengine`。内置工具（包括 bash）在本地进程执行；服务没有 Docker / Seatbelt 沙箱选项。
 
+使用 Node.js 22，从仓库根目录分别执行各组命令。[配置模型](../docs/核心功能/quick_start.md)后可去掉 `--mock`。
+
 ## 开发
 
 ```bash
@@ -14,7 +16,7 @@ go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787
 
 # 2. 启动前端
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -24,9 +26,10 @@ npm run dev
 
 ```bash
 cd web
+npm ci
 npm run build
 cd ..
-go run ./cmd/harness9-server --static web/dist
+go run ./cmd/harness9-server --mock --static web/dist
 ```
 
 然后访问 http://127.0.0.1:8787/ 。
@@ -54,6 +57,8 @@ go run ./cmd/harness9-server --static web/dist
 ## 测试
 
 ```bash
+cd web
+npm ci
 npm test
 npm run build
 ```

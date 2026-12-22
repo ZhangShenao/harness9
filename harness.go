@@ -1,30 +1,15 @@
-// Package harness9 provides the public Go SDK for embedding the harness9
-// event-driven Agent Runtime into Go applications and services.
+// Package harness9 runs a tool-calling agent inside a Go application.
 //
-// Install with:
+// Create an [Agent] with [New] and a [Provider]. Use [Agent.Run] for a final
+// answer with usage and event history, or [Agent.RunStream] to handle events
+// as they arrive. Pass prior user and assistant messages to continue a chat.
 //
-//	go get github.com/ZhangShenao/harness9/v2
+// An agent starts without tools. Use [WithTools] to expose specific functions.
+// [WithDefaultTools] enables local file access, shell execution and web requests.
+// The host application is responsible for isolation and tool authorization.
 //
-// Basic usage:
-//
-//	p, err := harness9.NewProviderFromEnv("gpt-4o")
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	agent, err := harness9.New(p,
-//	    harness9.WithWorkDir("."),
-//	    harness9.WithDefaultTools("."),
-//	)
-//	if err != nil {
-//	    log.Fatal(err)
-//	}
-//	res, err := agent.Run(ctx, "Summarize go.mod in this repository.")
-//
-// The examples directory covers behavior past that basic call:
-//
-//	examples/cancellation          cancelling Run's context
-//	examples/concurrent-sessions   overlapping Run calls on one Agent
-//	examples/tool-failure          custom tool errors the model can retry
+// For runnable examples without API credentials, see examples/tool-failure,
+// examples/cancellation and examples/concurrent-sessions in the repository.
 package harness9
 
 import (
@@ -183,8 +168,8 @@ func NewFuncTool(
 	}
 }
 
-// DefaultTools returns the standard built-in toolset scoped to workDir:
-// read_file, write_file, edit_file, bash, web_fetch, and web_search.
+// DefaultTools returns the built-in toolset. Only file tools enforce the workDir boundary.
+// The set includes read_file, write_file, edit_file, bash, web_fetch, and web_search.
 func DefaultTools(workDir string) []Tool {
 	return []Tool{
 		tools.NewReadFileTool(workDir),
@@ -197,7 +182,9 @@ func DefaultTools(workDir string) []Tool {
 }
 
 // NewProviderFromEnv creates an OpenAI-compatible provider selected from
-// environment variables (LLM_PROVIDER and provider-specific *_API_KEY vars).
+// environment variables (LLM_PROVIDER and provider-specific credentials).
+// An empty model selects the provider default. To use LLM_MODEL, pass its
+// value explicitly. For the Anthropic Messages API use [NewAnthropicProvider].
 func NewProviderFromEnv(model string) (Provider, error) {
 	if model == "" {
 		model = provider.DefaultModelFromEnv()
@@ -252,7 +239,7 @@ func WithTools(ts ...Tool) Option {
 }
 
 // WithDefaultTools registers the built-in filesystem, bash, and web tools
-// scoped to workDir.
+// with workDir as the file root and shell working directory. This does not sandbox bash.
 func WithDefaultTools(workDir string) Option {
 	return func(c *agentConfig) {
 		c.tools = append(c.tools, DefaultTools(workDir)...)

@@ -1,4 +1,6 @@
-# Sub-Agent System Implementation Principles
+# Sub-agents
+
+Delegate a focused task with its own context and a smaller tool set, then collect the result.
 
 harness9's Sub-Agent system lets the main agent delegate **clearly bounded subtasks** to specialized agents with independent context, a restricted toolset, and optional model override. A Sub-Agent is not a new abstraction — it is simply a plain `engine.AgentEngine` instance running on an isolated Session, reusing the existing `RunStream` pipeline without changing a single line of the core `runLoop`.
 

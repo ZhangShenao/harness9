@@ -12,7 +12,7 @@
   </picture>
 </p>
 
-请从公开 Go SDK 开始（`go get github.com/ZhangShenao/harness9/v2`），然后阅读[快速启动](https://zhangshenao.github.io/harness9/zh/docs/quick-start)、[示例](examples/README.zh-CN.md)和[生态说明](ECOSYSTEM.zh-CN.md)。v2.1.4 的 SDK 没有会话持久化选项，也没有工具授权选项。内置工具（包括 bash）在本地执行。
+请从公开 Go SDK 开始（`go get github.com/ZhangShenao/harness9/v2`），然后阅读[快速启动](https://zhangshenao.github.io/harness9/zh/docs/quick-start)、[示例](examples/README.zh-CN.md)和[生态说明](ECOSYSTEM.zh-CN.md)。公开 SDK 没有会话持久化选项，也没有工具授权选项。内置工具（包括 bash）在本地执行。
 
 ## 目录
 
@@ -55,6 +55,13 @@ HARNESS9_EVAL_HERMETIC=1 go test ./internal/evals/... ./internal/evals/dataset/.
 ```
 
 ## 文档地图
+
+参阅[双语文档地图](docs/README.zh-CN.md)。请同步修改两种语言的源文件，共用配图放在 `docs/assets/`。使用 Node.js 22 执行与 CI 相同的页面构建和链接检查。
+
+```bash
+(cd website && npm ci && npm test && npm run build)
+```
+
 
 | 文档 | 读者 |
 |---|---|

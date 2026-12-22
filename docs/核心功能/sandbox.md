@@ -1,6 +1,6 @@
-# Sandbox 沙箱系统
+# 命令执行与沙箱
 
-harness9 的 Sandbox 后端隔离的是 **macOS 桌面端** 的 bash 执行。公开 Go SDK 和 `harness9-server` 默认不走这条路径。
+先确认各入口在哪里运行 bash，再为 macOS 桌面端选择 Docker、Seatbelt 或本地执行。
 
 | 入口 | 内置 bash |
 |---|---|

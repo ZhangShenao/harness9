@@ -1,4 +1,6 @@
-# Agent Skills Technical Design
+# Agent skills
+
+Package reusable project guidance in `SKILL.md` and load the full instructions when a task needs them.
 
 ## 1. Design Rationale: Progressive Disclosure
 

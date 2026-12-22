@@ -1,4 +1,6 @@
-# Planning Module: Implementation Principles
+# Plans and tasks
+
+Inspect how Plan Mode restricts tools and how the task list advances after approval.
 
 The Planning module of harness9 addresses one core question: **how can an agent think things through before acting, instead of guessing its way forward?**
 

@@ -1,34 +1,41 @@
-# harness9 快速启动指南
+# 快速开始
 
-本文引导你在 5 分钟内完成安装、配置，并运行第一个 harness9 Agent 会话。
+先用无需密钥的本地示例跑通一次任务，再选择 SDK、HTTP 服务或桌面客户端。
 
-从公开 Go SDK 开始：
+## 1. 无需密钥的首次运行
+
+使用 Go 1.25.3 或更高版本。首次构建会下载 Go 模块，示例本身使用进程内模拟模型。
 
 ```bash
-go get github.com/ZhangShenao/harness9/v2
+git clone https://github.com/ZhangShenao/harness9.git
+cd harness9
+go run ./examples/tool-failure
 ```
 
-v2.1.4 的公开 SDK 没有会话持久化选项，也没有工具授权选项。更早的消息通过 `history` 传入。内置工具（包括 bash）在本地执行。示例见 [examples 说明](https://github.com/ZhangShenao/harness9/blob/master/examples/README.zh-CN.md)。
+遇到除零错误后，模型收到工具反馈，改用有效除数重试。最后一行应为 `run.completed turns=3 output="10 / 2 = 5"`。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-developer-flow-dark.png">
-    <img alt="harness9 developer flow" src="../assets/harness9-developer-flow.png" width="100%">
-  </picture>
-</p>
+![工具失败、修正参数、返回答案](../assets/tool-recovery.svg)
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/harness9-architecture-dark.png">
-    <img alt="harness9 项目架构" src="../assets/harness9-architecture.png" width="100%">
-  </picture>
-</p>
+### 试用 Web 控制台
 
----
+在仓库根目录执行以下命令，用 Node.js 22 构建客户端。打开[本地控制台](http://127.0.0.1:8787/) 发送一条消息。
 
-## 1. 安装
+```bash
+(cd web && npm ci && npm run build)
+go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
+```
 
-### 方式一：公开 Go SDK（推荐）
+模拟模型也会在本地执行 `pwd && ls -la`。用 Ctrl+C 停止服务。要接入真实模型，请按第 2 节配置，然后去掉 `--mock`。服务端在宿主机执行命令，没有桌面端的审批面板。请使用可信工作区并只监听回环地址。
+
+### 嵌入 Go 应用
+
+在仓库外新建 Go 模块，将下方程序保存为 `main.go`。按第 2 节配置 OpenAI 后执行 `go run .`。
+
+```bash
+mkdir hello-harness9 && cd hello-harness9
+go mod init example.com/hello-harness9
+go get github.com/ZhangShenao/harness9/v2
+```
 
 ```go
 package main
@@ -42,15 +49,15 @@ import (
 )
 
 func main() {
-	p, err := harness9.NewProviderFromEnv("gpt-4o")
+	p, err := harness9.NewOpenAIProvider("gpt-4o-mini")
 	if err != nil {
 		log.Fatal(err)
 	}
-	agent, err := harness9.New(p, harness9.WithWorkDir("."), harness9.WithDefaultTools("."))
+	agent, err := harness9.New(p, harness9.WithMaxTurns(3))
 	if err != nil {
 		log.Fatal(err)
 	}
-	res, err := agent.Run(context.Background(), "Summarize go.mod in this repository.")
+	res, err := agent.Run(context.Background(), "What does context cancellation do in Go?")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,48 +65,31 @@ func main() {
 }
 ```
 
-### 方式二：macOS 桌面客户端
+SDK 默认不启用工具。用 `WithTools` 注册指定函数，或用 `WithDefaultTools(".")` 开启本地文件、命令行和网络工具。连续对话时通过 `history` 传入之前的用户消息和助手回复。参见[可运行示例](https://github.com/ZhangShenao/harness9/blob/master/examples/README.zh-CN.md)。
+
+### 构建 macOS 客户端
+
+安装 Xcode 命令行工具和 Node.js 22。从仓库根目录执行以下命令，使用 `desktop/go.mod` 指定的 Wails 版本。
 
 ```bash
-git clone https://github.com/ZhangShenao/harness9
-cd harness9
-
-# 依赖：Go 1.25+、Node 18+、Xcode CLT、wails CLI
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
-cd desktop && wails build
+cd desktop
+version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
+wails build
 open build/bin/harness9.app
 ```
 
-### 方式三：Web / SSE 控制台
+## 2. 接入模型
+
+在启动程序的终端中设置环境变量。模型名称须与接口匹配，OpenAI 适配器同时需要密钥和接口地址。
 
 ```bash
-git clone https://github.com/ZhangShenao/harness9
-cd harness9
-
-# 终端 1：后端
-go run ./cmd/harness9-server
-
-# 终端 2：Web 客户端
-cd web && npm install && npm run dev
+export OPENAI_API_KEY="<your-key>"
+export OPENAI_BASE_URL="https://api.openai.com/v1"
+export LLM_MODEL="gpt-4o-mini"
 ```
 
----
-
-## 2. 配置 API Key
-
-harness9 使用 OpenAI 兼容接口（也支持 Anthropic、OpenRouter 等）。
-
-```bash
-export OPENAI_API_KEY="sk-..."
-```
-
-建议将上述命令写入 `~/.zshrc` 或 `~/.bashrc`，避免每次重新设置。
-
-### 可选：切换模型
-
-```bash
-export LLM_MODEL="openai/gpt-4o"          # 默认：openai/gpt-4o-mini
-```
+上面的程序直接传入模型名称。如需在 Go 中切换网关，导入 `os` 并改用 `harness9.NewProviderFromEnv(os.Getenv("LLM_MODEL"))`。传入空字符串会选择对应服务的默认模型。切换服务时，清除不用的密钥或显式设置 `LLM_PROVIDER`。
 
 ### 可选：使用 OpenRouter 或其他兼容 API
 
@@ -162,49 +152,22 @@ export LLM_MODEL=claude-haiku-4-5
 
 默认接口地址为 `https://api.kunavo.com/v1`。仅在使用可信代理时覆盖 `KUNAVO_BASE_URL`。启动服务后，可先用 `GET /api/info` 核对 `provider` 和 `model`。
 
-### 使用 Anthropic
+### Anthropic Messages API
+
+在 Go 中把创建模型服务的那一行改为 `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`。该适配器需要同时设置下面两个变量。SDK 的 `NewProviderFromEnv` 与独立服务端只选择兼容 OpenAI 的接口。
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."
-export LLM_MODEL="claude-sonnet-4-6"
+export ANTHROPIC_API_KEY="<your-key>"
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"
 ```
 
-### 使用项目级 `.env` 文件
+### 工作区配置
 
-在项目目录放置 `.env`（**不要提交到 Git**）：
+服务端从 `--workdir` 读取 `.env`，已导出的环境变量优先。SDK 构造函数读取进程环境，如需使用文件，请在应用中先加载。不要把真实密钥提交到版本库。
 
-```env
-OPENAI_API_KEY=sk-...
-LLM_MODEL=openai/gpt-4o-mini
-```
+## 3. 使用桌面客户端
 
-> 优先级：`export` 环境变量 > `.env` 文件
-
----
-
-## 3. 首次运行
-
-### Go SDK
-
-运行方式一里的代码。内置工具在本地执行。若要继续对话，在下一次 `Run` 时通过 `history` 传入更早的消息。
-
-### 桌面客户端
-
-1. 打开 `harness9.app`，选择项目目录作为工作区。
-2. 在输入框描述任务并发送，Agent 会自主规划、调用工具并在对话流中展示执行过程。
-3. 右侧审批面板会在需要人类确认的高风险操作前暂停。
-
-### Web 控制台
-
-1. 后端默认监听 `127.0.0.1:8787`，也可以显式传入工作目录：
-
-```bash
-go run ./cmd/harness9-server --workdir /your/project
-```
-
-2. 打开 Vite 输出的本地地址（默认 `http://localhost:5173`），输入任务即可。没有 API Key 时可加 `--mock` 使用确定性 Mock Provider 联调。
-
----
+选择项目，发送任务，查看审批提示和文件变更。详见[桌面会话](desktop-app.md)与[命令执行与沙箱](sandbox.md)。
 
 ## 4. 基本操作
 
@@ -212,7 +175,7 @@ go run ./cmd/harness9-server --workdir /your/project
 |------|------|
 | 新建对话 | 清空当前会话并停止订阅，开始新任务 |
 | 发送 / 停止 | 运行中可停止当前任务，最终事件为 `run.cancelled` |
-| 审批 | 高风险工具调用会在桌面端/控制台弹出审批面板 |
+| 审批 | 高风险工具调用会在桌面工作区弹出审批面板 |
 | 执行过程 | 右侧面板展示工具调用、耗时与 token 用量 |
 | 会话恢复 | 桌面端从侧栏选择历史会话；Web 控制台通过新建 run 继续任务 |
 
@@ -220,7 +183,7 @@ go run ./cmd/harness9-server --workdir /your/project
 
 ## 5. 配置项目规范（可选）
 
-在项目根目录放置 `AGENTS.md`，启动时自动注入 System Prompt：
+在桌面工作区的项目根目录放置 `AGENTS.md`，启动时自动注入 System Prompt：
 
 ```markdown
 # 我的项目规范
@@ -235,7 +198,7 @@ go run ./cmd/harness9-server --workdir /your/project
 
 ---
 
-## 6. 添加 Skills（可选）
+## 6. 添加桌面端技能（可选）
 
 在 `skills/<name>/SKILL.md` 下放置 Agent 可按需加载的领域知识：
 
@@ -260,9 +223,7 @@ description: Use when refactoring Go code — explains team conventions
 
 桌面端及相关运行时路径会把会话历史持久化到 `~/.harness9/sessions.db`，桌面端可从侧栏恢复。公开 SDK 不持久化会话：调用方通过 `history` 传入更早的消息。执行过程面板会实时展示 token 用量。
 
-当上下文接近模型限制时，harness9 自动调用 LLM 生成对话摘要（SummarizationCompactor），保留关键信息后继续会话：
-
-压缩记录会通过执行过程事件展示。
+桌面端的上下文接近模型限制时，运行时可以[压缩长对话](progressive-compactor.md)。执行轨迹会记录压缩事件。
 
 ---
 
@@ -281,10 +242,7 @@ go run ./cmd/harness9-server --workdir /your/project
 ## 常见问题
 
 **Q: API Key 不生效？**
-确认 `export` 已在当前 shell 中执行，或检查 `.env` 文件是否在正确目录。
-
-**Q: 如何使用 Anthropic Claude 模型？**
-设置 `ANTHROPIC_API_KEY` 并将 `LLM_MODEL` 设为 `claude-sonnet-4-6` 等 Claude 模型名称。
+检查进程环境中的密钥和接口地址。使用服务端时，还可以通过 `GET /api/info` 确认实际使用的模型和服务。
 
 **Q: 会话数据存在哪里？**
 桌面端运行时把会话存在 `~/.harness9/sessions.db`（SQLite），删除该文件会清空这些历史会话。公开 SDK 不会写这个数据库。

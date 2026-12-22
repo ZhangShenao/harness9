@@ -1,4 +1,6 @@
-# Context Engineering Implementation
+# Context management
+
+See how instructions, conversation history and tool results share a model’s context window.
 
 ## 1. Background and Design Goals
 

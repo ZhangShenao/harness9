@@ -6,6 +6,8 @@ A standard frontend/backend Agent client: React 18 + TypeScript + Vite.
 
 `harness9-server` shares `internal/agentengine` with the public Go SDK. Built-in tools, including bash, run in the local process. The server has no Docker / Seatbelt sandbox option.
 
+Run each block from the repository root with Node.js 22. Omit `--mock` only after [configuring a provider](../docs/core-features-en/quick_start.md).
+
 ## Development
 
 ```bash
@@ -14,7 +16,7 @@ go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787
 
 # 2. Start the frontend
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -24,9 +26,10 @@ Open http://localhost:5173. Vite proxies `/runs`, `/api`, and `/healthz` to `127
 
 ```bash
 cd web
+npm ci
 npm run build
 cd ..
-go run ./cmd/harness9-server --static web/dist
+go run ./cmd/harness9-server --mock --static web/dist
 ```
 
 Then visit http://127.0.0.1:8787/.
@@ -54,6 +57,8 @@ The script packs `harness9-server` and `web/dist` into `Contents/Resources`, the
 ## Tests
 
 ```bash
+cd web
+npm ci
 npm test
 npm run build
 ```

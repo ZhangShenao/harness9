@@ -1,10 +1,10 @@
-# SSE 协议设计（前后端分离 Agent 通信）
+# HTTP 与 SSE
+
+创建任务并订阅事件，断线后凭最后收到的事件序号继续读取。
 
 > 状态：v1 已实现  
 > 传输：HTTP/1.1 + Server-Sent Events  
 > 核心代码：`internal/agentevent`、`internal/modelprovider`、`internal/agentengine`、`internal/runs`、`internal/httpapi`、`web/`
-
-本文是 harness9 前后端分离架构的协议级设计文档，描述任务（run）的创建、订阅、取消，标准 `AgentEvent` 事件模型，`seq_id` 排序与断点续传，ModelProvider / AgentEngine 分层，以及客户端 EventSource + requestAnimationFrame 的渲染方案。
 
 ---
 
@@ -558,12 +558,12 @@ type Run struct {
 4. `seq++`，写入 `SeqID` / `RunID` / `Timestamp`；
 5. 追加日志；
 6. 若是终态，更新 status、finishedAt、closed；
-7. 关闭当前 `notify` channel 并重建，唤醒所有订阅者。
+7. 有订阅者等待时关闭 `notify` 通道并唤醒所有读者。下次订阅时按需创建共享通道。
 
 `Stream(ctx, afterSeq)`：
 
 1. 用 `sort.Search` 定位第一个 `SeqID > afterSeq` 的事件；
-2. 复制当前批次发送；
+2. 在锁内确定只追加日志的切片边界，解锁后直接读取并发送；
 3. 若已 closed → 关闭 channel；
 4. 否则等待 `notify` 或 ctx 取消，再循环。
 
@@ -751,8 +751,8 @@ stateDiagram-v2
 
 ```bash
 go test ./...
-cd desktop && go test ./...
-cd web && npm test && npm run build
+(cd desktop && go test ./...)
+(cd web && npm ci && npm test && npm run build)
 ```
 
 Mock Provider（无需 API Key）：
@@ -763,20 +763,19 @@ go run ./cmd/harness9-server --mock
 
 ---
 
+以下基准每次处理 1,000 个事件。`BenchmarkEmitUnobserved` 测量无订阅者时的写入，`BenchmarkReplay` 测量已关闭日志的回放。浏览器忽略旧连接迟到的事件，手动重试前会取消待执行的重连。
+
+```bash
+go test ./internal/runs -bench 'Benchmark(EmitUnobserved|Replay)$' -benchmem
+```
+
 ## 11. 部署与客户端集成
 
 ### 11.1 独立服务
 
 ```bash
-# 后端
-go run ./cmd/harness9-server
-
-# 前端开发（Vite 代理 /runs、/api）
-cd web && npm install && npm run dev
-
-# 生产：Go 单端口托管 web/dist
-cd web && npm run build && cd ..
-go run ./cmd/harness9-server --static web/dist
+(cd web && npm ci && npm run build)
+go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
 ```
 
 ### 11.2 macOS 桌面客户端

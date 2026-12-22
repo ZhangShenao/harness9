@@ -1,4 +1,6 @@
-# AutoDev — harness9 Self-Bootstrapping Development Loop
+# AutoDev
+
+Turn a request into a reviewed spec and follow implementation in a separate Git worktree.
 
 ## 1. Design Motivation
 

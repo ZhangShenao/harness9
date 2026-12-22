@@ -1,4 +1,6 @@
-# MCP 工具集成技术方案
+# MCP 服务
+
+将外部工具服务接入桌面工作区，排查连接和工具注册问题。
 
 harness9 的 MCP 集成让 Agent 可以无缝调用任意遵循 [Model Context Protocol](https://modelcontextprotocol.io) 规范的外部工具服务器。MCP 工具以 `mcp__{server}__{tool}` 格式注入统一工具注册表，对 Engine 完全透明——并发执行、超时控制、错误回传等所有现有机制自动生效，不需要对核心循环改动一行。
 
@@ -467,11 +469,7 @@ harness9 MCP 实现参考了 6 个主流 Agent Harness 框架的设计，核心�
 
 **Server 连接失败（桌面端状态显示 failed）**
 
-查看启动日志中的 `[mcp]` 前缀行：
-```bash
-go run ./cmd/harness9-server 2>&1 | grep '\[mcp\]'
-# [mcp] server "context7" connect failed: start process npx: ...
-```
+请检查桌面端的 MCP 面板和启动日志。独立的 HTTP 服务不会加载 `.mcp.json`。
 
 常见原因：
 - `npx` 未安装或不在 PATH 中

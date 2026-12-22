@@ -12,7 +12,7 @@ Thank you for your interest in contributing to **harness9**! We welcome contribu
   </picture>
 </p>
 
-Start from the public Go SDK (`go get github.com/ZhangShenao/harness9/v2`), then read the [Quick Start](https://zhangshenao.github.io/harness9/docs/quick-start), [examples](examples/README.md), and [ecosystem notes](ECOSYSTEM.md). The v2.1.4 SDK has no session-persistence option and no tool-authorization option. Built-in tools, including bash, run locally.
+Start from the public Go SDK (`go get github.com/ZhangShenao/harness9/v2`), then read the [Quick Start](https://zhangshenao.github.io/harness9/docs/quick-start), [examples](examples/README.md), and [ecosystem notes](ECOSYSTEM.md). The public SDK has no session-persistence option and no tool-authorization option. Built-in tools, including bash, run locally.
 
 ## Table of Contents
 
@@ -55,6 +55,13 @@ HARNESS9_EVAL_HERMETIC=1 go test ./internal/evals/... ./internal/evals/dataset/.
 ```
 
 ## Documentation Map
+
+Browse the [documentation map](docs/README.md). Edit both source languages and put shared artwork in `docs/assets/`. With Node.js 22, verify generated pages and links using the same commands as CI.
+
+```bash
+(cd website && npm ci && npm test && npm run build)
+```
+
 
 | Doc | Audience |
 |---|---|

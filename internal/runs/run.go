@@ -84,7 +84,6 @@ func newRun(id, prompt, model string, cancel context.CancelFunc, maxEvents int) 
 		maxEvents: maxEvents,
 		cancel:    cancel,
 		status:    StatusRunning,
-		notify:    make(chan struct{}),
 	}
 }
 
@@ -155,9 +154,15 @@ func (r *Run) Emit(ev agentevent.Event) {
 		r.closed = true
 	}
 
-	// 广播：关闭当前 notify channel，等待者醒来后读取新事件。
-	close(r.notify)
-	r.notify = make(chan struct{})
+	r.wakeSubscribersLocked()
+}
+
+// wakeSubscribersLocked 只唤醒已订阅的读者。下一批读者按需共用新的通知通道。
+func (r *Run) wakeSubscribersLocked() {
+	if r.notify != nil {
+		close(r.notify)
+		r.notify = nil
+	}
 }
 
 // Stream 从 fromSeq（不含）开始回放事件，并在终止事件后关闭 channel。
@@ -177,10 +182,13 @@ func (r *Run) Stream(ctx context.Context, fromSeq uint64) <-chan agentevent.Even
 
 		for {
 			r.mu.Lock()
-			batch := make([]agentevent.Event, len(r.events)-index)
-			copy(batch, r.events[index:])
+			// 日志只追加，已发布的元素不可修改。固定本批次的边界后即可解锁发送。
+			batch := r.events[index:len(r.events):len(r.events)]
 			index = len(r.events)
 			done := r.closed
+			if !done && r.notify == nil {
+				r.notify = make(chan struct{})
+			}
 			notify := r.notify
 			r.mu.Unlock()
 
@@ -257,8 +265,7 @@ func (r *Run) Close() {
 	}
 	r.closed = true
 	cancel := r.cancel
-	close(r.notify)
-	r.notify = make(chan struct{})
+	r.wakeSubscribersLocked()
 	r.mu.Unlock()
 	if cancel != nil {
 		cancel()

@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - 'website/**'
+      - 'docs/assets/**'
       - 'docs/核心功能/**'
       - 'docs/core-features-en/**'
   workflow_dispatch:
@@ -28,10 +29,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install dependencies
-        run: cd website && npm install
+        run: cd website && npm ci && npm test
 
       - name: Build
         run: cd website && npm run build

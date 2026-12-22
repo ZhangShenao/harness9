@@ -103,7 +103,7 @@ MATRIX+="$(gate_row "Duplication" "$DUP_RESULT")"$'\n'
 
 # ---------- 文档漂移警告 ----------
 if [ -n "$DRIFTS" ]; then
-  DRIFT_SECTION=$(printf '**%s 条**（warn 模式：仅告警不阻断合并；运行 `/sync-docs` 可修复）' "$DRIFTS")
+  DRIFT_SECTION=$(printf '**%s 条**（warn 模式：仅告警不阻断合并；请根据 `docs/doc-map.json` 核对双语文档）' "$DRIFTS")
 else
   DRIFT_SECTION="N/A"
 fi

@@ -59,11 +59,7 @@ export class RunEventStream {
   }
 
   start(runId: string, afterSeq = 0): void {
-    this.closeSource();
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    this.stop();
     this.runId = runId;
     this.tracker.reset(afterSeq);
     this.terminal = false;
@@ -84,9 +80,7 @@ export class RunEventStream {
   /** 手动重试当前 run（连接失败后 UI 的“重试”按钮）。 */
   retry(): void {
     if (!this.runId || this.terminal) return;
-    this.stopped = false;
-    this.attempt = 0;
-    this.connect();
+    this.start(this.runId, this.tracker.last);
   }
 
   private connect(): void {
@@ -111,6 +105,7 @@ export class RunEventStream {
 
     for (const type of EVENT_TYPES) {
       source.addEventListener(type, (raw) => {
+        if (this.source !== source) return;
         this.handleFrame(type, raw as MessageEvent<string>);
       });
     }
@@ -142,7 +137,10 @@ export class RunEventStream {
       return;
     }
 
+    const source = this.source;
     this.options.onEvent(event, seq);
+    // onEvent may synchronously start a different subscription.
+    if (source !== this.source) return;
     if (TERMINAL_TYPES.has(event.type)) {
       this.terminal = true;
       this.stopped = true;

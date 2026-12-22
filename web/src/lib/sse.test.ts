@@ -137,6 +137,38 @@ describe("RunEventStream", () => {
     expect(FakeEventSource.instances).toHaveLength(1);
   });
 
+  it("retries once and ignores late frames from replaced or stopped sources", () => {
+    const seqs: number[] = [];
+    const stream = new RunEventStream({
+      onEvent: (_, seq) => seqs.push(seq),
+      onStatus: () => {},
+    });
+    stream.start("run_test", 8);
+    const first = FakeEventSource.instances[0];
+    first.fail();
+    stream.retry();
+    vi.advanceTimersByTime(2000);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    const current = FakeEventSource.instances[1];
+    expect(current.url).toContain("last_event_id=8");
+    first.emit("run.completed", event(10, "run.completed"), 10);
+    expect(current.closed).toBe(false);
+    current.emit("text.delta", event(9, "text.delta"), 9);
+    stream.stop();
+    current.emit("run.completed", event(10, "run.completed"), 10);
+    expect(seqs).toEqual([9]);
+  });
+
+  it("keeps a new subscription started by a terminal callback", () => {
+    const stream = new RunEventStream({
+      onEvent: () => stream.start("next"),
+      onStatus: () => {},
+    });
+    stream.start("run_test");
+    FakeEventSource.instances[0].emit("run.completed", event(1, "run.completed"), 1);
+    expect(FakeEventSource.instances[1].closed).toBe(false);
+  });
+
   it("reports protocol errors for malformed payloads", () => {
     const errors: string[] = [];
     const stream = new RunEventStream({

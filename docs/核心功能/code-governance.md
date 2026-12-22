@@ -1,17 +1,15 @@
-# 代码治理（Code Governance）
+# 代码与文档检查
 
-harness9 的代码治理由**三项自动化质量门禁**（jscpd 重复度、autocorrect + typos 文案格式化、check-doc-drift 文档漂移检测）与**一条文档同步管线**（/sync-docs）构成。目标只有一个：让「代码、注释、文档」三者不漂移——代码改了注释跟着改，注释改了文档跟着改，而这一切由 CI 强制兜底，不依赖个人自觉。
+在本地复现 CI 检查，区分阻断合并的错误与文档漂移警告。
 
+修改文档站时，用 Node.js 22 在仓库根目录运行以下命令。直接编辑双语 Markdown 源文件与 `docs/assets/`，构建时会生成侧栏、页面和网站图片。
+
+```bash
+cd website
+npm ci
+npm test
+npm run build
 ```
-重复度门禁   jscpd                → 代码重复度不恶化（threshold 门禁）
-文案格式化   autocorrect + typos  → 注释与文档格式统一、拼写正确
-漂移检测     check-doc-drift.sh   → 代码变更必须携带文档变更
-同步管线     /sync-docs           → 代码 → 中文文档 → 英文镜像的落地执行手段
-```
-
-三个门禁与既有 lint（gofmt / goimports / go vet）一起跑在 CI 的 `lint` job 中，jscpd 独立占用一个 `duplication` job。本文档描述各自的原理、配置与使用方式。
-
----
 
 ## 重复度门禁
 
@@ -91,7 +89,7 @@ threshold = ceil(基线重复行百分比) + 2
 ```
 
 - `paths`：glob 模式数组，匹配该模块的源码路径（如 `cmd/harness9-server`，或直接给目录 `internal/engine`）；
-- `docs`：需要与之同步的中文文档列表；
+- `docs`：中文源文件路径。脚本同时检查同名英文页面，只报告缺失的文件；
 - `docs` 为空数组 `[]` 表示该模块暂无对应文档，**仅登记、不检查**——这是「先登记模块、后补文档」的渐进路径，避免因为暂时没有文档而无法登记模块。
 
 ### 检测算法
@@ -177,32 +175,12 @@ autocorrect 与多数英文 lint 工具不同，**不启用自动硬折行**（p
 
 ---
 
-## /sync-docs 三阶段管线
+## 双语文档发布流程
 
-漂移检测只能告诉你「文档没动」，不能替你「把文档改对」。落地执行靠 `/sync-docs` 命令（`.opencode/commands/sync-docs.md`），一次运行覆盖三阶段：
-
-### Phase 1：代码变更 → 中文文档
-
-1. 确定变更范围（用户指定 / 工作区未提交改动 / `git diff --name-only origin/master...HEAD`，回退 `master...HEAD`、工作区），过滤掉 `*_test.go` 与生成产物；
-2. 以 `docs/doc-map.json` 为准，`paths` 命中且 `docs` 非空的条目进入候选清单；
-3. 对每个候选文档：通读全文 + 相关代码 diff，直接更新过时描述、新增功能段落、失效的代码片段；无实质影响的变更可跳过但需说明理由。
-
-### Phase 2：中文 → 英文镜像
-
-1. **扫描**：逐个比对 `docs/核心功能/*.md` 与 `docs/core-features-en/` 同名文件的存在性与修改时间，分类为 MISSING（英文缺失，必须创建）/ STALE（英文过期，需审查更新）/ OK；
-2. **创建 MISSING**：英文版按**独立编写**原则撰写——不是逐句机翻，而是用英文技术写作惯例重新组织；但结构对齐（章节、表格、代码块一致），代码块与 CLI 示例保持原样；
-3. **更新 STALE**：逐节比对中英文版本，中文新增的章节补英文、修改的对齐、删除的移除；
-4. **复核**：重跑扫描，要求零 MISSING、零 STALE。
-
-### Phase 3：收尾报告
-
-统一输出两个阶段的更新清单（每份文档列出更新要点）、跳过理由、需人工确认的事项，以及两个目录的文档总数（应一致）。
-
-### 命令与 CI 的关系
-
-两者是**互补**而非重复：`check-doc-drift.sh` 是机械门槛，保证「文档动没动」可被 CI 客观测证；`/sync-docs` 是 LLM 辅助的落地手段，解决「动得对不对」的内容问题。工作流上的约定：改完代码先跑 `/sync-docs` 补文档，提 PR 时 CI 的漂移检测自然通过。
-
----
+1. 同步编辑 `docs/核心功能` 与 `docs/core-features-en` 下的同名文件。仓库测试会核对文件名。
+2. 使用一个一级标题和简洁的首段，供侧栏和搜索摘要使用。新增页面时更新两份文档地图。
+3. 在 `website` 目录执行 `npm run sync`，生成页面和侧栏。脚本会把文件名中的下划线转换为连字符。可在 `scripts/sync-docs.mjs` 中为新主题选择分组。
+4. 执行 `npm run build`，构建后自动检查 `/harness9/` 下的站内页面、语言切换和图片路径。翻译准确性和示例可用性仍需单独核对。
 
 ## 本地使用
 
@@ -231,11 +209,9 @@ cargo install typos-cli
 | `npx jscpd@5.0.16 .` | 本地重复度报告（读取 `.jscpd.json`） |
 | `scripts/check-doc-drift.sh` | 文档漂移检测，默认 warn 模式 |
 | `DOC_DRIFT_STRICT=1 scripts/check-doc-drift.sh` | strict 模式，漂移时退出码 1 |
-| `/sync-docs` | opencode 命令：三阶段文档同步管线 |
 
 CI 中的 jscpd 已锁定为同一版本（`npx jscpd@5.0.16`）；升级 jscpd 时应同步更新 CI 与本处的版本号，并复测重复度基线。
 
-推荐的个人工作流：提交前 `autocorrect --fix .` + `typos` 清理自己的改动范围，涉及 `internal/`、`cmd/`、`skills/` 的变更先跑 `/sync-docs`。
 
 ---
 
@@ -265,7 +241,7 @@ CI 中的 jscpd 已锁定为同一版本（`npx jscpd@5.0.16`）；升级 jscpd 
 | 门禁矩阵 | 四个 job 的 result | 每个门禁一行，✅ success / ❌ failure / ⏭ skipped 一目了然 |
 | 单元测试覆盖率 | `coverage.out`（test job artifact） | 总覆盖率 + 按包聚合明细表（升序）；**当前为参考值，不设阈值门禁** |
 | 代码重复率 | jscpd metrics json（duplication job artifact） | 百分比与 threshold 的对比、clone 数与重复行数 |
-| 文档漂移警告数 | lint job 的 `drifts` 输出 | warn 模式计数，提示用 `/sync-docs` 修复 |
+| 文档漂移警告数 | lint job 的 `drifts` 输出 | warn 模式计数，按映射核对文档 |
 | Eval 状态 | `gh api` 按 head SHA 查 Eval CI run（best-effort） | 结论徽标 + 运行链接；查询失败降级为一行提示，不影响报告 |
 
 更新机制依赖评论开头的 HTML marker（`<!-- harness9-ci-quality-report -->`）：脚本先列出 PR 评论，按 marker 找到既有报告则 PATCH 更新，找不到才 POST 创建——同一个 PR 反复 push 只会有一条报告评论，不会刷屏。

@@ -7,6 +7,8 @@ summary: "M1 终于把 harness9 从一个想法，带到了可以安心使用的
 
 # M1 完成之后：harness9 为什么要走向本地 Agent OS
 
+![M1 之后，向新的本地 Agent OS 出发](./images/cover.png)
+
 ## 关于 harness9
 
 harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
@@ -189,9 +191,8 @@ M1 终于达成了。它不是一张漂亮的功能清单，而是很多次认�
 
 ---
 
-## 封面图
-
-![M1 之后，向新的本地 Agent OS 出发](./images/cover.png)
+<details>
+<summary>封面创作说明</summary>
 
 > 🎨 **封面图最终 Prompt**（横版，适配文章头图 / 社交分享卡片）
 >
@@ -208,3 +209,5 @@ M1 终于达成了。它不是一张漂亮的功能清单，而是很多次认�
 > Constraints: absolutely no text, no labels, no charts, no architecture diagram, no UI screenshot, no logo, no watermark, no copied composition from any existing body illustration.
 > Avoid: dark cyberpunk scene, generic office stock imagery, technical flowcharts, illegible words, gradients that look synthetic.
 > ```
+
+</details>

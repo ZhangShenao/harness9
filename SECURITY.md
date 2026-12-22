@@ -38,6 +38,8 @@ Please include as much of the following information as possible:
 Because **harness9** executes model-driven tools on developer machines and servers, security is a first-class design requirement:
 
 - **Sandbox isolation**: available on the macOS desktop app (Docker when the sandbox setting is unset, local execution when `SANDBOX_ENABLED=false`, Seatbelt/`sandbox-exec` when selected). The public Go SDK and `harness9-server` run built-in tools, including bash, in the local process and do not provide a sandbox option. Docker containers use `--cap-drop all`, `--security-opt no-new-privileges:true`, and `--pids-limit 256`.
-- **Human-in-the-Loop (HITL)**: Three-level permission hooks (`allow` / `deny` / `ask`), high-risk command guards, and sensitive path protection (`~/.ssh`, `~/.aws`, etc.).
+- **Desktop workspace approvals (HITL)**: Three-level permission hooks (`allow` / `deny` / `ask`), high-risk command guards, and sensitive path protection (`~/.ssh`, `~/.aws`, etc.).
 - **Path traversal prevention**: File tools validate and resolve symlinks against the configured workspace root.
 - **SSRF defense**: `web_search` and `web_fetch` enforce scheme validation, DNS resolution, private/loopback/link-local IPv4 & IPv6 blocking, and per-hop redirect re-validation.
+
+The SDK caller chooses which tools to expose. The HTTP server registers built-in tools without desktop approval hooks. Keep it on loopback. Prompts and tool results can reach the configured model endpoint.

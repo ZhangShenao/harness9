@@ -371,6 +371,26 @@ func TestBilingualDocParity(t *testing.T) {
 	}
 }
 
+// TestGuideIndexes keeps GitHub navigation in sync with both sets of source pages.
+func TestGuideIndexes(t *testing.T) {
+	root := filepath.Join(repoRoot(t), "docs")
+	for dir, index := range map[string]string{
+		"core-features-en": "README.md",
+		"核心功能":             "README.zh-CN.md",
+	} {
+		data, err := os.ReadFile(filepath.Join(root, index))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for page := range listMarkdownFiles(t, filepath.Join(root, dir)) {
+			target := "](" + dir + "/" + page + ")"
+			if !bytes.Contains(data, []byte(target)) {
+				t.Errorf("docs/%s is missing a link to %s/%s", index, dir, page)
+			}
+		}
+	}
+}
+
 func listMarkdownFiles(t *testing.T, dir string) map[string]bool {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

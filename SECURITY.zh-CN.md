@@ -38,8 +38,8 @@
 **harness9** 会在开发者机器和服务器上执行由模型驱动的工具，因此安全是一等设计要求：
 
 - **沙箱隔离**：仅 macOS 桌面端提供（沙箱设置未指定时走 Docker，`SANDBOX_ENABLED=false` 时本地执行，选中 Seatbelt / `sandbox-exec` 时走 Seatbelt）。公开 Go SDK 与 `harness9-server` 的内置工具（包括 bash）在本地进程执行，并且没有沙箱选项。Docker 容器使用 `--cap-drop all`、`--security-opt no-new-privileges:true` 和 `--pids-limit 256`。
-- **Human-in-the-Loop（HITL）**：三级权限钩子（`allow` / `deny` / `ask`）、高风险命令守卫，以及敏感路径保护（`~/.ssh`、`~/.aws` 等）。
+- **桌面工作区审批（HITL）**：三级权限钩子（`allow` / `deny` / `ask`）、高风险命令守卫，以及敏感路径保护（`~/.ssh`、`~/.aws` 等）。
 - **路径穿越防护**：文件工具会对照配置的工作区根目录校验并解析符号链接。
 - **SSRF 防护**：`web_search` 与 `web_fetch` 强制校验 scheme、解析 DNS、拦截私有 / 回环 / 链路本地的 IPv4 与 IPv6，并在每一跳重定向时复检。
 
-这些控制不是对 SDK 或 server 嵌入的安全保证。调用方需要自行约束工具和工作目录。v2.1.4 的公开 SDK 没有工具授权选项。
+SDK 调用方需要自行选择开放的工具。HTTP 服务注册内置工具时不经过桌面端的审批钩子，请只监听回环地址。提示词和工具结果可能发送到配置的模型服务。

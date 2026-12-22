@@ -1,4 +1,6 @@
-# Benchmark — SWE-bench 评估体系
+# SWE-bench 评测
+
+准备数据集、生成补丁，再用 SWE-bench 评测工具独立评分。
 
 ## 1. 技术背景
 

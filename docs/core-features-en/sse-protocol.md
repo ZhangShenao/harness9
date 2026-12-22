@@ -1,10 +1,10 @@
-# SSE Protocol Design (Decoupled Agent Communication)
+# HTTP and SSE
+
+Create a run, subscribe to its events and resume after a disconnect using the last sequence ID.
 
 > Status: v1 implemented  
 > Transport: HTTP/1.1 + Server-Sent Events  
 > Core code: `internal/agentevent`, `internal/modelprovider`, `internal/agentengine`, `internal/runs`, `internal/httpapi`, `web/`
-
-This document is the protocol-level design for harness9's frontend/backend split: run creation, subscription and cancellation, the standard `AgentEvent` model, `seq_id` ordering and resume, the ModelProvider / AgentEngine layering, and the EventSource + requestAnimationFrame client.
 
 ---
 
@@ -470,9 +470,9 @@ Key behavior:
 4. `seq++`, set `SeqID` / `RunID` / `Timestamp`;
 5. append;
 6. update terminal status if needed;
-7. close/recreate `notify` to wake subscribers.
+7. close `notify` if present. Subscribers create a shared channel on demand.
 
-`Stream(ctx, afterSeq)` finds the first event with `SeqID > afterSeq`, sends the current batch, returns if closed, otherwise waits for `notify` or ctx.
+`Stream(ctx, afterSeq)` finds the first event with `SeqID > afterSeq`, captures a read-only slice of the append-only log under the lock, sends it after unlocking, returns if closed, otherwise waits for `notify` or ctx.
 
 Retention: 100 runs by default, 100,000 events per run. Overflow emits `run.failed(code=event_buffer_overflow)` **and cancels the runner context** so no further model/tool work continues. Eviction removes the oldest terminal runs; open subscribers are unaffected, and old run IDs become 404.
 
@@ -577,21 +577,25 @@ Test layers: agentevent JSON contract, modelprovider mapping, agentengine sequen
 
 ```bash
 go test ./...
-cd desktop && go test ./...
-cd web && npm test && npm run build
+(cd desktop && go test ./...)
+(cd web && npm ci && npm test && npm run build)
 ```
 
 ---
+
+Measure allocations for 1,000 events per operation. `BenchmarkEmitUnobserved` writes without a subscriber. `BenchmarkReplay` reads a closed log. The browser ignores late frames from replaced connections and clears pending retries before reconnecting manually.
+
+```bash
+go test ./internal/runs -bench 'Benchmark(EmitUnobserved|Replay)$' -benchmem
+```
 
 ## 11. Deployment and desktop integration
 
 Standalone:
 
 ```bash
-go run ./cmd/harness9-server
-cd web && npm install && npm run dev
-cd web && npm run build && cd ..
-go run ./cmd/harness9-server --static web/dist
+(cd web && npm ci && npm run build)
+go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
 ```
 
 macOS desktop app bundles:

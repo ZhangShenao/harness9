@@ -1,4 +1,6 @@
-# Test · Eval · Observability System
+# Tests and evaluations
+
+Choose between unit tests, hermetic scenarios and live traces when diagnosing a regression.
 
 harness9's quality assurance system consists of three mutually independent but cooperative subsystems, together answering one core question: **is this Agent really working correctly?**
 

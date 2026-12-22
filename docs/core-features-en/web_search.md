@@ -1,4 +1,6 @@
-# Web Search and Fetch Technical Design
+# Web search and fetch
+
+Use `web_search` to find pages and `web_fetch` to read them. Review the URL checks before connecting a tool.
 
 harness9 grants Agents real-time internet access through two built-in tools, `web_search` and `web_fetch`, requiring no API Key and shipping with production-grade SSRF protection.
 
