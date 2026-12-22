@@ -29,6 +29,7 @@ func clearProviderEnv(t *testing.T) {
 		"ATLARA_BASE_URL",
 		"KUNAVO_API_KEY",
 		"KUNAVO_BASE_URL",
+		"OLLAMA_BASE_URL",
 	} {
 		t.Setenv(k, "")
 	}

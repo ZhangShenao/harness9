@@ -152,6 +152,17 @@ With only `KUNAVO_API_KEY` configured, harness9 selects Kunavo and defaults to `
 
 The default base URL is `https://api.kunavo.com/v1`. Only override `KUNAVO_BASE_URL` for a trusted proxy. After starting the server, check `provider` and `model` at `GET /api/info` before your first request.
 
+### Using Ollama
+
+[Ollama](https://ollama.com) runs open models locally and exposes an OpenAI-compatible endpoint under `/v1`, so no API key is needed:
+
+```bash
+export LLM_PROVIDER=ollama
+export LLM_MODEL=qwen2.5-coder:7b
+```
+
+The endpoint defaults to `http://localhost:11434/v1`; override it with `OLLAMA_BASE_URL` when Ollama runs remotely or inside a container. Because there is no key to detect, Ollama is never selected automatically: set `LLM_PROVIDER=ollama` explicitly. Pull the model first with `ollama pull qwen2.5-coder:7b`.
+
 ### Anthropic Messages API
 
 In Go, replace the provider constructor with `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`. This adapter requires both variables below. The SDK’s `NewProviderFromEnv` and the standalone server select OpenAI-compatible endpoints only.
