@@ -71,7 +71,7 @@ type Environment interface {
 ```
 
 Two implementations:
-- **LocalEnvironment**: process-level. Used when `SANDBOX_ENABLED=false`, and always used by the public SDK and `harness9-server`. Behavior matches the unsandboxed path.
+- **LocalEnvironment**: process-level. Used when `SANDBOX_ENABLED=false`, and always used by the public SDK and `harness9-server`. Behavior matches the unsandboxed path. On Unix, `RunBash` starts the command in its own process group and kills the whole group on context cancellation or timeout; a normal exit still leaves background processes running. On Windows, cancellation still kills only the direct bash process.
 - **DockerEnvironment**: container-level, `bash` commands are routed into the container via `docker exec`, file I/O is shared with the container via bind mount
 
 ### Tool Routing
@@ -156,7 +156,7 @@ When there are active Sandboxes, the desktop app shows a SandboxBadge for runnin
 
 ## Seatbelt Backend (macOS Native Sandbox)
 
-Besides Docker, harness9 ships a macOS-native Seatbelt backend (`internal/sandbox/seatbelt.go`, following OpenAI Codex's macOS sandbox approach): every `RunBash` spawns the child via `sandbox-exec -p <profile>` under a **deny-by-default** profile — no container lifecycle, no daemon dependency, instant start.
+Besides Docker, harness9 ships a macOS-native Seatbelt backend (`internal/sandbox/seatbelt.go`, following OpenAI Codex's macOS sandbox approach): every `RunBash` spawns the child via `sandbox-exec -p <profile>` under a **deny-by-default** profile — no container lifecycle, no daemon dependency, instant start. `sandbox-exec` also runs in its own process group, and context cancellation or timeout kills the whole group.
 
 Two policy tiers:
 

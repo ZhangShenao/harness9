@@ -2,10 +2,18 @@ package sandbox
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 // 本文件是 SeatbeltEnvironment 的真实沙箱冒烟测试（依赖 macOS sandbox-exec）。
@@ -130,4 +138,136 @@ func TestSeatbeltProfileBuild(t *testing.T) {
 	if !foundWorkDir {
 		t.Fatalf("可写根应包含 workDir: %v", roots)
 	}
+}
+
+// TestSeatbeltEnvironment_RunBash_CancelKillsBackgroundChildren 验证 Seatbelt
+// 路径在 ctx 取消时终止 sandbox-exec 及其 bash 后代进程。
+func TestSeatbeltEnvironment_RunBash_CancelKillsBackgroundChildren(t *testing.T) {
+	skipNoSeatbelt(t)
+	env := NewSeatbeltEnvironment(t.TempDir(), SeatbeltWorkspaceWrite)
+	bashPIDFile := filepath.Join(env.workDir, "bash.pid")
+	childPIDFile := filepath.Join(env.workDir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = env.RunBash(ctx, cmd, env.workDir)
+	}()
+
+	bashPID := waitForSeatbeltPIDFile(t, bashPIDFile)
+	childPID := waitForSeatbeltPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ctx 取消后 Seatbelt RunBash 应及时返回")
+	}
+
+	waitUntilSeatbeltProcessGone(t, bashPID, "bash")
+	waitUntilSeatbeltProcessGone(t, childPID, "后台子进程")
+}
+
+// TestSeatbeltEnvironment_RunBash_TimeoutKillsBackgroundChildren 验证超时同样终止进程组。
+func TestSeatbeltEnvironment_RunBash_TimeoutKillsBackgroundChildren(t *testing.T) {
+	skipNoSeatbelt(t)
+	env := NewSeatbeltEnvironment(t.TempDir(), SeatbeltWorkspaceWrite)
+	bashPIDFile := filepath.Join(env.workDir, "bash.pid")
+	childPIDFile := filepath.Join(env.workDir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = env.RunBash(ctx, cmd, env.workDir)
+	}()
+
+	bashPID := waitForSeatbeltPIDFile(t, bashPIDFile)
+	childPID := waitForSeatbeltPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("超时后 Seatbelt RunBash 应及时返回")
+	}
+
+	waitUntilSeatbeltProcessGone(t, bashPID, "bash")
+	waitUntilSeatbeltProcessGone(t, childPID, "后台子进程")
+}
+
+// TestSeatbeltEnvironment_RunBash_BackgroundedProcessDoesNotHang 验证正常完成后台任务
+// 仍立即返回，且不会误杀后台进程。
+func TestSeatbeltEnvironment_RunBash_BackgroundedProcessDoesNotHang(t *testing.T) {
+	skipNoSeatbelt(t)
+	env := NewSeatbeltEnvironment(t.TempDir(), SeatbeltWorkspaceWrite)
+	cmd := fmt.Sprintf(`nohup sleep 20 > %s 2>&1 & echo "PID:$!"`, filepath.Join(env.workDir, "bg.log"))
+
+	start := time.Now()
+	out, err := env.RunBash(context.Background(), cmd, env.workDir)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("RunBash: %v", err)
+	}
+	if elapsed > 3*time.Second {
+		t.Fatalf("应在后台进程退出前就返回，实际耗时 %v", elapsed)
+	}
+	pidLine := strings.TrimSpace(out)
+	if !strings.HasPrefix(pidLine, "PID:") {
+		t.Fatalf("应捕获后台进程 PID，got %q", out)
+	}
+	pid, err := strconv.Atoi(strings.TrimPrefix(pidLine, "PID:"))
+	if err != nil {
+		t.Fatalf("解析后台进程 PID 失败: %v, 原始输出: %q", err, out)
+	}
+	t.Cleanup(func() {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	})
+	time.Sleep(200 * time.Millisecond)
+	if !proc.Alive(pid) {
+		t.Errorf("后台进程（PID %d）应仍在运行且不是僵尸", pid)
+	}
+}
+
+func waitForSeatbeltPIDFile(t *testing.T, path string) int {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			pid, convErr := strconv.Atoi(strings.TrimSpace(string(data)))
+			if convErr == nil && pid > 0 {
+				return pid
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("等待 PID 文件超时: %s", path)
+	return 0
+}
+
+func waitUntilSeatbeltProcessGone(t *testing.T, pid int, label string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if proc.Terminated(pid) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("%s (PID %d) 在取消/超时后仍在运行", label, pid)
 }

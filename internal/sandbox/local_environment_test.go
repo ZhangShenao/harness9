@@ -2,10 +2,17 @@ package sandbox
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 func TestLocalEnvironment_ID(t *testing.T) {
@@ -98,4 +105,112 @@ func TestLocalEnvironment_RunBash_ContextCancel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ctx 取消后 RunBash 应及时返回，命令未被终止（未绑定 ctx）")
 	}
+}
+
+// TestLocalEnvironment_RunBash_CancelKillsBackgroundChildren 验证 ctx 取消时
+// 终止整个进程组，避免后台子进程变成孤儿并继续持有输出管道。
+func TestLocalEnvironment_RunBash_CancelKillsBackgroundChildren(t *testing.T) {
+	skipIfWindowsProcessGroup(t)
+	env := NewLocalEnvironment()
+	dir := t.TempDir()
+	bashPIDFile := filepath.Join(dir, "bash.pid")
+	childPIDFile := filepath.Join(dir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = env.RunBash(ctx, cmd, dir)
+	}()
+
+	bashPID := waitForPIDFile(t, bashPIDFile)
+	childPID := waitForPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ctx 取消后 RunBash 应及时返回")
+	}
+
+	waitUntilProcessGone(t, bashPID, "bash")
+	waitUntilProcessGone(t, childPID, "后台子进程")
+}
+
+// TestLocalEnvironment_RunBash_TimeoutKillsBackgroundChildren 验证超时同样终止整个进程组。
+func TestLocalEnvironment_RunBash_TimeoutKillsBackgroundChildren(t *testing.T) {
+	skipIfWindowsProcessGroup(t)
+	env := NewLocalEnvironment()
+	dir := t.TempDir()
+	bashPIDFile := filepath.Join(dir, "bash.pid")
+	childPIDFile := filepath.Join(dir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = env.RunBash(ctx, cmd, dir)
+	}()
+
+	bashPID := waitForPIDFile(t, bashPIDFile)
+	childPID := waitForPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("超时后 RunBash 应及时返回")
+	}
+
+	waitUntilProcessGone(t, bashPID, "bash")
+	waitUntilProcessGone(t, childPID, "后台子进程")
+}
+
+func skipIfWindowsProcessGroup(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("进程组终止仅在 Unix 上实现")
+	}
+}
+
+func waitForPIDFile(t *testing.T, path string) int {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			pid, convErr := strconv.Atoi(strings.TrimSpace(string(data)))
+			if convErr == nil && pid > 0 {
+				return pid
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("等待 PID 文件超时: %s", path)
+	return 0
+}
+
+func waitUntilProcessGone(t *testing.T, pid int, label string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if proc.Terminated(pid) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("%s (PID %d) 在取消/超时后仍在运行", label, pid)
 }

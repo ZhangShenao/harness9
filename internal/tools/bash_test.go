@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 func TestBashTool_Name(t *testing.T) {
@@ -179,11 +183,10 @@ func TestBashTool_Execute_BackgroundedProcessDoesNotHang(t *testing.T) {
 	})
 
 	// 确认后台进程没有被误杀——不能用"杀进程组"解决挂起，否则会杀掉任务明确要求
-	// "保持运行"的后台服务（如启动一个长驻服务器）。signal 0 只检查进程是否存在，
-	// 不会真的发信号。
+	// "保持运行"的后台服务（如启动一个长驻服务器）。Alive 要求进程仍在运行且不是僵尸。
 	time.Sleep(200 * time.Millisecond)
-	if err := syscall.Kill(pid, 0); err != nil {
-		t.Errorf("后台进程（PID %d）应仍在运行，不应被本次修复误杀: %v", pid, err)
+	if !proc.Alive(pid) {
+		t.Errorf("后台进程（PID %d）应仍在运行且不是僵尸，不应被本次修复误杀", pid)
 	}
 }
 
@@ -256,6 +259,125 @@ func TestBashTool_TimeoutBanner(t *testing.T) {
 	if !strings.Contains(out, "TIMEOUT") {
 		t.Errorf("超时应包含 TIMEOUT 横幅，got: %q", out)
 	}
+}
+
+// TestBashTool_Execute_CancelKillsBackgroundChildren 验证父 ctx 取消时，
+// 不仅直接 bash 进程被终止，命令拉起的后台子进程也必须一起退出，避免孤儿进程。
+func TestBashTool_Execute_CancelKillsBackgroundChildren(t *testing.T) {
+	skipIfWindowsProcessGroup(t)
+	dir := t.TempDir()
+	bashPIDFile := filepath.Join(dir, "bash.pid")
+	childPIDFile := filepath.Join(dir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	tool := NewBashTool(dir, WithBashTimeout(30*time.Second))
+	args, err := json.Marshal(bashArgs{Command: cmd})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = tool.Execute(ctx, args)
+	}()
+
+	bashPID := waitForPIDFile(t, bashPIDFile)
+	childPID := waitForPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ctx 取消后 bash 工具应及时返回")
+	}
+
+	waitUntilProcessGone(t, bashPID, "bash")
+	waitUntilProcessGone(t, childPID, "后台子进程")
+}
+
+// TestBashTool_Execute_TimeoutKillsBackgroundChildren 验证工具超时同样终止整个进程组。
+func TestBashTool_Execute_TimeoutKillsBackgroundChildren(t *testing.T) {
+	skipIfWindowsProcessGroup(t)
+	dir := t.TempDir()
+	bashPIDFile := filepath.Join(dir, "bash.pid")
+	childPIDFile := filepath.Join(dir, "child.pid")
+	cmd := fmt.Sprintf(`echo $$ > %s; sleep 60 >/dev/null 2>&1 & echo $! > %s; wait`, bashPIDFile, childPIDFile)
+
+	tool := NewBashTool(dir, WithBashTimeout(time.Second))
+	args, err := json.Marshal(bashArgs{Command: cmd})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan struct{})
+	var out string
+	go func() {
+		defer close(done)
+		out, _ = tool.Execute(context.Background(), args)
+	}()
+
+	bashPID := waitForPIDFile(t, bashPIDFile)
+	childPID := waitForPIDFile(t, childPIDFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(childPID, syscall.SIGKILL)
+		_ = syscall.Kill(bashPID, syscall.SIGKILL)
+	})
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("超时后 bash 工具应及时返回")
+	}
+	if !strings.Contains(out, "TIMEOUT") {
+		t.Errorf("超时应包含 TIMEOUT 横幅，got: %q", out)
+	}
+
+	waitUntilProcessGone(t, bashPID, "bash")
+	waitUntilProcessGone(t, childPID, "后台子进程")
+}
+
+func skipIfWindowsProcessGroup(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("进程组终止仅在 Unix 上实现")
+	}
+}
+
+func waitForPIDFile(t *testing.T, path string) int {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			pid, convErr := strconv.Atoi(strings.TrimSpace(string(data)))
+			if convErr == nil && pid > 0 {
+				return pid
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("等待 PID 文件超时: %s", path)
+	return 0
+}
+
+func waitUntilProcessGone(t *testing.T, pid int, label string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if proc.Terminated(pid) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("%s (PID %d) 在取消/超时后仍在运行", label, pid)
 }
 
 // mockEnv 是 sandbox.Environment 的测试 mock，记录所有 RunBash 调用。

@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 // SeatbeltPolicy 是 Seatbelt 沙箱的访问策略档位（对标 Codex 的 sandbox mode）。
@@ -80,6 +82,7 @@ func (e *SeatbeltEnvironment) Close(_ context.Context) error { return nil }
 // 子进程会继承管道写端，Wait() 在其存活期间永久阻塞且默认不受 ctx 取消
 // 约束（WaitDelay=0），工具超时与 Interrupt 都会失效；*os.File 走原始 fd
 // 直传，Wait 只等 bash -c 本身退出（与 BashTool.runLocal 同款方案）。
+// Unix 上命令运行在独立进程组，ctx 取消或超时时终止整组；正常完成不误杀后台进程。
 func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	profile := e.buildProfile()
 	tmp, err := os.CreateTemp("", "harness9-seatbelt-*.log")
@@ -90,6 +93,7 @@ func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) 
 	defer tmp.Close()
 
 	c := exec.CommandContext(ctx, "sandbox-exec", "-p", profile, "bash", "-c", cmd)
+	proc.ConfigureCommand(c)
 	c.Dir = workDir
 	c.Stdout = tmp
 	c.Stderr = tmp

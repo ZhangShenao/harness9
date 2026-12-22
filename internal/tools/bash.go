@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
@@ -160,6 +161,9 @@ func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Du
 // Wait() 只等待直接子进程（bash -c 本身）退出，不受后台化进程影响，也不会误杀它
 // （已实测验证：返回时间从挂起 20s 降到 ~5ms，且后台进程验证仍在运行）。
 //
+// Unix 上将命令放入独立进程组：ctx 取消或超时只在此时终止整组，正常完成仍保留
+// 后台子进程。Windows 无 POSIX 进程组，取消时仍只杀直接 bash 进程。
+//
 // 注意：本调用返回后临时文件即被删除，任何在此之后才写入继承 fd 的内容都无法再被
 // 读取——因此被后台化的命令应该自行重定向输出（如 nohup cmd > file 2>&1 &），
 // 不要依赖继承自 bash -c 的 stdout/stderr。
@@ -172,6 +176,7 @@ func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Durati
 	defer tmp.Close()
 
 	c := exec.CommandContext(ctx, "bash", "-c", cmd)
+	proc.ConfigureCommand(c)
 	c.Dir = t.workDir
 	c.Stdout = tmp
 	c.Stderr = tmp
