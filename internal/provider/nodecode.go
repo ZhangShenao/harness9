@@ -56,6 +56,8 @@ func DefaultModelFromEnv() string {
 			return DefaultKunavoModel
 		case "ollama":
 			return DefaultOllamaModel
+		case "bedrock":
+			return DefaultBedrockModel
 		}
 	}
 	return "openai/gpt-4o-mini"
