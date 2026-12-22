@@ -44,6 +44,34 @@ type Toolbox interface {
 // 并发执行的工具会在各自 goroutine 中上报 tool.completed。
 type EmitFunc func(agentevent.Event)
 
+// Observer 观察一次 Run 的生命周期，供可观测层（OpenTelemetry 等）无侵入接入。
+//
+// 每个方法都接收并返回 context.Context：实现可以把 Span 或其他值注入 ctx，
+// 引擎会把 OnInteractionStart / OnTurnStart 返回的 ctx 继续传给 LLM 调用与
+// 工具执行，从而形成正确的父子 Span 关系。
+//
+// 接口定义在消费方（本包），observability.OTELEngineObserver 通过结构化类型
+// 直接满足它，无需本包依赖任何 OTEL 库。
+type Observer interface {
+	// OnInteractionStart 在 Run 入口调用，返回增强后的 ctx。
+	OnInteractionStart(ctx context.Context, runID, prompt string) context.Context
+	// OnInteractionEnd 在 Run 退出时调用（defer 保证执行）。turns 是实际执行的轮数。
+	OnInteractionEnd(ctx context.Context, turns int, err error)
+	// OnTurnStart 在每个 Turn 开始时调用，返回本 Turn 的增强 ctx。
+	OnTurnStart(ctx context.Context, turn int) context.Context
+	// OnTurnEnd 在每个 Turn 结束时调用（工具执行完毕后）。
+	OnTurnEnd(ctx context.Context, turn int, hasToolCalls bool)
+	// OnModelStart 在调用模型前执行，返回本次模型调用的增强 ctx。
+	OnModelStart(ctx context.Context, model string) context.Context
+	// OnModelEnd 在模型调用结束后执行（成功或失败）。
+	OnModelEnd(ctx context.Context, err error)
+	// OnToolStart 在单个工具执行前调用，返回该工具执行的增强 ctx。
+	// 同一 Turn 内并发执行的工具各自持有独立的 ctx，实现必须并发安全。
+	OnToolStart(ctx context.Context, toolName string) context.Context
+	// OnToolEnd 在单个工具执行后调用（成功或失败）。
+	OnToolEnd(ctx context.Context, toolName string, isError bool)
+}
+
 // Request 是一次 Run 的输入。
 type Request struct {
 	// RunID 由 runs.Manager 分配，引擎只做透传（写入事件信封由 Manager 完成）。
@@ -72,7 +100,25 @@ type Config struct {
 	MaxConcurrentTools int
 	// ContextWindow 是模型上下文窗口，仅用于 model.usage 展示。
 	ContextWindow int
+	// Observer 观察 Run 的生命周期（Span 注入等）；nil 时为 noop，零开销。
+	Observer Observer
 }
+
+// noopObserver 是 Observer 的空实现，所有方法为零开销。
+type noopObserver struct{}
+
+func (noopObserver) OnInteractionStart(ctx context.Context, _, _ string) context.Context {
+	return ctx
+}
+func (noopObserver) OnInteractionEnd(_ context.Context, _ int, _ error)     {}
+func (noopObserver) OnTurnStart(ctx context.Context, _ int) context.Context { return ctx }
+func (noopObserver) OnTurnEnd(_ context.Context, _ int, _ bool)             {}
+func (noopObserver) OnModelStart(ctx context.Context, _ string) context.Context {
+	return ctx
+}
+func (noopObserver) OnModelEnd(_ context.Context, _ error)                     {}
+func (noopObserver) OnToolStart(ctx context.Context, _ string) context.Context { return ctx }
+func (noopObserver) OnToolEnd(_ context.Context, _ string, _ bool)             {}
 
 // Engine 是事件驱动的 Agent Loop 实现。
 type Engine struct {
@@ -143,6 +189,16 @@ func (e *Engine) Run(ctx context.Context, req Request, emit EmitFunc) (err error
 		})
 	}
 
+	// 可观测层接入：Observer 为 nil 时使用 noop，零开销。
+	// OnInteractionEnd 的 defer 必须在 recover defer 之前注册（LIFO：recover 先执行，
+	// 保证 Span 收尾时已拿到最终的 err）。
+	obs := e.cfg.Observer
+	if obs == nil {
+		obs = noopObserver{}
+	}
+	ctx = obs.OnInteractionStart(ctx, req.RunID, req.Prompt)
+	defer func() { obs.OnInteractionEnd(ctx, turns, err) }()
+
 	// 兜底：任何未被显式处理的退出路径（含 panic）都必须产生终止事件，
 	// 否则 SSE 订阅者会永远等待，前端无法判断任务已经结束。
 	defer func() {
@@ -205,16 +261,33 @@ func (e *Engine) Run(ctx context.Context, req Request, emit EmitFunc) (err error
 			return fmt.Errorf("agentengine: 超过最大 Turn 数（%d）", e.cfg.MaxTurns)
 		}
 
-		message, usage, streamErr := e.streamTurn(ctx, turns, messages, toolDefs, emit)
+		// Turn Span：所有退出路径都必须配平 OnTurnEnd，否则 Span 泄漏。
+		turnCtx := obs.OnTurnStart(ctx, turns)
+		turnEnded := false
+		endTurn := func(hasToolCalls bool) {
+			if turnEnded {
+				return
+			}
+			turnEnded = true
+			obs.OnTurnEnd(turnCtx, turns, hasToolCalls)
+		}
+
+		// Model Span：包裹本次模型调用，错误路径也要配平 OnModelEnd。
+		modelCtx := obs.OnModelStart(turnCtx, model)
+		message, usage, streamErr := e.streamTurn(modelCtx, turns, messages, toolDefs, emit)
+		obs.OnModelEnd(modelCtx, streamErr)
 		if ctx.Err() != nil {
+			endTurn(false)
 			cancelled("任务已取消")
 			return ctx.Err()
 		}
 		if streamErr != nil {
+			endTurn(false)
 			failed("model_error", streamErr.Error())
 			return streamErr
 		}
 		if message == nil {
+			endTurn(false)
 			failed("empty_model_response", "模型返回了空响应")
 			return errors.New("agentengine: 模型返回了空响应")
 		}
@@ -250,6 +323,7 @@ func (e *Engine) Run(ctx context.Context, req Request, emit EmitFunc) (err error
 
 		// 自然收敛：模型不再调用工具。
 		if len(message.ToolCalls) == 0 {
+			endTurn(false)
 			finish(agentevent.RunCompleted, agentevent.RunCompletedData{
 				Turns:      turns,
 				DurationMs: time.Since(start).Milliseconds(),
@@ -258,7 +332,8 @@ func (e *Engine) Run(ctx context.Context, req Request, emit EmitFunc) (err error
 			return nil
 		}
 
-		results := e.executeTools(ctx, turns, message.ToolCalls, emit)
+		results := e.executeTools(turnCtx, turns, message.ToolCalls, emit, obs)
+		endTurn(true)
 		if ctx.Err() != nil {
 			cancelled("任务已取消")
 			return ctx.Err()
@@ -361,7 +436,8 @@ type toolOutcome struct {
 
 // executeTools 并发执行同一 Turn 内的所有工具调用，按完成顺序发送
 // tool.completed，但按原始顺序返回结果以保持 Observation 与 ToolCall 对齐。
-func (e *Engine) executeTools(ctx context.Context, turn int, calls []schema.ToolCall, emit EmitFunc) []schema.ToolResult {
+// obs 负责工具级 Span；未接入可观测层时传入 noopObserver，零开销。
+func (e *Engine) executeTools(ctx context.Context, turn int, calls []schema.ToolCall, emit EmitFunc, obs Observer) []schema.ToolResult {
 	results := make([]schema.ToolResult, len(calls))
 	if len(calls) == 0 {
 		return results
@@ -413,8 +489,12 @@ func (e *Engine) executeTools(ctx context.Context, turn int, calls []schema.Tool
 			}
 			defer cancel()
 
+			// Tool Span：在超时 ctx 之上创建，保证 Span 覆盖真实执行窗口。
+			toolCtx = obs.OnToolStart(toolCtx, tc.Name)
+
 			startedAt := time.Now()
 			result := e.toolbox.Execute(toolCtx, tc)
+			obs.OnToolEnd(toolCtx, tc.Name, result.IsError)
 			outcomes <- toolOutcome{index: index, call: tc, result: result, duration: time.Since(startedAt)}
 		}(idx, call)
 	}

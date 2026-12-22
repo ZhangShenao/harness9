@@ -8,6 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type scriptedProvider struct {
@@ -431,4 +435,137 @@ func TestWithHooksNilIsIgnored(t *testing.T) {
 	if isErr || obs != "v" {
 		t.Fatalf("observation = %q (isError=%v), want unmodified passthrough", obs, isErr)
 	}
+}
+
+// TestWithTelemetrySpanNesting 用内存 SpanRecorder 验证 WithTelemetry 接入后
+// interaction → turn → llm_request / tool 的父子 Span 嵌套，并确认未配置时零 Span。
+func TestWithTelemetrySpanNesting(t *testing.T) {
+	sr := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))
+
+	p := &scriptedProvider{
+		turns: []func([]Message, []ToolDefinition) (*Message, *Usage, error){
+			func([]Message, []ToolDefinition) (*Message, *Usage, error) {
+				return &Message{
+					Role: RoleAssistant,
+					ToolCalls: []ToolCall{{
+						ID:        "tc_1",
+						Name:      "echo",
+						Arguments: json.RawMessage(`{"text":"hi"}`),
+					}},
+				}, &Usage{InputTokens: 3, OutputTokens: 1}, nil
+			},
+			func([]Message, []ToolDefinition) (*Message, *Usage, error) {
+				return &Message{Role: RoleAssistant, Content: "done"}, &Usage{InputTokens: 4, OutputTokens: 2}, nil
+			},
+		},
+	}
+	echo := NewFuncTool("echo", "echo text", nil, func(_ context.Context, args json.RawMessage) (string, error) {
+		var in struct {
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal(args, &in); err != nil {
+			return "", err
+		}
+		return in.Text, nil
+	})
+
+	agent, err := New(p, WithTools(echo), WithMaxTurns(5), WithTelemetry(tp))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if _, err := agent.Run(context.Background(), "use echo"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	// 确保所有 Span 已结束并落到 Recorder。
+	if err := tp.Shutdown(context.Background()); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+
+	byName := map[string][]sdktrace.ReadOnlySpan{}
+	for _, s := range sr.Ended() {
+		byName[s.Name()] = append(byName[s.Name()], s)
+	}
+	for _, name := range []string{
+		"harness9.interaction", "harness9.turn", "harness9.llm_request", "harness9.tool",
+	} {
+		if len(byName[name]) == 0 {
+			t.Fatalf("missing span %q; got %v", name, spanNames(sr.Ended()))
+		}
+	}
+
+	interaction := byName["harness9.interaction"][0]
+	traceID := interaction.SpanContext().TraceID()
+
+	for _, s := range sr.Ended() {
+		if s.SpanContext().TraceID() != traceID {
+			t.Errorf("%s trace_id = %s, want %s", s.Name(), s.SpanContext().TraceID(), traceID)
+		}
+	}
+
+	// 两个 Turn：turn span 都是 interaction 的直接子节点。
+	turnIDs := map[trace.SpanID]bool{}
+	for _, s := range byName["harness9.turn"] {
+		turnIDs[s.SpanContext().SpanID()] = true
+		if got := s.Parent().SpanID(); got != interaction.SpanContext().SpanID() {
+			t.Errorf("turn parent = %s, want interaction %s", got, interaction.SpanContext().SpanID())
+		}
+	}
+
+	// 模型与工具 span 必须挂在某个 turn span 之下。
+	for _, name := range []string{"harness9.llm_request", "harness9.tool"} {
+		for _, s := range byName[name] {
+			if !turnIDs[s.Parent().SpanID()] {
+				t.Errorf("%s parent = %s, want one of the turn spans", name, s.Parent().SpanID())
+			}
+		}
+	}
+}
+
+// TestWithTelemetryNilIsNoop 确认 WithTelemetry(nil) 不产生任何 Span：
+// 同一个 TracerProvider 在 WithTelemetry(tp) 时能收到 Span，传 nil 后数量不变。
+func TestWithTelemetryNilIsNoop(t *testing.T) {
+	sr := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))
+
+	newAgent := func(opts ...Option) *Agent {
+		t.Helper()
+		p := &scriptedProvider{
+			turns: []func([]Message, []ToolDefinition) (*Message, *Usage, error){
+				func([]Message, []ToolDefinition) (*Message, *Usage, error) {
+					return &Message{Role: RoleAssistant, Content: "ok"}, nil, nil
+				},
+			},
+		}
+		agent, err := New(p, opts...)
+		if err != nil {
+			t.Fatalf("New failed: %v", err)
+		}
+		return agent
+	}
+
+	withTelemetry := newAgent(WithTelemetry(tp))
+	if _, err := withTelemetry.Run(context.Background(), "hello"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	traced := len(sr.Ended())
+	if traced == 0 {
+		t.Fatal("expected spans from WithTelemetry(tp)")
+	}
+
+	noTelemetry := newAgent(WithTelemetry(nil))
+	if _, err := noTelemetry.Run(context.Background(), "hello"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if got := len(sr.Ended()); got != traced {
+		t.Fatalf("WithTelemetry(nil) emitted %d extra spans: %v", got-traced, spanNames(sr.Ended()))
+	}
+}
+
+func spanNames(spans []sdktrace.ReadOnlySpan) []string {
+	names := make([]string, len(spans))
+	for i, s := range spans {
+		names[i] = s.Name()
+	}
+	return names
 }
