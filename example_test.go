@@ -2,6 +2,7 @@ package harness9_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 
@@ -27,6 +28,29 @@ func ExampleAgent_Run() {
 	}
 	fmt.Println(result.Output, result.Turns)
 	// Output: Hello, Go! 1
+}
+
+func ExampleNewFuncTool() {
+	tool := harness9.NewFuncTool(
+		"echo",
+		"Returns the given text unchanged.",
+		[]byte(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`),
+		func(_ context.Context, args json.RawMessage) (string, error) {
+			var in struct {
+				Text string `json:"text"`
+			}
+			if err := json.Unmarshal(args, &in); err != nil {
+				return "", err
+			}
+			return in.Text, nil
+		},
+	)
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"text":"hi!"}`))
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(tool.Name(), out)
+	// Output: echo hi!
 }
 
 func ExampleAgent_RunStream() {
