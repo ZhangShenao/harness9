@@ -118,13 +118,21 @@ type RunCancelledData = agentevent.RunCancelledData
 // via NewProviderFromEnv, NewOpenAIProvider, and NewAnthropicProvider also
 // stream token deltas automatically.
 type Provider interface {
+	// Generate sends the conversation and the available tools to the model and
+	// returns its response message plus token usage. Usage may be nil when the
+	// backend does not report it.
 	Generate(ctx context.Context, messages []Message, availableTools []ToolDefinition) (*Message, *Usage, error)
 }
 
 // Tool is the contract for custom or built-in tools callable by an Agent.
 type Tool interface {
+	// Name returns the unique identifier the model uses to call this tool.
 	Name() string
+	// Definition describes the tool to the model: name, purpose and JSON Schema
+	// parameters.
 	Definition() ToolDefinition
+	// Execute runs the tool with raw JSON arguments and returns its textual
+	// output. A non-nil error is reported to the model as a failed observation.
 	Execute(ctx context.Context, args json.RawMessage) (string, error)
 }
 
