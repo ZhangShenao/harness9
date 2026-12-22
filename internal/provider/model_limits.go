@@ -61,13 +61,18 @@ var knownModels = map[string]ModelLimits{
 	// Atlara（https://api.atlara.ai/v1/model-catalogue 2026-12 核实：context 1,000,000；
 	// 目录未给出最大输出，OutputTokens 取保守值 64K，与 kimi-k3 相同）
 	"DeepSeek-V4.1-Flash": {ContextTokens: 1_000_000, OutputTokens: 65_536},
+	// 本地 Ollama 常见模型（模型名带 :tag，查询时按 GetModelLimits 的标签回退匹配）。
+	// qwen2.5-coder 系列官方上下文 32K；llama3.3 为 128K 上下文、8K 输出。
+	"qwen2.5-coder": {ContextTokens: 32_768, OutputTokens: 8_192},
+	"llama3.3":      {ContextTokens: 131_072, OutputTokens: 8_192},
 }
 
 // defaultLimits 用于 knownModels 中未找到的模型，256K 是保守回退值（与 HermesAgent 策略一致）。
 var defaultLimits = ModelLimits{ContextTokens: 256_000, OutputTokens: 8_192}
 
 // GetModelLimits 返回指定模型名称的上下文窗口限制。
-// 查找前自动剥离 provider 前缀（如 "openai/gpt-4o" → "gpt-4o"）。
+// 查找前自动剥离 provider 前缀（如 "openai/gpt-4o" → "gpt-4o"），
+// 未命中时再剥离 Ollama 风格的 :tag 标签（如 "qwen2.5-coder:7b" → "qwen2.5-coder"）。
 // 未知模型返回 256K 保守回退值。
 func GetModelLimits(modelName string) ModelLimits {
 	bare := modelName
@@ -76,6 +81,11 @@ func GetModelLimits(modelName string) ModelLimits {
 	}
 	if limits, ok := knownModels[bare]; ok {
 		return limits
+	}
+	if idx := strings.LastIndex(bare, ":"); idx > 0 {
+		if limits, ok := knownModels[bare[:idx]]; ok {
+			return limits
+		}
 	}
 	return defaultLimits
 }

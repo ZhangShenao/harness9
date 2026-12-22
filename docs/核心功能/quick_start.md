@@ -152,6 +152,17 @@ export LLM_MODEL=claude-haiku-4-5
 
 默认接口地址为 `https://api.kunavo.com/v1`。仅在使用可信代理时覆盖 `KUNAVO_BASE_URL`。启动服务后，可先用 `GET /api/info` 核对 `provider` 和 `model`。
 
+### 使用 Ollama
+
+[Ollama](https://ollama.com) 在本机运行开源模型，并在 `/v1` 下提供兼容 OpenAI 的接口，因此不需要 API Key：
+
+```bash
+export LLM_PROVIDER=ollama
+export LLM_MODEL=qwen2.5-coder:7b
+```
+
+默认接口地址为 `http://localhost:11434/v1`；当 Ollama 运行在远程主机或容器内时，用 `OLLAMA_BASE_URL` 覆盖。由于没有密钥可供探测，Ollama 不会被自动选择，请显式设置 `LLM_PROVIDER=ollama`。首次使用前先执行 `ollama pull qwen2.5-coder:7b` 拉取模型。
+
 ### Anthropic Messages API
 
 在 Go 中把创建模型服务的那一行改为 `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`。该适配器需要同时设置下面两个变量。SDK 的 `NewProviderFromEnv` 与独立服务端只选择兼容 OpenAI 的接口。
