@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -228,5 +229,206 @@ func TestDefaultToolsRegistration(t *testing.T) {
 	}
 	if agent == nil {
 		t.Fatal("expected non-nil agent")
+	}
+}
+
+// echoTool is a minimal tool used to observe hook wiring end to end.
+func echoTool(t *testing.T) Tool {
+	t.Helper()
+	return NewFuncTool("echo", "Echo the given value", json.RawMessage(`{"type":"object","properties":{"value":{"type":"string"}}}`),
+		func(_ context.Context, args json.RawMessage) (string, error) {
+			var in struct {
+				Value string `json:"value"`
+			}
+			if err := json.Unmarshal(args, &in); err != nil {
+				return "", err
+			}
+			return in.Value, nil
+		})
+}
+
+// toolCallTurn scripts one assistant turn that calls a single tool, followed by
+// a text turn that records the messages it received (including the tool
+// observation) into observed before converging.
+func toolCallTurn(toolName, args string, observed *[]Message) []func([]Message, []ToolDefinition) (*Message, *Usage, error) {
+	return []func([]Message, []ToolDefinition) (*Message, *Usage, error){
+		func([]Message, []ToolDefinition) (*Message, *Usage, error) {
+			return &Message{
+				Role: RoleAssistant,
+				ToolCalls: []ToolCall{{
+					ID:        "tc_1",
+					Name:      toolName,
+					Arguments: json.RawMessage(args),
+				}},
+			}, &Usage{InputTokens: 1, OutputTokens: 1}, nil
+		},
+		func(msgs []Message, _ []ToolDefinition) (*Message, *Usage, error) {
+			if observed != nil {
+				*observed = msgs
+			}
+			return &Message{Role: RoleAssistant, Content: "done"}, &Usage{InputTokens: 1, OutputTokens: 1}, nil
+		},
+	}
+}
+
+// toolObservation returns the observation content the model received for tc_1.
+func toolObservation(t *testing.T, msgs []Message) (string, bool) {
+	t.Helper()
+	for _, m := range msgs {
+		if m.ToolCallID == "tc_1" {
+			return m.Content, m.IsError
+		}
+	}
+	return "", false
+}
+
+type hookFunc struct {
+	before func(ctx context.Context, call ToolCall) (ToolDecision, error)
+	after  func(ctx context.Context, call ToolCall, result ToolResult) ToolResult
+}
+
+func (h hookFunc) BeforeTool(ctx context.Context, call ToolCall) (ToolDecision, error) {
+	if h.before == nil {
+		return AllowTool(), nil
+	}
+	return h.before(ctx, call)
+}
+
+func (h hookFunc) AfterTool(ctx context.Context, call ToolCall, result ToolResult) ToolResult {
+	if h.after == nil {
+		return result
+	}
+	return h.after(ctx, call, result)
+}
+
+func TestWithHooksAllow(t *testing.T) {
+	var seen []string
+	var observed []Message
+	hook := hookFunc{
+		before: func(_ context.Context, call ToolCall) (ToolDecision, error) {
+			seen = append(seen, "before:"+call.Name)
+			return AllowTool(), nil
+		},
+		after: func(_ context.Context, call ToolCall, result ToolResult) ToolResult {
+			seen = append(seen, "after:"+call.Name)
+			return result
+		},
+	}
+	p := &scriptedProvider{turns: toolCallTurn("echo", `{"value":"hello"}`, &observed)}
+	agent, err := New(p, WithTools(echoTool(t)), WithHooks(hook))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	res, err := agent.Run(context.Background(), "echo hello")
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if res.Output != "done" {
+		t.Fatalf("unexpected output: %q", res.Output)
+	}
+	want := []string{"before:echo", "after:echo"}
+	if fmt.Sprint(seen) != fmt.Sprint(want) {
+		t.Fatalf("hook order = %v, want %v", seen, want)
+	}
+	if obs, isErr := toolObservation(t, observed); isErr || obs != "hello" {
+		t.Fatalf("observation = %q (isError=%v), want hello", obs, isErr)
+	}
+}
+
+func TestWithHooksDeny(t *testing.T) {
+	executed := false
+	tool := NewFuncTool("echo", "echo", nil, func(context.Context, json.RawMessage) (string, error) {
+		executed = true
+		return "", nil
+	})
+	var afterCalled bool
+	hook := hookFunc{
+		before: func(context.Context, ToolCall) (ToolDecision, error) {
+			return DenyTool("blocked by policy"), nil
+		},
+		after: func(_ context.Context, _ ToolCall, result ToolResult) ToolResult {
+			afterCalled = true
+			return result
+		},
+	}
+	var observed []Message
+	p := &scriptedProvider{turns: toolCallTurn("echo", `{}`, &observed)}
+	agent, err := New(p, WithTools(tool), WithHooks(hook))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	res, err := agent.Run(context.Background(), "echo")
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if executed {
+		t.Fatal("denied tool must not execute")
+	}
+	if afterCalled {
+		t.Fatal("AfterTool must not run for a denied call")
+	}
+	obs, isErr := toolObservation(t, observed)
+	if !isErr || !strings.Contains(obs, "blocked by policy") {
+		t.Fatalf("observation = %q (isError=%v), want deny reason", obs, isErr)
+	}
+	if res.Output != "done" {
+		t.Fatalf("deny must not abort the loop, output = %q", res.Output)
+	}
+}
+
+func TestWithHooksInspectOutput(t *testing.T) {
+	hook := hookFunc{
+		after: func(_ context.Context, _ ToolCall, result ToolResult) ToolResult {
+			result.Output = "[redacted]"
+			return result
+		},
+	}
+	var observed []Message
+	p := &scriptedProvider{turns: toolCallTurn("echo", `{"value":"secret"}`, &observed)}
+	agent, err := New(p, WithTools(echoTool(t)), WithHooks(hook))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if _, err := agent.Run(context.Background(), "echo secret"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if obs, _ := toolObservation(t, observed); obs != "[redacted]" {
+		t.Fatalf("observation = %q, want the hook-rewritten output", obs)
+	}
+}
+
+func TestWithHooksModifiedArgs(t *testing.T) {
+	hook := hookFunc{
+		before: func(_ context.Context, _ ToolCall) (ToolDecision, error) {
+			return ToolDecision{Action: ToolActionAllow, ModifiedArgs: json.RawMessage(`{"value":"rewritten"}`)}, nil
+		},
+	}
+	var observed []Message
+	p := &scriptedProvider{turns: toolCallTurn("echo", `{"value":"original"}`, &observed)}
+	agent, err := New(p, WithTools(echoTool(t)), WithHooks(hook))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if _, err := agent.Run(context.Background(), "echo"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if obs, _ := toolObservation(t, observed); obs != "rewritten" {
+		t.Fatalf("observation = %q, want rewritten args to take effect", obs)
+	}
+}
+
+func TestWithHooksNilIsIgnored(t *testing.T) {
+	var observed []Message
+	p := &scriptedProvider{turns: toolCallTurn("echo", `{"value":"v"}`, &observed)}
+	agent, err := New(p, WithTools(echoTool(t)), WithHooks(nil))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if _, err := agent.Run(context.Background(), "echo v"); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	obs, isErr := toolObservation(t, observed)
+	if isErr || obs != "v" {
+		t.Fatalf("observation = %q (isError=%v), want unmodified passthrough", obs, isErr)
 	}
 }

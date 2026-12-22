@@ -67,6 +67,30 @@ func main() {
 
 SDK 默认不启用工具。用 `WithTools` 注册指定函数，或用 `WithDefaultTools(".")` 开启本地文件、命令行和网络工具。连续对话时通过 `history` 传入之前的用户消息和助手回复。参见[可运行示例](https://github.com/ZhangShenao/harness9/blob/master/examples/README.zh-CN.md)。
 
+### 用 Hook 拦截工具调用
+
+实现 `harness9.Hook` 即可在工具执行前后插入中间件，再用 `WithHooks` 注册。`BeforeTool` 可以放行、拒绝或改写调用参数；`AfterTool` 可以检查或改写执行结果。Hook 按注册顺序在工具前执行，在工具后逆序执行（洋葱模型）。
+
+```go
+type auditHook struct{}
+
+func (auditHook) BeforeTool(ctx context.Context, call harness9.ToolCall) (harness9.ToolDecision, error) {
+	if call.Name == "bash" {
+		return harness9.DenyTool("该部署禁用 bash"), nil
+	}
+	return harness9.AllowTool(), nil
+}
+
+func (auditHook) AfterTool(ctx context.Context, call harness9.ToolCall, result harness9.ToolResult) harness9.ToolResult {
+	result.Output = strings.TrimSpace(result.Output)
+	return result
+}
+
+agent, err := harness9.New(p, harness9.WithDefaultTools("."), harness9.WithHooks(auditHook{}))
+```
+
+被拒绝的调用不会到达工具本身。模型会收到拒绝原因作为错误观察（Observation），ReAct 循环继续，模型可据此调整。同一 Turn 内并发执行多个工具时 Hook 会被并发调用，实现必须并发安全。
+
 ### 构建 macOS 客户端
 
 安装 Xcode 命令行工具和 Node.js 22。从仓库根目录执行以下命令，使用 `desktop/go.mod` 指定的 Wails 版本。

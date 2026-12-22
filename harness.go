@@ -22,6 +22,7 @@ import (
 
 	"github.com/ZhangShenao/harness9/v2/internal/agentengine"
 	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
 	"github.com/ZhangShenao/harness9/v2/internal/modelprovider"
 	"github.com/ZhangShenao/harness9/v2/internal/provider"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
@@ -136,6 +137,80 @@ type Tool interface {
 	Execute(ctx context.Context, args json.RawMessage) (string, error)
 }
 
+// ToolAction is the pre-execution verdict returned by a [Hook].
+type ToolAction string
+
+const (
+	// ToolActionAllow lets the tool call proceed. An empty action is treated as
+	// ToolActionAllow so the zero value of [ToolDecision] is permissive.
+	ToolActionAllow ToolAction = "allow"
+	// ToolActionDeny blocks the tool call. The model receives [ToolDecision.Reason]
+	// as an error observation and can adapt on the next turn.
+	ToolActionDeny ToolAction = "deny"
+)
+
+// ToolDecision is the structured verdict a [Hook] returns from BeforeTool.
+type ToolDecision struct {
+	// Action decides whether the tool runs. Unknown values are treated as a deny.
+	Action ToolAction
+	// Reason explains a deny to the model and is surfaced as the tool observation.
+	Reason string
+	// ModifiedArgs optionally replaces the tool arguments before execution.
+	ModifiedArgs json.RawMessage
+}
+
+// AllowTool returns a decision that lets the tool call proceed.
+func AllowTool() ToolDecision { return ToolDecision{Action: ToolActionAllow} }
+
+// DenyTool returns a decision that blocks the tool call with reason.
+func DenyTool(reason string) ToolDecision {
+	return ToolDecision{Action: ToolActionDeny, Reason: reason}
+}
+
+// Hook intercepts tool execution inside an [Agent]. Register hooks with
+// [WithHooks]. Hooks run in registration order before the tool and in reverse
+// order after it, so they compose like nested middleware.
+//
+// Both methods may be called concurrently from multiple goroutines when the
+// model requests several tool calls in one turn; implementations must be safe
+// for concurrent use.
+type Hook interface {
+	// BeforeTool runs before a tool executes and decides whether it proceeds.
+	// Returning an error blocks the call and reports the error to the model.
+	BeforeTool(ctx context.Context, call ToolCall) (ToolDecision, error)
+	// AfterTool runs after a tool executes and may rewrite the result, for
+	// example to redact secrets or truncate large output.
+	AfterTool(ctx context.Context, call ToolCall, result ToolResult) ToolResult
+}
+
+// hookAdapter bridges the public Hook contract to the internal tool hook chain.
+type hookAdapter struct {
+	hook Hook
+}
+
+func (a hookAdapter) BeforeExecute(ctx context.Context, call ToolCall) (context.Context, hooks.HookDecision, error) {
+	dec, err := a.hook.BeforeTool(ctx, call)
+	if err != nil {
+		return ctx, hooks.HookDecision{}, err
+	}
+	switch dec.Action {
+	case ToolActionAllow, "":
+		return ctx, hooks.HookDecision{Action: hooks.HookActionAllow, ModifiedArgs: dec.ModifiedArgs}, nil
+	case ToolActionDeny:
+		return ctx, hooks.HookDecision{Action: hooks.HookActionDeny, Reason: dec.Reason, ModifiedArgs: dec.ModifiedArgs}, nil
+	default:
+		reason := dec.Reason
+		if reason == "" {
+			reason = fmt.Sprintf("hook returned unknown action %q", dec.Action)
+		}
+		return ctx, hooks.HookDecision{Action: hooks.HookActionDeny, Reason: reason}, nil
+	}
+}
+
+func (a hookAdapter) AfterExecute(ctx context.Context, call ToolCall, result ToolResult) ToolResult {
+	return a.hook.AfterTool(ctx, call, result)
+}
+
 // funcTool adapts a plain Go function to the Tool interface.
 type funcTool struct {
 	def ToolDefinition
@@ -224,6 +299,7 @@ type agentConfig struct {
 	toolTimeout        time.Duration
 	maxConcurrentTools int
 	contextWindow      int
+	hooks              []Hook
 }
 
 // WithModel sets the display model name attached to task.started events.
@@ -274,6 +350,14 @@ func WithContextWindow(tokens int) Option {
 	return func(c *agentConfig) { c.contextWindow = tokens }
 }
 
+// WithHooks registers tool execution hooks. Hooks run in the order given
+// before each tool call and in reverse order afterwards. A hook that denies a
+// call prevents the tool from running and returns its reason to the model as an
+// error observation.
+func WithHooks(hs ...Hook) Option {
+	return func(c *agentConfig) { c.hooks = append(c.hooks, hs...) }
+}
+
 // RunResult summarizes a completed blocking Agent.Run invocation.
 type RunResult struct {
 	// Output is the assistant's final text response.
@@ -322,7 +406,7 @@ func New(p Provider, opts ...Option) (*Agent, error) {
 	}
 
 	mp := toModelProvider(p)
-	eng := agentengine.New(mp, registry, agentengine.Config{
+	eng := agentengine.New(mp, withHooks(registry, cfg.hooks), agentengine.Config{
 		Model:              cfg.model,
 		WorkDir:            cfg.workDir,
 		SystemPrompt:       cfg.systemPrompt,
@@ -372,6 +456,26 @@ func (a *Agent) RunStream(ctx context.Context, prompt string, emit func(Event), 
 		History: history,
 		Model:   a.model,
 	}, emit)
+}
+
+// withHooks wraps registry in the internal hook chain when public hooks are
+// configured. With no hooks the registry is returned unchanged, so the default
+// execution path keeps no extra indirection.
+func withHooks(registry tools.Registry, hs []Hook) tools.Registry {
+	if len(hs) == 0 {
+		return registry
+	}
+	adapted := make([]hooks.ToolHook, 0, len(hs))
+	for _, h := range hs {
+		if h == nil {
+			continue
+		}
+		adapted = append(adapted, hookAdapter{hook: h})
+	}
+	if len(adapted) == 0 {
+		return registry
+	}
+	return hooks.NewHookRegistry(registry, adapted...)
 }
 
 // toModelProvider adapts either a full streaming internal LLMProvider or a
