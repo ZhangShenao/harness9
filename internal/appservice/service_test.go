@@ -26,7 +26,7 @@ func newTestService(t *testing.T, prov provider.LLMProvider) *Service {
 	})
 }
 
-func newTestServiceWithFactory(t *testing.T, factory func(string) (provider.LLMProvider, int, error)) *Service {
+func newTestServiceWithFactory(t *testing.T, factory func(string) (provider.LLMProvider, int, error), opts ...func(*Config)) *Service {
 	t.Helper()
 	tmpDir := t.TempDir()
 	workDir := filepath.Join(tmpDir, "work")
@@ -34,7 +34,7 @@ func newTestServiceWithFactory(t *testing.T, factory func(string) (provider.LLMP
 	if err := os.MkdirAll(workDir, 0o755); err != nil {
 		t.Fatalf("创建 workDir: %v", err)
 	}
-	svc, err := NewService(context.Background(), Config{
+	cfg := Config{
 		WorkDir:              workDir,
 		HomeDir:              homeDir,
 		Model:                "test-model",
@@ -43,7 +43,11 @@ func newTestServiceWithFactory(t *testing.T, factory func(string) (provider.LLMP
 		DisableObservability: true,
 		ProviderFactory:      factory,
 		DBPath:               filepath.Join(tmpDir, "sessions.db"),
-	})
+	}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	svc, err := NewService(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -604,5 +608,29 @@ func TestServiceSaveSettingsPreservesRecents(t *testing.T) {
 	}
 	if len(got.RecentWorkDirs) != 2 || got.RecentWorkDirs[0] != "/tmp/proj-b" {
 		t.Fatalf("recents 应保留且新值优先: %v", got.RecentWorkDirs)
+	}
+}
+
+// TestSessionRegistersGitToolsOnlyWithoutSandbox git 工具在宿主机读取沙箱可写的 .git，启用沙箱时不得注册。
+func TestSessionRegistersGitToolsOnlyWithoutSandbox(t *testing.T) {
+	for _, tc := range []struct {
+		backend string
+		want    bool
+	}{{"off", true}, {"seatbelt", false}} {
+		t.Run(tc.backend, func(t *testing.T) {
+			svc := newTestServiceWithFactory(t, func(string) (provider.LLMProvider, int, error) {
+				return providertest.NewMock(), 128000, nil
+			}, func(c *Config) { c.SandboxBackend = tc.backend })
+			if _, err := svc.NewSession(); err != nil {
+				t.Fatalf("NewSession: %v", err)
+			}
+			names := map[string]bool{}
+			for _, def := range svc.stack.registry.GetAvailableTools() {
+				names[def.Name] = true
+			}
+			if names["git_status"] != tc.want || names["git_diff"] != tc.want {
+				t.Errorf("sandbox %q: git_status=%v git_diff=%v, want %v", tc.backend, names["git_status"], names["git_diff"], tc.want)
+			}
+		})
 	}
 }

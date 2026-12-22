@@ -414,6 +414,7 @@ func TestFileToolsUseSafePath(t *testing.T) {
 		"internal/tools/read_file.go",
 		"internal/tools/write_file.go",
 		"internal/tools/edit_file.go",
+		"internal/tools/git_diff.go",
 	}
 	fset := token.NewFileSet()
 
