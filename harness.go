@@ -20,10 +20,13 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/ZhangShenao/harness9/v2/internal/agentengine"
 	"github.com/ZhangShenao/harness9/v2/internal/agentevent"
 	"github.com/ZhangShenao/harness9/v2/internal/hooks"
 	"github.com/ZhangShenao/harness9/v2/internal/modelprovider"
+	"github.com/ZhangShenao/harness9/v2/internal/observability"
 	"github.com/ZhangShenao/harness9/v2/internal/provider"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 	"github.com/ZhangShenao/harness9/v2/internal/tools"
@@ -300,6 +303,7 @@ type agentConfig struct {
 	maxConcurrentTools int
 	contextWindow      int
 	hooks              []Hook
+	observer           agentengine.Observer
 }
 
 // WithModel sets the display model name attached to task.started events.
@@ -358,6 +362,32 @@ func WithHooks(hs ...Hook) Option {
 	return func(c *agentConfig) { c.hooks = append(c.hooks, hs...) }
 }
 
+// WithTelemetry configures OpenTelemetry tracing for the agent.
+//
+// TracerProvider receives the spans the agent emits for each run and turn
+// (harness9.interaction -> harness9.turn). Pass nil to disable telemetry:
+// the default noop observer adds no spans and no overhead.
+//
+// Spans carry session.id, agent.turn and turn.has_tool_calls attributes. Use
+// the same TracerProvider in the host application's exporter pipeline:
+//
+//	tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter))
+//	agent, err := harness9.New(p, harness9.WithTelemetry(tp))
+//
+// The harness9.llm_request span around each model call is emitted by the engine
+// observer this option installs (OnModelStart / OnModelEnd), not by the provider
+// constructors ([NewProviderFromEnv], [NewOpenAIProvider], [NewAnthropicProvider]):
+// they return the plain provider.
+func WithTelemetry(tp trace.TracerProvider) Option {
+	return func(c *agentConfig) {
+		if tp == nil {
+			c.observer = nil
+			return
+		}
+		c.observer = observability.NewOTELEngineObserverFromTracer(tp.Tracer(observability.TracerName))
+	}
+}
+
 // RunResult summarizes a completed blocking Agent.Run invocation.
 type RunResult struct {
 	// Output is the assistant's final text response.
@@ -414,6 +444,7 @@ func New(p Provider, opts ...Option) (*Agent, error) {
 		ToolTimeout:        cfg.toolTimeout,
 		MaxConcurrentTools: cfg.maxConcurrentTools,
 		ContextWindow:      cfg.contextWindow,
+		Observer:           cfg.observer,
 	})
 	return &Agent{engine: eng, model: cfg.model}, nil
 }

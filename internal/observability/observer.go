@@ -30,6 +30,12 @@ type interactionSpanKey struct{}
 // turnSpanKey 存储 turn-level Span 的 ctx key。
 type turnSpanKey struct{}
 
+// modelSpanKey 存储 model-level Span 的 ctx key。
+type modelSpanKey struct{}
+
+// toolSpanKey 存储 tool-level Span 的 ctx key。
+type toolSpanKey struct{}
+
 // OTELEngineObserver 实现 engine.EngineObserver，
 // 用 OTEL Span 覆盖每次 interaction（顶层父节点）和每个 Turn。
 type OTELEngineObserver struct {
@@ -51,6 +57,16 @@ func NewOTELEngineObserver(p *Providers) (*OTELEngineObserver, error) {
 		turnsTotal: turns,
 		forceFlush: p.ForceFlush,
 	}, nil
+}
+
+// TracerName 是 SDK 侧 Span 的 instrumentation scope 名称。
+const TracerName = "github.com/ZhangShenao/harness9/v2"
+
+// NewOTELEngineObserverFromTracer 只用给定的 Tracer 构造 observer，不绑定 Meter。
+// 供公共 Go SDK 的 WithTelemetry 使用：调用方持有自己的 TracerProvider 与导出器，
+// harness9 只负责产出 Span，不接管全局 OTEL 状态。
+func NewOTELEngineObserverFromTracer(tracer trace.Tracer) *OTELEngineObserver {
+	return &OTELEngineObserver{tracer: tracer}
 }
 
 // OnInteractionStart 启动顶层 interaction Span，注入 session.id 和初始 prompt 属性。
@@ -115,5 +131,62 @@ func (o *OTELEngineObserver) OnTurnEnd(ctx context.Context, turn int, hasToolCal
 		span.SetAttributes(attribute.Bool("turn.has_tool_calls", hasToolCalls))
 		span.End()
 	}
-	o.turnsTotal.Add(ctx, 1)
+	// turnsTotal 仅在经 Providers 构造时存在；SDK 侧只注入 Tracer，无 Meter。
+	if o.turnsTotal != nil {
+		o.turnsTotal.Add(ctx, 1)
+	}
+}
+
+// OnModelStart 启动 model-level Span（turn Span 的子节点），用于包裹一次 LLM 调用。
+func (o *OTELEngineObserver) OnModelStart(ctx context.Context, model string) context.Context {
+	if tSpan, ok := ctx.Value(turnSpanKey{}).(trace.Span); ok && tSpan.SpanContext().IsValid() {
+		ctx = trace.ContextWithSpan(ctx, tSpan)
+	}
+	attrs := []attribute.KeyValue{}
+	if model != "" {
+		attrs = append(attrs, attribute.String(AttrModel, model))
+	}
+	ctx, span := o.tracer.Start(ctx, SpanLLMRequest, trace.WithAttributes(attrs...))
+	ctx = trace.ContextWithSpan(ctx, span)
+	return context.WithValue(ctx, modelSpanKey{}, span)
+}
+
+// OnModelEnd 结束 model Span，记录错误（若有）。
+func (o *OTELEngineObserver) OnModelEnd(ctx context.Context, err error) {
+	span, _ := ctx.Value(modelSpanKey{}).(trace.Span)
+	if span == nil {
+		return
+	}
+	if err != nil {
+		span.RecordError(err)
+	}
+	span.End()
+}
+
+// OnToolStart 启动 tool-level Span（turn Span 的子节点），用于包裹一次工具执行。
+// 同一 Turn 内多个工具并发执行，各自持有独立 ctx，因此本方法无共享可变状态。
+func (o *OTELEngineObserver) OnToolStart(ctx context.Context, toolName string) context.Context {
+	if tSpan, ok := ctx.Value(turnSpanKey{}).(trace.Span); ok && tSpan.SpanContext().IsValid() {
+		ctx = trace.ContextWithSpan(ctx, tSpan)
+	}
+	ctx, span := o.tracer.Start(ctx, SpanToolExecution,
+		trace.WithAttributes(attribute.String(AttrToolName, toolName)))
+	ctx = trace.ContextWithSpan(ctx, span)
+	return context.WithValue(ctx, toolSpanKey{}, span)
+}
+
+// OnToolEnd 结束 tool Span，记录成功状态与错误。
+func (o *OTELEngineObserver) OnToolEnd(ctx context.Context, toolName string, isError bool) {
+	span, _ := ctx.Value(toolSpanKey{}).(trace.Span)
+	if span == nil {
+		return
+	}
+	span.SetAttributes(
+		attribute.String(AttrToolName, toolName),
+		attribute.Bool(AttrToolSuccess, !isError),
+	)
+	if isError {
+		span.RecordError(fmt.Errorf("tool %s failed", toolName))
+	}
+	span.End()
 }
