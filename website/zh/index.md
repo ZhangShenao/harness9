@@ -5,7 +5,8 @@ hero:
   text: 在 Go 服务中运行 AI Agent
   tagline: 选择工具，实时查看每一步，通过 context 取消任务。无需 API Key 即可跑通完整示例。
   image:
-    src: /assets/harness9-summit.webp
+    src: /assets/harness9-orbit.webp
+    animation: /assets/harness9-orbit.gif
     alt: ""
   actions:
     - theme: brand
@@ -29,17 +30,24 @@ features:
     linkText: 阅读桌面端指南
 ---
 
-## 跟踪一次工具调用
+<script setup>
+import MotionPicture from '../.vitepress/theme/MotionPicture.vue'
+</script>
 
-使用 Go 1.25.3 或更高版本运行示例。模拟模型第一次传入错误参数，读到工具返回的错误后，修正参数并再次调用。
+## 修复一个失败的 Go 测试
+
+单价 12，买 3 件，购物车却算出了 15。这段回放展示了 harness9 如何复现错误、把加法改成乘法，再运行测试确认总价为 36。
+
+<MotionPicture src="/assets/fix-test.webp" animation="/assets/fix-test.gif"
+  alt="harness9 运行 TestTotal，读取 cart.go，把 price + qty 改成 price * qty，再次运行测试并通过" label="测试修复回放" />
+
+使用 Go 1.25.3 或更高版本和 Bash 即可复现，无需 API Key。[示例](https://github.com/ZhangShenao/harness9/blob/master/examples/fix-test/main.go)用脚本决定工具调用，实际在临时目录中修改源码并运行测试，结束后自动清理。
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git
 cd harness9
-go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
-
-![除零失败，修正参数后得到答案 5](/assets/tool-recovery.svg)
 
 SDK 默认不注册工具。服务端和开启内置工具的 SDK 都会在宿主机执行 bash。操作实际文件前请先了解[执行边界](/zh/docs/sandbox)。
 

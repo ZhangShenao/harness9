@@ -1,4 +1,9 @@
-<h1 align="center"><img src="docs/assets/harness9-summit.webp" alt="harness9" width="100%"></h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/harness9-orbit.webp">
+    <img src="docs/assets/harness9-orbit.gif" alt="harness9 — 用 Go 构建 AI Agent" width="100%">
+  </picture>
+</h1>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
@@ -16,17 +21,20 @@
 
 ## 快速开始
 
-准备 Go 1.25.3 或更高版本。下面的示例使用进程内模拟模型，无需 API Key。
+单价 12，买 3 件，购物车却算出了 15。这段回放展示了 harness9 如何复现错误、把加法改成乘法，再运行测试确认总价为 36。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/fix-test.webp">
+  <img src="docs/assets/fix-test.gif" alt="harness9 运行 TestTotal，读取 cart.go，把 price + qty 改成 price * qty，再次运行测试并通过" width="100%">
+</picture>
+
+使用 Go 1.25.3 或更高版本和 Bash 即可复现，无需 API Key。[示例](examples/fix-test/main.go)用脚本决定工具调用，实际在临时目录中修改源码并运行测试，结束后自动清理。
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git
 cd harness9
-go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
-
-[模拟模型](examples/tool-failure/main.go)先要求除以零。工具把错误作为观察结果传回模型，模型修正除数后继续执行。最后一行应为 `run.completed turns=3 output="10 / 2 = 5"`。
-
-![第一轮除零失败，第二轮修正参数，第三轮返回答案](docs/assets/tool-recovery.svg)
 
 ## 选择运行方式
 
@@ -102,7 +110,7 @@ func main() {
 }
 ```
 
-接下来可以试试[自定义工具与流式输出](examples/quickstart/main.go)、[取消任务](examples/cancellation/main.go)和[并发会话](examples/concurrent-sessions/main.go)。
+接下来可以试试[工具报错后重试](examples/tool-failure/main.go)、[自定义工具与流式输出](examples/quickstart/main.go)、[取消任务](examples/cancellation/main.go)和[并发会话](examples/concurrent-sessions/main.go)。
 
 ## 执行模型与安全边界
 

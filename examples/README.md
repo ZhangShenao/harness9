@@ -16,8 +16,9 @@ The public SDK has no session-persistence option and no tool-authorization optio
 | [cancellation](cancellation/main.go) | Cancelling `Run` ends with `context.Canceled` and `run.cancelled` | Not required |
 | [concurrent-sessions](concurrent-sessions/main.go) | One `Agent` serving overlapping `Run` calls | Not required |
 | [tool-failure](tool-failure/main.go) | Custom tool errors become `tool.completed` observations | Not required |
+| [fix-test](fix-test/main.go) | Use bash to reproduce a failing Go test, read and edit the source, then rerun the test in a temporary module | Not required |
 
-Run these commands from the repository root. The three local examples need no credentials.
+Run these commands from the repository root. The four local examples need no credentials.
 
 ```bash
 # Needs a provider key
@@ -27,6 +28,7 @@ OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mi
 go run ./examples/cancellation
 go run ./examples/concurrent-sessions
 go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
 
 See also the [Quick Start Guide](https://zhangshenao.github.io/harness9/docs/quick-start) and [CONTRIBUTING.md](../CONTRIBUTING.md).

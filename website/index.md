@@ -5,7 +5,8 @@ hero:
   text: Run an AI agent in your Go service
   tagline: Choose the tools, stream each step and cancel through context. Try the full loop without an API key.
   image:
-    src: /assets/harness9-summit.webp
+    src: /assets/harness9-orbit.webp
+    animation: /assets/harness9-orbit.gif
     alt: ""
   actions:
     - theme: brand
@@ -29,17 +30,24 @@ features:
     linkText: Open the desktop guide
 ---
 
-## Follow one tool call
+<script setup>
+import MotionPicture from './.vitepress/theme/MotionPicture.vue'
+</script>
 
-Run this example with Go 1.25.3 or later. A scripted model makes a mistake, reads the tool error and corrects its next call.
+## Fix a failing Go test
+
+Three items at 12 each should cost 36. The cart returns 15. Watch harness9 reproduce the failure, change one line and rerun the test.
+
+<MotionPicture src="/assets/fix-test.webp" animation="/assets/fix-test.gif"
+  alt="harness9 runs TestTotal, reads cart.go, replaces price + qty with price * qty and verifies that the test passes" label="Test repair replay" />
+
+Try it with Go 1.25.3 or later and Bash. The [example](https://github.com/ZhangShenao/harness9/blob/master/examples/fix-test/main.go) scripts the tool choices, so you need no API key. It edits real files and runs Go tests in a temporary directory that it removes on exit.
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git
 cd harness9
-go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
-
-![Division by zero, a corrected call and a final answer of five](/assets/tool-recovery.svg)
 
 The SDK starts with no tools. The server and the SDK’s optional built-in tools execute bash on the host. Review [execution boundaries](/docs/sandbox) before working with real files.
 

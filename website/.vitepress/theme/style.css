@@ -56,7 +56,7 @@
   max-width: 540px;
 }
 
-/* The wordmark is already in the heading. Show the summit on the right. */
+/* The heading already includes the wordmark. Frame the orbit on the right. */
 .VPHome .VPHero .image-container {
   width: 100%;
   height: auto;

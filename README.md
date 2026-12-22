@@ -1,4 +1,9 @@
-<h1 align="center"><img src="docs/assets/harness9-summit.webp" alt="harness9" width="100%"></h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/harness9-orbit.webp">
+    <img src="docs/assets/harness9-orbit.gif" alt="harness9 — Build AI agents in Go" width="100%">
+  </picture>
+</h1>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
@@ -16,17 +21,20 @@ Give an agent a model, a prompt and the tools it may call. Get the answer with `
 
 ## Quick start
 
-With Go 1.25.3 or newer, run a complete tool recovery example without a model account.
+Three items at 12 each should cost 36. The cart returns 15. Watch harness9 reproduce the failure, change one line and rerun the test.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/fix-test.webp">
+  <img src="docs/assets/fix-test.gif" alt="harness9 runs TestTotal, reads cart.go, replaces price + qty with price * qty and verifies that the test passes" width="100%">
+</picture>
+
+Try it with Go 1.25.3 or later and Bash. The [example](examples/fix-test/main.go) scripts the tool choices, so you need no API key. It edits real files and runs Go tests in a temporary directory that it removes on exit.
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git
 cd harness9
-go run ./examples/tool-failure
+go run ./examples/fix-test
 ```
-
-The [scripted provider](examples/tool-failure/main.go) asks to divide by zero. The tool error goes back to the model as an observation. The model corrects the divisor, and the last line reads `run.completed turns=3 output="10 / 2 = 5"`.
-
-![A failed division, a corrected call and a final answer in three turns](docs/assets/tool-recovery.svg)
 
 ## Choose an entry point
 
@@ -102,7 +110,7 @@ func main() {
 }
 ```
 
-See [custom tools and streaming](examples/quickstart/main.go), [cancellation](examples/cancellation/main.go) and [concurrent sessions](examples/concurrent-sessions/main.go).
+See [tool error recovery](examples/tool-failure/main.go), [custom tools and streaming](examples/quickstart/main.go), [cancellation](examples/cancellation/main.go) and [concurrent sessions](examples/concurrent-sessions/main.go).
 
 ## Execution model and security
 
