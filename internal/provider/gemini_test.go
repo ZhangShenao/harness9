@@ -314,7 +314,7 @@ func TestGeminiGenerateWireProtocol(t *testing.T) {
 	}
 	// 并行工具结果合并进同一个 user turn（contents 只有 3 条，不是 4 条）。
 	if n := len(body.Get("contents").Array()); n != 3 {
-		t.Errorf("contents = %d 条, 期望 3（并行结果合并）", n)
+		t.Errorf("contents = %d 条，期望 3（并行结果合并）", n)
 	}
 	if got := body.Get("contents.2.parts.1.functionResponse.name").String(); got != "get_time" {
 		t.Errorf("parallel functionResponse.name = %q, 期望 get_time", got)
