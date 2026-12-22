@@ -198,7 +198,7 @@ func TestOllamaStreamWireProtocol(t *testing.T) {
 		t.Fatalf("doneMsg = %+v, 期望包含 1 个工具调用", doneMsg)
 	}
 	if call := doneMsg.ToolCalls[0]; call.ID != "call_1" || call.Name != "read_file" || string(call.Arguments) != `{"path":"main.go"}` {
-		t.Errorf("工具调用拼装错误: %+v", call)
+		t.Errorf("工具调用拼装错误：%+v", call)
 	}
 	if usage == nil || usage.InputTokens != 21 || usage.OutputTokens != 9 {
 		t.Errorf("usage = %+v, 期望 {21 9}", usage)
