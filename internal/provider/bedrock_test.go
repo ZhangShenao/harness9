@@ -96,7 +96,7 @@ func TestNewBedrockProviderEnv(t *testing.T) {
 				return
 			}
 			if err != nil {
-				t.Fatalf("NewBedrockProvider 意外报错: %v", err)
+				t.Fatalf("NewBedrockProvider 意外报错： %v", err)
 			}
 			if p.model != tt.wantModel {
 				t.Errorf("model = %q, 期望 %q", p.model, tt.wantModel)
@@ -128,11 +128,11 @@ func TestNewBedrockProviderFromProfile(t *testing.T) {
 
 	p, err := NewBedrockProvider("amazon.nova-lite-v1:0")
 	if err != nil {
-		t.Fatalf("NewBedrockProvider 意外报错: %v", err)
+		t.Fatalf("NewBedrockProvider 意外报错： %v", err)
 	}
 	if p.region != "ap-southeast-1" || p.creds.AccessKeyID != "PROFILE_AK" ||
 		p.creds.SecretAccessKey != "PROFILE_SK" || p.creds.SessionToken != "PROFILE_TOKEN" {
-		t.Fatalf("profile 未正确解析: region=%q creds=%+v", p.region, p.creds)
+		t.Fatalf("profile 未正确解析： region=%q creds=%+v", p.region, p.creds)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestNewFromEnvBedrock(t *testing.T) {
 	bedrockFixtureCreds(t)
 	p, err := NewFromEnv("")
 	if err != nil {
-		t.Fatalf("NewFromEnv 意外报错: %v", err)
+		t.Fatalf("NewFromEnv 意外报错： %v", err)
 	}
 	if _, ok := p.(*BedrockProvider); !ok {
 		t.Fatalf("返回类型 %T 不是 *BedrockProvider", p)
@@ -175,7 +175,7 @@ func TestConvertBedrockMessages(t *testing.T) {
 		t.Fatalf("messages = %d, 期望 3（user / assistant / 合并后的 user）", len(out))
 	}
 	if out[0].Role != "user" || out[0].Content[0].Text == nil || *out[0].Content[0].Text != "hello" {
-		t.Errorf("第一条消息不正确: %+v", out[0])
+		t.Errorf("第一条消息不正确： %+v", out[0])
 	}
 	if out[1].Role != "assistant" || len(out[1].Content) != 3 {
 		t.Fatalf("assistant 消息应包含文本 + 两个 toolUse: %+v", out[1])
@@ -185,10 +185,10 @@ func TestConvertBedrockMessages(t *testing.T) {
 	}
 	// 两个并行工具结果必须合并进同一条 user 消息，Converse 不接受连续同角色消息。
 	if out[2].Role != "user" || len(out[2].Content) != 2 {
-		t.Fatalf("工具结果应合并: %+v", out[2])
+		t.Fatalf("工具结果应合并： %+v", out[2])
 	}
 	if out[2].Content[0].ToolResult.Status != "success" || out[2].Content[1].ToolResult.Status != "error" {
-		t.Errorf("toolResult status 不正确: %+v", out[2].Content)
+		t.Errorf("toolResult status 不正确： %+v", out[2].Content)
 	}
 }
 
@@ -206,7 +206,7 @@ func TestConvertBedrockTools(t *testing.T) {
 	// 显式传入 nil 工具列表时不生成 toolConfig。
 	if body, err := (&BedrockProvider{maxTokens: 1}).buildRequest(nil, nil); err != nil ||
 		bytes.Contains(body, []byte(`"toolConfig"`)) {
-		t.Fatalf("nil 工具不应出现在请求体: %s %v", body, err)
+		t.Fatalf("nil 工具不应出现在请求体： %s %v", body, err)
 	}
 }
 
@@ -233,7 +233,7 @@ func TestSignAWSRequest(t *testing.T) {
 	}
 	auth := first.Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261222/us-east-1/bedrock/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=") {
-		t.Fatalf("Authorization 格式不正确: %s", auth)
+		t.Fatalf("Authorization 格式不正确： %s", auth)
 	}
 	if first.Header.Get("X-Amz-Date") != "20261222T080000Z" {
 		t.Errorf("X-Amz-Date = %s", first.Header.Get("X-Amz-Date"))
@@ -281,7 +281,7 @@ func TestBedrockGenerateWireProtocol(t *testing.T) {
 		{Role: schema.RoleUser, Content: "hi"},
 	}, []schema.ToolDefinition{{Name: "lookup", InputSchema: map[string]any{"type": "object"}}})
 	if err != nil {
-		t.Fatalf("Generate 失败: %v", err)
+		t.Fatalf("Generate 失败： %v", err)
 	}
 
 	if gotPath != "/model/anthropic.claude-sonnet-4-6-v1:0/converse" {
@@ -294,17 +294,17 @@ func TestBedrockGenerateWireProtocol(t *testing.T) {
 		t.Errorf("Accept = %q", gotAccept)
 	}
 	if gotBody["inferenceConfig"].(map[string]any)["maxTokens"].(float64) != 2048 {
-		t.Errorf("maxTokens 未透传: %v", gotBody["inferenceConfig"])
+		t.Errorf("maxTokens 未透传： %v", gotBody["inferenceConfig"])
 	}
 	// 小于 1024 的 thinking 预算会被提升到 1024。
 	if got := gotBody["additionalModelRequestFields"].(map[string]any)["thinking"].(map[string]any)["budget_tokens"].(float64); got != 1024 {
 		t.Errorf("thinking budget = %v, 期望 1024", got)
 	}
 	if gotBody["system"].([]any)[0].(map[string]any)["text"] != "sys" {
-		t.Errorf("system 转换不正确: %v", gotBody["system"])
+		t.Errorf("system 转换不正确： %v", gotBody["system"])
 	}
 	if gotBody["toolConfig"].(map[string]any)["tools"].([]any)[0].(map[string]any)["toolSpec"].(map[string]any)["name"] != "lookup" {
-		t.Errorf("toolConfig 不正确: %v", gotBody["toolConfig"])
+		t.Errorf("toolConfig 不正确： %v", gotBody["toolConfig"])
 	}
 
 	if msg.Content != "Checking" || len(msg.ToolCalls) != 1 {
