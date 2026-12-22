@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 func TestBashTool_Name(t *testing.T) {
@@ -181,11 +183,10 @@ func TestBashTool_Execute_BackgroundedProcessDoesNotHang(t *testing.T) {
 	})
 
 	// 确认后台进程没有被误杀——不能用"杀进程组"解决挂起，否则会杀掉任务明确要求
-	// "保持运行"的后台服务（如启动一个长驻服务器）。signal 0 只检查进程是否存在，
-	// 不会真的发信号。
+	// "保持运行"的后台服务（如启动一个长驻服务器）。Alive 要求进程仍在运行且不是僵尸。
 	time.Sleep(200 * time.Millisecond)
-	if err := syscall.Kill(pid, 0); err != nil {
-		t.Errorf("后台进程（PID %d）应仍在运行，不应被本次修复误杀: %v", pid, err)
+	if !proc.Alive(pid) {
+		t.Errorf("后台进程（PID %d）应仍在运行且不是僵尸，不应被本次修复误杀", pid)
 	}
 }
 
@@ -371,31 +372,12 @@ func waitUntilProcessGone(t *testing.T, pid int, label string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if processTerminated(pid) {
+		if proc.Terminated(pid) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Errorf("%s (PID %d) 在取消/超时后仍在运行", label, pid)
-}
-
-// processTerminated 把已退出但尚未被 PID 1 回收的僵尸进程视为已终止。
-// syscall.Kill(pid, 0) 对僵尸进程仍返回成功，在不回收孤儿的容器里会误判。
-func processTerminated(pid int) bool {
-	if err := syscall.Kill(pid, 0); err != nil {
-		return true
-	}
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return false
-	}
-	stat := string(data)
-	end := strings.LastIndex(stat, ")")
-	if end < 0 || end+2 >= len(stat) {
-		return false
-	}
-	fields := strings.Fields(stat[end+2:])
-	return len(fields) > 0 && fields[0] == "Z"
 }
 
 // mockEnv 是 sandbox.Environment 的测试 mock，记录所有 RunBash 调用。

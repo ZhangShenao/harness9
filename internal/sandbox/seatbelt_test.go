@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
 // 本文件是 SeatbeltEnvironment 的真实沙箱冒烟测试（依赖 macOS sandbox-exec）。
@@ -236,8 +238,8 @@ func TestSeatbeltEnvironment_RunBash_BackgroundedProcessDoesNotHang(t *testing.T
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 	})
 	time.Sleep(200 * time.Millisecond)
-	if err := syscall.Kill(pid, 0); err != nil {
-		t.Errorf("后台进程（PID %d）应仍在运行: %v", pid, err)
+	if !proc.Alive(pid) {
+		t.Errorf("后台进程（PID %d）应仍在运行且不是僵尸", pid)
 	}
 }
 
@@ -262,29 +264,10 @@ func waitUntilSeatbeltProcessGone(t *testing.T, pid int, label string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if seatbeltProcessTerminated(pid) {
+		if proc.Terminated(pid) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Errorf("%s (PID %d) 在取消/超时后仍在运行", label, pid)
-}
-
-// seatbeltProcessTerminated 把僵尸进程视为已终止。macOS 通常没有 /proc，
-// 此时回退到 kill(pid, 0)；Linux 容器里再读 /proc/<pid>/stat 识别状态 Z。
-func seatbeltProcessTerminated(pid int) bool {
-	if err := syscall.Kill(pid, 0); err != nil {
-		return true
-	}
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return false
-	}
-	stat := string(data)
-	end := strings.LastIndex(stat, ")")
-	if end < 0 || end+2 >= len(stat) {
-		return false
-	}
-	fields := strings.Fields(stat[end+2:])
-	return len(fields) > 0 && fields[0] == "Z"
 }
