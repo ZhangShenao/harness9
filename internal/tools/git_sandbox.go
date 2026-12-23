@@ -70,14 +70,14 @@ func sandboxGit(ctx context.Context, env sandbox.Environment, workDir string, ar
 }
 
 // gitShellScript 生成在沙箱内执行 git 的 bash 脚本：剔除仓库定位变量、设置 gitEnvOverrides，
-// 每个参数单引号转义；stdout 直接输出，stderr 经命令替换捕获后与退出码一起附在标记之后。
+// 以 command 跳过同名 shell 函数，每个参数单引号转义；stdout 直接输出，stderr 经命令替换捕获后与退出码一起附在标记之后。
 func gitShellScript(marker string, args []string) (string, error) {
 	var cmd strings.Builder
 	for _, kv := range gitEnvOverrides {
 		name, value, _ := strings.Cut(kv, "=")
 		cmd.WriteString(name + "=" + shellQuote(value) + " ")
 	}
-	cmd.WriteString("git")
+	cmd.WriteString("command git")
 	for _, arg := range args {
 		if strings.ContainsRune(arg, 0) {
 			return "", fmt.Errorf("git 执行失败：参数含 NUL 字符")

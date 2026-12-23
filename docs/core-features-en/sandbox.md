@@ -85,7 +85,7 @@ LLM issues ToolCall "bash"
 
 File tools (read_file / write_file / edit_file) share the workDir via bind mount, operating directly on the host side, consistent with the in-container view.
 
-git_status / git_diff also run git inside the sandbox through `env.RunBash()`, with the same arguments as on the host. If the sandbox has no git (the default `ubuntu:22.04` image does not include it), they return an error and do not fall back to the host.
+git_status / git_diff also run git inside the sandbox through `env.RunBash()`, with the same arguments as on the host. If the sandbox has no git (the default `ubuntu:22.04` image does not include it), they return an error and do not fall back to the host. On a Linux host the container user (root) does not own the bind-mounted repository, so the image's system git config must trust the workspace (`safe.directory`); the container sees only workDir, so a repository whose git directory is outside workDir (a subdirectory workspace, a linked worktree, a submodule) is not found.
 
 ### Container Lifecycle
 

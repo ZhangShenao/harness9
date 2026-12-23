@@ -202,6 +202,9 @@ func TestGitTools_Execute(t *testing.T) {
 				t.Setenv("GIT_WORK_TREE", other)
 			},
 			want: []string{"## main\n"}, notWant: []string{"elsewhere.txt"}},
+		{name: "status ignores a git shell function in the sandbox environment", tool: newGitStatus, args: `{}`,
+			setup: func(t *testing.T, _ string) { t.Setenv("BASH_FUNC_git%%", "() { echo hijacked; }") },
+			want:  []string{"## main\n"}, notWant: []string{"hijacked"}},
 		{name: "status in a linked worktree outside the repository", tool: newGitStatus, args: `{}`,
 			work: func(t *testing.T, dir string) string {
 				wt := filepath.Join(t.TempDir(), "wt")
@@ -456,6 +459,19 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitDiff, `{"staged":true}`, "+Subproject commit"},
 				{newGitDiff, `{}`, "无改动。"},
 				{newGitStatus, `{}`, "M  inner"},
+			}},
+		{name: "filter driver name with shell metacharacters",
+			setup: func(t *testing.T, dir, markers string) {
+				touch := func(name string) string { return "touch${IFS}" + filepath.Join(markers, name) }
+				driver := "q'$(" + touch("q1") + ")'`" + touch("q2") + "`;" + touch("q3") + ";\""
+				gitTestCmd(t, dir, "config", "filter."+driver+".clean", touchCmd(markers, "hostile-name-filter")+"; cat")
+				writeTestFile(t, dir, ".gitattributes", "* filter="+driver+"\n")
+				writeTestFile(t, dir, "a.txt", "changed\n")
+			},
+			runs: []run{
+				{newGitStatus, `{}`, " M a.txt"},
+				{newGitDiff, `{}`, "+changed"},
+				{newGitDiff, `{"path":"a.txt"}`, "+changed"},
 			}},
 		{name: "partial-clone lazy fetch through a repository-allowed ext:: remote",
 			setup: func(t *testing.T, dir, markers string) {
