@@ -611,16 +611,13 @@ func TestServiceSaveSettingsPreservesRecents(t *testing.T) {
 	}
 }
 
-// TestSessionRegistersGitToolsOnlyWithoutSandbox git 工具在宿主机读取沙箱可写的 .git，启用沙箱时不得注册。
-func TestSessionRegistersGitToolsOnlyWithoutSandbox(t *testing.T) {
-	for _, tc := range []struct {
-		backend string
-		want    bool
-	}{{"off", true}, {"seatbelt", false}} {
-		t.Run(tc.backend, func(t *testing.T) {
+// TestSessionGitToolsFollowSandbox git 工具在任何沙箱后端下都注册；启用沙箱时 git 经沙箱环境执行。
+func TestSessionGitToolsFollowSandbox(t *testing.T) {
+	for _, backend := range []string{"off", "seatbelt"} {
+		t.Run(backend, func(t *testing.T) {
 			svc := newTestServiceWithFactory(t, func(string) (provider.LLMProvider, int, error) {
 				return providertest.NewMock(), 128000, nil
-			}, func(c *Config) { c.SandboxBackend = tc.backend })
+			}, func(c *Config) { c.SandboxBackend = backend })
 			if _, err := svc.NewSession(); err != nil {
 				t.Fatalf("NewSession: %v", err)
 			}
@@ -628,8 +625,15 @@ func TestSessionRegistersGitToolsOnlyWithoutSandbox(t *testing.T) {
 			for _, def := range svc.stack.registry.GetAvailableTools() {
 				names[def.Name] = true
 			}
-			if names["git_status"] != tc.want || names["git_diff"] != tc.want {
-				t.Errorf("sandbox %q: git_status=%v git_diff=%v, want %v", tc.backend, names["git_status"], names["git_diff"], tc.want)
+			if !names["git_status"] || !names["git_diff"] {
+				t.Errorf("sandbox %q: git_status=%v git_diff=%v, want both registered", backend, names["git_status"], names["git_diff"])
+			}
+			// 没有 sandbox-exec 的平台上，经 Seatbelt 执行的 git 只会在沙箱这一层失败，不会在宿主机运行。
+			if _, err := exec.LookPath("sandbox-exec"); backend == "seatbelt" && err != nil {
+				res := svc.stack.registry.Execute(context.Background(), schema.ToolCall{ID: "1", Name: "git_status", Arguments: json.RawMessage(`{}`)})
+				if !res.IsError || !strings.Contains(res.Output, "沙箱内执行 git 失败") {
+					t.Errorf("git_status under seatbelt should run through the sandbox, got %+v", res)
+				}
 			}
 		})
 	}

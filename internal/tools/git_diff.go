@@ -15,17 +15,31 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
 // GitDiffTool 实现 BaseTool 接口，只读查看 workDir 的 git 差异。
 type GitDiffTool struct {
 	workDir string
+	env     sandbox.Environment // nil = 宿主机执行；非 nil = 在沙箱内执行 git
+}
+
+// GitDiffOption 是 GitDiffTool 的功能选项函数。
+type GitDiffOption func(*GitDiffTool)
+
+// GitDiffWithEnvironment 注入执行环境，git 将在沙箱内执行；env 为 nil 时在宿主机执行。
+func GitDiffWithEnvironment(env sandbox.Environment) GitDiffOption {
+	return func(t *GitDiffTool) { t.env = env }
 }
 
 // NewGitDiffTool 创建绑定到指定工作区的 git 差异查询工具。
-func NewGitDiffTool(workDir string) *GitDiffTool {
-	return &GitDiffTool{workDir: filepath.Clean(workDir)}
+func NewGitDiffTool(workDir string, opts ...GitDiffOption) *GitDiffTool {
+	t := &GitDiffTool{workDir: filepath.Clean(workDir)}
+	for _, opt := range opts {
+		opt(t)
+	}
+	return t
 }
 
 // Name 返回工具标识符 "git_diff"。
@@ -81,7 +95,7 @@ func (t *GitDiffTool) Execute(ctx context.Context, args json.RawMessage) (string
 	if input.Staged {
 		gitArgs = []string{"diff", "--cached"}
 	}
-	return runGit(ctx, t.workDir, append(gitArgs,
+	return runGit(ctx, newGitRunner(t.env, t.workDir), t.workDir, append(gitArgs,
 		"--no-ext-diff", "--no-textconv", "--no-color", "--submodule=short", "--ignore-submodules=dirty",
 		"--relative", "--", pathspec)...)
 }

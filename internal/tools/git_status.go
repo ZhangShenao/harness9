@@ -13,8 +13,8 @@
 // git 实际读取的仓库由 .git 文件、core.worktree 与 GIT_DIR 等环境变量决定，
 // 因此 runGit 会剔除继承的仓库定位环境变量，并拒绝 .git 文件或 core.worktree 指向其他仓库等常见情形；
 // 这不是完整边界（workDir 内的 .git 仍可借 commondir、符号链接等读取其他仓库）。
-// 过滤器列表与实际命令分两次读取配置，无法与并发改写 .git/config 的进程原子化，
-// 故启用沙箱时不注册这两个工具（见 internal/appservice/assembly.go）。
+// 过滤器列表与实际命令分两次读取配置，无法与并发改写 .git/config 的进程原子化；
+// 注入 sandbox.Environment 时 git 在沙箱内执行（见 git_sandbox.go），竞态的后果不超出沙箱。
 package tools
 
 import (
@@ -29,6 +29,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
@@ -40,14 +41,30 @@ var gitLocalEnvVars = []string{
 	"GIT_SHALLOW_FILE", "GIT_COMMON_DIR",
 }
 
+// gitEnvOverrides 追加到 git 的环境：禁止一切传输协议与 partial clone 的按需拉取。
+var gitEnvOverrides = []string{"GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1"}
+
 // GitStatusTool 实现 BaseTool 接口，只读查询 workDir 的 git 状态。
 type GitStatusTool struct {
 	workDir string
+	env     sandbox.Environment // nil = 宿主机执行；非 nil = 在沙箱内执行 git
+}
+
+// GitStatusOption 是 GitStatusTool 的功能选项函数。
+type GitStatusOption func(*GitStatusTool)
+
+// GitStatusWithEnvironment 注入执行环境，git 将在沙箱内执行；env 为 nil 时在宿主机执行。
+func GitStatusWithEnvironment(env sandbox.Environment) GitStatusOption {
+	return func(t *GitStatusTool) { t.env = env }
 }
 
 // NewGitStatusTool 创建绑定到指定工作区的 git 状态查询工具。
-func NewGitStatusTool(workDir string) *GitStatusTool {
-	return &GitStatusTool{workDir: filepath.Clean(workDir)}
+func NewGitStatusTool(workDir string, opts ...GitStatusOption) *GitStatusTool {
+	t := &GitStatusTool{workDir: filepath.Clean(workDir)}
+	for _, opt := range opts {
+		opt(t)
+	}
+	return t
 }
 
 // Name 返回工具标识符 "git_status"。
@@ -70,22 +87,22 @@ func (t *GitStatusTool) Definition() schema.ToolDefinition {
 
 // Execute 执行 git status，仅列出 workDir 范围内的变更。
 func (t *GitStatusTool) Execute(ctx context.Context, _ json.RawMessage) (string, error) {
-	return runGit(ctx, t.workDir, "status", "--porcelain=v1", "--branch", "--ignore-submodules=dirty", "--", ".")
+	return runGit(ctx, newGitRunner(t.env, t.workDir), t.workDir, "status", "--porcelain=v1", "--branch", "--ignore-submodules=dirty", "--", ".")
 }
 
-// runGit 在 workDir 下以只读加固参数执行 git 子命令，返回截断后的 stdout。
-func runGit(ctx context.Context, workDir string, args ...string) (string, error) {
-	if err := checkGitRepoInScope(ctx, workDir); err != nil {
+// runGit 经 run 在 workDir 下以只读加固参数执行 git 子命令，返回截断后的 stdout。
+func runGit(ctx context.Context, run gitRunner, workDir string, args ...string) (string, error) {
+	if err := checkGitRepoInScope(ctx, run, workDir); err != nil {
 		return "", err
 	}
-	filterOverrides, err := gitFilterOverrides(ctx, workDir)
+	filterOverrides, err := gitFilterOverrides(ctx, run, workDir)
 	if err != nil {
 		return "", err
 	}
 	full := append([]string{
 		"-C", workDir, "--no-pager", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=",
 	}, filterOverrides...)
-	out, err := execGit(ctx, append(full, args...)...)
+	out, err := run(ctx, append(full, args...)...)
 	if err != nil {
 		return "", err
 	}
@@ -98,8 +115,8 @@ func runGit(ctx context.Context, workDir string, args ...string) (string, error)
 // checkGitRepoInScope 要求 git 的工作区根目录是 workDir 或其上级，且仓库目录是
 // <工作区根>/.git、上级仓库 .git/modules 下的目录（子模块），或指回本工作区的 linked worktree。
 // 由此拒绝指向其他仓库的 .git 文件与指向其他目录的 core.worktree。
-func checkGitRepoInScope(ctx context.Context, workDir string) error {
-	out, err := execGit(ctx, "-C", workDir, "rev-parse", "--show-toplevel", "--absolute-git-dir")
+func checkGitRepoInScope(ctx context.Context, run gitRunner, workDir string) error {
+	out, err := run(ctx, "-C", workDir, "rev-parse", "--show-toplevel", "--absolute-git-dir")
 	if err != nil {
 		return err
 	}
@@ -142,9 +159,9 @@ func pathWithin(parent, path string) bool {
 
 // gitFilterOverrides 列出所有已配置的 filter 驱动，返回把其 clean/process 置空的 -c 参数，
 // 使 status/diff 计算工作区文件哈希时不运行任何过滤器程序。
-func gitFilterOverrides(ctx context.Context, workDir string) ([]string, error) {
-	out, err := execGit(ctx, "-C", workDir, "config", "--null", "--name-only", "--get-regexp", `^filter\.`)
-	var exitErr *exec.ExitError
+func gitFilterOverrides(ctx context.Context, run gitRunner, workDir string) ([]string, error) {
+	out, err := run(ctx, "-C", workDir, "config", "--null", "--name-only", "--get-regexp", `^filter\.`)
+	var exitErr interface{ ExitCode() int }
 	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
 		return nil, nil
 	}
@@ -190,5 +207,5 @@ func gitEnv() []string {
 		name, _, _ := strings.Cut(kv, "=")
 		return slices.Contains(gitLocalEnvVars, name)
 	})
-	return append(env, "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1")
+	return append(env, gitEnvOverrides...)
 }
