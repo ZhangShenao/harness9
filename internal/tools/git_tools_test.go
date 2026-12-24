@@ -205,6 +205,12 @@ func TestGitTools_Execute(t *testing.T) {
 		{name: "status ignores a git shell function in the sandbox environment", tool: newGitStatus, args: `{}`,
 			setup: func(t *testing.T, _ string) { t.Setenv("BASH_FUNC_git%%", "() { echo hijacked; }") },
 			want:  []string{"## main\n"}, notWant: []string{"hijacked"}},
+		{name: "status ignores git and command shell functions in the sandbox environment", tool: newGitStatus, args: `{}`,
+			setup: func(t *testing.T, _ string) {
+				t.Setenv("BASH_FUNC_git%%", "() { echo hijacked; }")
+				t.Setenv("BASH_FUNC_command%%", "() { echo hijacked; }")
+			},
+			want: []string{"## main\n"}, notWant: []string{"hijacked"}},
 		{name: "status in a linked worktree outside the repository", tool: newGitStatus, args: `{}`,
 			work: func(t *testing.T, dir string) string {
 				wt := filepath.Join(t.TempDir(), "wt")
@@ -667,7 +673,7 @@ func TestGitTools_SandboxFailures(t *testing.T) {
 			env: func(t *testing.T) sandbox.Environment { return &localSandbox{path: t.TempDir()} }},
 		{name: "sandbox command fails", wantErr: "container abc is not running",
 			env: func(*testing.T) sandbox.Environment {
-				return &mockEnv{runOut: "执行报错: exit status 1\n输出:\nError response from daemon: container abc is not running"}
+				return &mockEnv{runOut: fmt.Sprintf("执行报错: %v\n输出:\n%s", "exit status 1", "Error response from daemon: container abc is not running")}
 			}},
 		{name: "sandbox returns an error", wantErr: "docker unavailable",
 			env: func(*testing.T) sandbox.Environment { return &mockEnv{runErr: errors.New("docker unavailable")} }},
