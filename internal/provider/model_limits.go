@@ -53,6 +53,8 @@ var knownModels = map[string]ModelLimits{
 	// Gemini
 	"gemini-2.0-flash": {ContextTokens: 1_048_576, OutputTokens: 8_192},
 	"gemini-2.5-pro":   {ContextTokens: 1_048_576, OutputTokens: 65_536},
+	"gemini-2.5-flash": {ContextTokens: 1_048_576, OutputTokens: 65_536},
+	"gemini-3-pro":     {ContextTokens: 1_048_576, OutputTokens: 65_536},
 	// Moonshot Kimi（OpenRouter 元数据，2026-09 实测：context 1M / max_completion 943K，
 	// OutputTokens 取保守值 64K——单次响应远用不到 OpenRouter 上限）
 	"kimi-k3": {ContextTokens: 1_048_576, OutputTokens: 65_536},

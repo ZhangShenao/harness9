@@ -58,6 +58,8 @@ func DefaultModelFromEnv() string {
 			return DefaultOllamaModel
 		case "bedrock":
 			return DefaultBedrockModel
+		case "gemini":
+			return DefaultGeminiModel
 		}
 	}
 	return "openai/gpt-4o-mini"

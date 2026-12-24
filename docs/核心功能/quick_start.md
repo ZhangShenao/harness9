@@ -205,6 +205,18 @@ export LLM_MODEL=us.anthropic.claude-sonnet-4-6-v1:0
 
 默认接口地址为 `https://bedrock-runtime.<region>.amazonaws.com`，仅在 VPC 端点或代理场景下用 `BEDROCK_BASE_URL` 覆盖。适配器直接用 HTTP 调用 Converse（`/converse`）与 ConverseStream（`/converse-stream`）并自行完成 SigV4 签名，因此不引入 AWS SDK 依赖。模型 ID 与区域、账户相关：可用 `aws bedrock list-foundation-models` 查看，或直接使用 Bedrock 控制台中显示的 inference profile ID。
 
+### 使用 Google Gemini
+
+Gemini 适配器直连 Google 原生 `generateContent` REST 协议，而不是 OpenAI 兼容层：工具结果映射为 `functionResponse` part，`thought` part 转为推理增量。密钥可在 [Google AI Studio](https://aistudio.google.com/apikey) 获取：
+
+```bash
+export LLM_PROVIDER=gemini
+export GEMINI_API_KEY="<your-gemini-key>"
+export LLM_MODEL=gemini-2.5-flash
+```
+
+仅配置 `GEMINI_API_KEY` 时，harness9 自动选择 Gemini，默认模型为 `gemini-2.5-flash`。如果还有其他密钥，请显式设置 `LLM_PROVIDER=gemini`。默认接口地址为 `https://generativelanguage.googleapis.com/v1beta`；仅在可信代理场景覆盖 `GEMINI_BASE_URL`。
+
 ### Anthropic Messages API
 
 在 Go 中把创建模型服务的那一行改为 `p, err := harness9.NewAnthropicProvider("claude-sonnet-4-6", 4096)`。该适配器需要同时设置下面两个变量。SDK 的 `NewProviderFromEnv` 与独立服务端只选择兼容 OpenAI 的接口。

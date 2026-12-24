@@ -58,6 +58,15 @@ func TestGetModelLimits_GeminiLargeContext(t *testing.T) {
 	}
 }
 
+func TestGetModelLimits_GeminiFlash(t *testing.T) {
+	for _, name := range []string{"gemini-2.5-flash", "google/gemini-2.5-flash"} {
+		limits := provider.GetModelLimits(name)
+		if limits.ContextTokens != 1_048_576 || limits.OutputTokens != 65_536 {
+			t.Fatalf("GetModelLimits(%q) = %+v, want {1048576 65536}", name, limits)
+		}
+	}
+}
+
 func TestGetModelLimits_KimiK3(t *testing.T) {
 	limits := provider.GetModelLimits("moonshotai/kimi-k3")
 	if limits.ContextTokens != 1_048_576 {
