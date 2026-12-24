@@ -377,3 +377,30 @@ func TestRun_ChildPlanIsolation(t *testing.T) {
 		t.Errorf("父 PlanStore 必须不受子代理影响，got %+v", items)
 	}
 }
+
+// recordingEnv 是只记录 RunBash 调用次数的 sandbox.Environment。
+type recordingEnv struct{ calls int }
+
+func (e *recordingEnv) RunBash(context.Context, string, string) (string, error) {
+	e.calls++
+	return "", nil
+}
+func (e *recordingEnv) ReadFile(context.Context, string) ([]byte, error) { return nil, nil }
+func (e *recordingEnv) WriteFile(context.Context, string, []byte) error  { return nil }
+func (e *recordingEnv) ID() string                                       { return "recording" }
+func (e *recordingEnv) Close(context.Context) error                      { return nil }
+
+// TestWrapToolsWithSandboxRoutesGitTools Docker 子代理的 git_status/git_diff 必须改为在子代理容器内执行。
+func TestWrapToolsWithSandboxRoutesGitTools(t *testing.T) {
+	workDir := t.TempDir()
+	env := &recordingEnv{}
+	wrapped := wrapToolsWithSandbox([]tools.BaseTool{tools.NewGitStatusTool(workDir), tools.NewGitDiffTool(workDir)}, env, workDir)
+	for _, tool := range wrapped {
+		if _, err := tool.Execute(context.Background(), json.RawMessage(`{}`)); err == nil {
+			t.Errorf("%s: want an error from the recording environment", tool.Name())
+		}
+	}
+	if env.calls != len(wrapped) {
+		t.Errorf("RunBash calls = %d, want %d (one per wrapped git tool)", env.calls, len(wrapped))
+	}
+}

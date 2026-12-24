@@ -85,6 +85,8 @@ LLM 发起 ToolCall "bash"
 
 文件工具（read_file / write_file / edit_file）通过 bind mount 共享 workDir，在宿主机侧直接操作，与容器内视图一致。
 
+git_status / git_diff 同样经 `env.RunBash()` 在沙箱内执行 git，参数与宿主机路径相同；沙箱内没有 git（默认镜像 `ubuntu:22.04` 未预装）时返回错误，不回退到宿主机。在 Linux 宿主机上，容器用户（root）并不拥有 bind mount 进来的仓库，因此镜像的系统级 git 配置须信任该工作区（`safe.directory`）；容器只能看到 workDir，git 目录位于 workDir 之外的仓库（工作区是仓库子目录、linked worktree 或子模块）无法被找到。
+
 ### Container 生命周期
 
 ```

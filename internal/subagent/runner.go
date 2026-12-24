@@ -295,6 +295,10 @@ func wrapToolsWithSandbox(ts []tools.BaseTool, env sandbox.Environment, workDir 
 			result[i] = tools.NewWriteFileTool(workDir, tools.WriteFileWithEnvironment(env))
 		case "edit_file":
 			result[i] = tools.NewEditFileTool(workDir, tools.EditFileWithEnvironment(env))
+		case "git_status":
+			result[i] = tools.NewGitStatusTool(workDir, tools.GitStatusWithEnvironment(env))
+		case "git_diff":
+			result[i] = tools.NewGitDiffTool(workDir, tools.GitDiffWithEnvironment(env))
 		default:
 			result[i] = t
 		}

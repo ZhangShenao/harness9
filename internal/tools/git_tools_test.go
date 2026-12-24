@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -11,11 +12,61 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 )
 
-func newGitStatus(workDir string) BaseTool { return NewGitStatusTool(workDir) }
+func newGitStatus(workDir string, env sandbox.Environment) BaseTool {
+	return NewGitStatusTool(workDir, GitStatusWithEnvironment(env))
+}
 
-func newGitDiff(workDir string) BaseTool { return NewGitDiffTool(workDir) }
+func newGitDiff(workDir string, env sandbox.Environment) BaseTool {
+	return NewGitDiffTool(workDir, GitDiffWithEnvironment(env))
+}
+
+// localSandbox 是测试用沙箱环境：与 LocalEnvironment.RunBash 一样在本机以 bash 执行命令，
+// 但以绝对路径启动 bash，并记录调用次数；path 非空时作为沙箱内的 PATH。
+type localSandbox struct {
+	path  string
+	calls int
+}
+
+func (e *localSandbox) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	e.calls++
+	c := exec.CommandContext(ctx, "/bin/bash", "-c", cmd)
+	c.Dir = workDir
+	c.Env = os.Environ()
+	if e.path != "" {
+		c.Env = append(c.Env, "PATH="+e.path)
+	}
+	out, err := c.CombinedOutput()
+	if err != nil {
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", err, out), nil
+	}
+	return string(out), nil
+}
+func (e *localSandbox) ReadFile(_ context.Context, _ string) ([]byte, error)  { return nil, nil }
+func (e *localSandbox) WriteFile(_ context.Context, _ string, _ []byte) error { return nil }
+func (e *localSandbox) ID() string                                            { return "local-sandbox" }
+func (e *localSandbox) Close(_ context.Context) error                         { return nil }
+
+// gitToolModes 让同一组用例分别在宿主机与测试沙箱中执行。
+var gitToolModes = []string{"host", "sandbox"}
+
+func gitTestEnv(mode string) sandbox.Environment {
+	if mode == "sandbox" {
+		return &localSandbox{}
+	}
+	return nil
+}
+
+// checkRanInSandbox 断言 sandbox 模式下的 git 调用确实经过了沙箱环境。
+func checkRanInSandbox(t *testing.T, env sandbox.Environment) {
+	t.Helper()
+	if sb, ok := env.(*localSandbox); ok && sb.calls == 0 {
+		t.Error("sandbox mode did not run git through the sandbox environment")
+	}
+}
 
 func gitTestCmd(t *testing.T, dir string, args ...string) {
 	t.Helper()
@@ -112,7 +163,7 @@ func modifyAB(t *testing.T, dir string) {
 }
 
 func TestGitTools_Definition(t *testing.T) {
-	for name, tool := range map[string]BaseTool{"git_status": newGitStatus("/tmp"), "git_diff": newGitDiff("/tmp")} {
+	for name, tool := range map[string]BaseTool{"git_status": newGitStatus("/tmp", nil), "git_diff": newGitDiff("/tmp", nil)} {
 		def := tool.Definition()
 		if tool.Name() != name || def.Name != name || def.Description == "" || def.InputSchema == nil {
 			t.Errorf("%s: unexpected definition %+v", name, def)
@@ -124,7 +175,7 @@ func TestGitTools_Execute(t *testing.T) {
 	inSub := func(_ *testing.T, dir string) string { return filepath.Join(dir, "sub") }
 	tests := []struct {
 		name    string
-		tool    func(string) BaseTool
+		tool    func(string, sandbox.Environment) BaseTool
 		setup   func(t *testing.T, dir string)
 		work    func(t *testing.T, dir string) string
 		args    string
@@ -151,6 +202,15 @@ func TestGitTools_Execute(t *testing.T) {
 				t.Setenv("GIT_WORK_TREE", other)
 			},
 			want: []string{"## main\n"}, notWant: []string{"elsewhere.txt"}},
+		{name: "status ignores a git shell function in the sandbox environment", tool: newGitStatus, args: `{}`,
+			setup: func(t *testing.T, _ string) { t.Setenv("BASH_FUNC_git%%", "() { echo hijacked; }") },
+			want:  []string{"## main\n"}, notWant: []string{"hijacked"}},
+		{name: "status ignores git and command shell functions in the sandbox environment", tool: newGitStatus, args: `{}`,
+			setup: func(t *testing.T, _ string) {
+				t.Setenv("BASH_FUNC_git%%", "() { echo hijacked; }")
+				t.Setenv("BASH_FUNC_command%%", "() { echo hijacked; }")
+			},
+			want: []string{"## main\n"}, notWant: []string{"hijacked"}},
 		{name: "status in a linked worktree outside the repository", tool: newGitStatus, args: `{}`,
 			work: func(t *testing.T, dir string) string {
 				wt := filepath.Join(t.TempDir(), "wt")
@@ -205,33 +265,37 @@ func TestGitTools_Execute(t *testing.T) {
 			want: []string{"...[输出过长", "diff --git a/big.txt b/big.txt"}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := newGitTestRepo(t)
-			if tt.setup != nil {
-				tt.setup(t, dir)
-			}
-			workDir := dir
-			if tt.work != nil {
-				workDir = tt.work(t, dir)
-			}
-			out, err := runGitToolKeepsState(t, dir, tt.tool(workDir), tt.args)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if len(out) > maxOutputLen+200 {
-				t.Errorf("output not bounded: %d bytes", len(out))
-			}
-			for _, w := range tt.want {
-				if !strings.Contains(out, w) {
-					t.Errorf("output missing %q:\n%s", w, out)
+		for _, mode := range gitToolModes {
+			t.Run(mode+"/"+tt.name, func(t *testing.T) {
+				dir := newGitTestRepo(t)
+				if tt.setup != nil {
+					tt.setup(t, dir)
 				}
-			}
-			for _, nw := range tt.notWant {
-				if strings.Contains(out, nw) {
-					t.Errorf("output should not contain %q:\n%s", nw, out)
+				workDir := dir
+				if tt.work != nil {
+					workDir = tt.work(t, dir)
 				}
-			}
-		})
+				env := gitTestEnv(mode)
+				out, err := runGitToolKeepsState(t, dir, tt.tool(workDir, env), tt.args)
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				checkRanInSandbox(t, env)
+				if len(out) > maxOutputLen+200 {
+					t.Errorf("output not bounded: %d bytes", len(out))
+				}
+				for _, w := range tt.want {
+					if !strings.Contains(out, w) {
+						t.Errorf("output missing %q:\n%s", w, out)
+					}
+				}
+				for _, nw := range tt.notWant {
+					if strings.Contains(out, nw) {
+						t.Errorf("output should not contain %q:\n%s", nw, out)
+					}
+				}
+			})
+		}
 	}
 }
 
@@ -245,7 +309,7 @@ func TestGitTools_Errors(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		tool    func(string) BaseTool
+		tool    func(string, sandbox.Environment) BaseTool
 		notRepo bool
 		sub     string
 		setup   func(t *testing.T, dir string)
@@ -256,6 +320,7 @@ func TestGitTools_Errors(t *testing.T) {
 		{name: "parent directory", tool: newGitDiff, args: `{"path":".."}`, wantErr: "超出工作区"},
 		{name: "absolute path outside", tool: newGitDiff, args: string(absOutside), wantErr: "超出工作区"},
 		{name: "invalid arguments", tool: newGitDiff, args: `{"path":1}`, wantErr: "参数解析失败"},
+		{name: "path containing NUL", tool: newGitDiff, args: `{"path":"a\u0000b"}`, wantErr: "git 执行失败"},
 		{name: "status not a repo", tool: newGitStatus, notRepo: true, args: `{}`, wantErr: "git 执行失败"},
 		{name: "diff not a repo", tool: newGitDiff, notRepo: true, args: `{}`, wantErr: "git 执行失败"},
 		{name: "git missing", tool: newGitStatus, args: `{}`, wantErr: "未找到 git",
@@ -297,23 +362,26 @@ func TestGitTools_Errors(t *testing.T) {
 			}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := newGitTestRepo(t)
-			if tt.notRepo {
-				dir = t.TempDir()
-				t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
-			}
-			if tt.setup != nil {
-				tt.setup(t, dir)
-			}
-			out, err := tt.tool(filepath.Join(dir, tt.sub)).Execute(context.Background(), json.RawMessage(tt.args))
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("want error containing %q, got out=%q err=%v", tt.wantErr, out, err)
-			}
-			if strings.Contains(out+err.Error(), "TOPSECRET") {
-				t.Errorf("leaked content outside workDir: %v", err)
-			}
-		})
+		for _, mode := range gitToolModes {
+			t.Run(mode+"/"+tt.name, func(t *testing.T) {
+				dir := newGitTestRepo(t)
+				if tt.notRepo {
+					dir = t.TempDir()
+					t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+				}
+				if tt.setup != nil {
+					tt.setup(t, dir)
+				}
+				tool := tt.tool(filepath.Join(dir, tt.sub), gitTestEnv(mode))
+				out, err := tool.Execute(context.Background(), json.RawMessage(tt.args))
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("want error containing %q, got out=%q err=%v", tt.wantErr, out, err)
+				}
+				if strings.Contains(out+err.Error(), "TOPSECRET") {
+					t.Errorf("leaked content outside workDir: %v", err)
+				}
+			})
+		}
 	}
 }
 
@@ -338,7 +406,7 @@ func commitNestedRepo(t *testing.T, dir, content string) {
 // 每个程序一旦执行，就会在 markers 目录留下同名文件。
 func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 	type run struct {
-		tool func(string) BaseTool
+		tool func(string, sandbox.Environment) BaseTool
 		args string
 		want string
 	}
@@ -346,7 +414,7 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 		name  string
 		setup func(t *testing.T, dir, markers string)
 		runs  []run
-		extra func(t *testing.T, dir string)
+		extra func(t *testing.T, dir string, git gitRunner)
 	}{
 		{name: "fsmonitor, filters, diff drivers, pager, hook and nested-repository filter",
 			setup: func(t *testing.T, dir, markers string) {
@@ -398,6 +466,19 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitDiff, `{}`, "无改动。"},
 				{newGitStatus, `{}`, "M  inner"},
 			}},
+		{name: "filter driver name with shell metacharacters",
+			setup: func(t *testing.T, dir, markers string) {
+				touch := func(name string) string { return "touch${IFS}" + filepath.Join(markers, name) }
+				driver := "q'$(" + touch("q1") + ")'`" + touch("q2") + "`;" + touch("q3") + ";\""
+				gitTestCmd(t, dir, "config", "filter."+driver+".clean", touchCmd(markers, "hostile-name-filter")+"; cat")
+				writeTestFile(t, dir, ".gitattributes", "* filter="+driver+"\n")
+				writeTestFile(t, dir, "a.txt", "changed\n")
+			},
+			runs: []run{
+				{newGitStatus, `{}`, " M a.txt"},
+				{newGitDiff, `{}`, "+changed"},
+				{newGitDiff, `{"path":"a.txt"}`, "+changed"},
+			}},
 		{name: "partial-clone lazy fetch through a repository-allowed ext:: remote",
 			setup: func(t *testing.T, dir, markers string) {
 				blob, err := execGit(context.Background(), "-C", dir, "rev-parse", ":a.txt")
@@ -424,35 +505,187 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitDiff, `{}`, ""},
 				{newGitDiff, `{"staged":true}`, "无改动。"},
 			},
-			// GIT_NO_LAZY_FETCH 生效的 git 不会走到传输层，这里直接经 execGit 验证传输仍被拒绝。
-			extra: func(t *testing.T, dir string) {
-				if _, err := execGit(context.Background(), "-C", dir, "ls-remote", "origin"); err == nil {
+			// GIT_NO_LAZY_FETCH 生效的 git 不会走到传输层，这里直接经同一 gitRunner 验证传输仍被拒绝。
+			extra: func(t *testing.T, dir string, git gitRunner) {
+				if _, err := git(context.Background(), "-C", dir, "ls-remote", "origin"); err == nil {
 					t.Error("ls-remote through the repository-allowed ext:: remote should fail")
 				}
 			}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := newGitTestRepo(t)
-			markers := t.TempDir()
-			tt.setup(t, dir, markers)
-			for _, r := range tt.runs {
-				name := r.tool(dir).Name() + " " + r.args
-				out, err := runGitToolKeepsState(t, dir, r.tool(dir), r.args)
-				if r.want != "" && (err != nil || !strings.Contains(out, r.want)) {
-					t.Errorf("%s: want output containing %q, got out=%q err=%v", name, r.want, out, err)
+		for _, mode := range gitToolModes {
+			t.Run(mode+"/"+tt.name, func(t *testing.T) {
+				dir := newGitTestRepo(t)
+				markers := t.TempDir()
+				tt.setup(t, dir, markers)
+				env := gitTestEnv(mode)
+				for _, r := range tt.runs {
+					tool := r.tool(dir, env)
+					out, err := runGitToolKeepsState(t, dir, tool, r.args)
+					if r.want != "" && (err != nil || !strings.Contains(out, r.want)) {
+						t.Errorf("%s %s: want output containing %q, got out=%q err=%v", tool.Name(), r.args, r.want, out, err)
+					}
 				}
-			}
-			if tt.extra != nil {
-				tt.extra(t, dir)
-			}
-			ran, err := os.ReadDir(markers)
+				checkRanInSandbox(t, env)
+				if tt.extra != nil {
+					tt.extra(t, dir, newGitRunner(env, dir))
+				}
+				ran, err := os.ReadDir(markers)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, m := range ran {
+					t.Errorf("git ran a repository-configured program: %s", m.Name())
+				}
+			})
+		}
+	}
+}
+
+// TestGitTools_SandboxRunsSameGitAsHost 沙箱路径与宿主机路径必须执行完全相同的 git 命令：
+// 由 PATH 上的 git 包装脚本记录每次调用的参数与 GIT_* 环境变量，两条路径的记录与输出必须一致。
+// sandbox 模式下宿主机 PATH 中没有 git，任何宿主机执行都会失败。
+func TestGitTools_SandboxRunsSameGitAsHost(t *testing.T) {
+	dir := newGitTestRepo(t)
+	stageAndModifyA(t, dir)
+	gitTestCmd(t, dir, "config", "filter.lfs.clean", "cat")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shimDir := t.TempDir()
+	writeTestFile(t, shimDir, "git", "#!/bin/sh\n"+
+		"{ printf '%s\\0' \"$@\"; env | grep '^GIT_' | LC_ALL=C sort; printf '\\n--\\n'; } >> \"$H9_GIT_LOG\"\n"+
+		"exec "+shellQuote(realGit)+" \"$@\"\n")
+	if err := os.Chmod(filepath.Join(shimDir, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), ".git"))
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(t.TempDir(), "index"))
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+	t.Setenv("GIT_NO_LAZY_FETCH", "0")
+	shimPath := shimDir + string(os.PathListSeparator) + os.Getenv("PATH")
+
+	calls := []struct {
+		tool func(string, sandbox.Environment) BaseTool
+		args string
+	}{
+		{newGitStatus, `{}`},
+		{newGitDiff, `{}`},
+		{newGitDiff, `{"staged":true,"path":"a.txt"}`},
+	}
+	records := map[string]string{}
+	for _, mode := range gitToolModes {
+		logFile := filepath.Join(t.TempDir(), "git.log")
+		t.Setenv("H9_GIT_LOG", logFile)
+		env := gitTestEnv(mode)
+		t.Setenv("PATH", shimPath)
+		if sb, ok := env.(*localSandbox); ok {
+			sb.path = shimPath
+			t.Setenv("PATH", t.TempDir())
+		}
+		var outs []string
+		for _, c := range calls {
+			out, err := runGitToolKeepsState(t, dir, c.tool(dir, env), c.args)
 			if err != nil {
+				t.Fatalf("%s %s: %v", mode, c.args, err)
+			}
+			outs = append(outs, out)
+		}
+		checkRanInSandbox(t, env)
+		log, err := os.ReadFile(logFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		records[mode] = string(log) + strings.Join(outs, "\n")
+	}
+	if records["host"] != records["sandbox"] {
+		t.Errorf("sandbox path ran different git commands than the host path:\nhost:\n%q\nsandbox:\n%q", records["host"], records["sandbox"])
+	}
+	for _, want := range []string{"GIT_ALLOW_PROTOCOL=\n", "GIT_NO_LAZY_FETCH=1\n", "--no-optional-locks\x00", "filter.lfs.clean=\x00"} {
+		if !strings.Contains(records["host"], want) {
+			t.Errorf("git invocations missing %q:\n%q", want, records["host"])
+		}
+	}
+	for _, notWant := range []string{"GIT_DIR=", "GIT_INDEX_FILE="} {
+		if strings.Contains(records["host"], notWant) {
+			t.Errorf("git invocations should not inherit %q", notWant)
+		}
+	}
+}
+
+// TestGitTools_SandboxQuotesHostileValues 路径参数与工作区路径中的引号、命令替换、分号、换行、
+// 前导 "-" 等只能作为字面量到达 git，既不能执行命令，也不能变成选项。
+func TestGitTools_SandboxQuotesHostileValues(t *testing.T) {
+	names := []string{
+		"sp ace.txt", "it's.txt", `say "hi".txt`, "$(touch pwned).txt", "`touch pwned`.txt",
+		"x;touch pwned;.txt", "new\nline.txt", "-n.txt", "--output=pwned.txt", `back\slash.txt`, "$HOME.txt",
+	}
+	for _, mode := range gitToolModes {
+		t.Run(mode, func(t *testing.T) {
+			repo := newGitTestRepo(t)
+			for _, name := range names {
+				writeTestFile(t, repo, name, "old\n")
+			}
+			gitTestCmd(t, repo, "add", ".")
+			gitTestCmd(t, repo, "commit", "-q", "-m", "hostile names")
+			for i, name := range names {
+				writeTestFile(t, repo, name, fmt.Sprintf("new %d\n", i))
+			}
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "-w a'b\"c $(touch pwned) `touch pwned` ;touch pwned; $PATH")
+			if err := os.Rename(repo, dir); err != nil {
 				t.Fatal(err)
 			}
-			for _, m := range ran {
-				t.Errorf("git ran a repository-configured program: %s", m.Name())
+			env := gitTestEnv(mode)
+			for i, name := range names {
+				args, err := json.Marshal(map[string]string{"path": name})
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, err := runGitToolKeepsState(t, dir, newGitDiff(dir, env), string(args))
+				if err != nil || !strings.Contains(out, fmt.Sprintf("+new %d\n", i)) || strings.Count(out, "diff --git") != 1 {
+					t.Errorf("path %q: want only its own diff, got out=%q err=%v", name, out, err)
+				}
+			}
+			if out, err := runGitToolKeepsState(t, dir, newGitStatus(dir, env), `{}`); err != nil || !strings.Contains(out, "## main") {
+				t.Errorf("status in hostile workDir: out=%q err=%v", out, err)
+			}
+			checkRanInSandbox(t, env)
+			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+				t.Errorf("unexpected entries next to workDir: %v %v", entries, err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "pwned")); err == nil {
+				t.Error("a hostile value ran a command")
 			}
 		})
+	}
+}
+
+// TestGitTools_SandboxFailures 沙箱内没有 git 或沙箱调用失败时返回错误，绝不回退到宿主机执行。
+func TestGitTools_SandboxFailures(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     func(t *testing.T) sandbox.Environment
+		wantErr string
+	}{
+		{name: "no git inside the sandbox", wantErr: "沙箱内未找到 git",
+			env: func(t *testing.T) sandbox.Environment { return &localSandbox{path: t.TempDir()} }},
+		{name: "sandbox command fails", wantErr: "container abc is not running",
+			env: func(*testing.T) sandbox.Environment {
+				return &mockEnv{runOut: fmt.Sprintf("执行报错: %v\n输出:\n%s", "exit status 1", "Error response from daemon: container abc is not running")}
+			}},
+		{name: "sandbox returns an error", wantErr: "docker unavailable",
+			env: func(*testing.T) sandbox.Environment { return &mockEnv{runErr: errors.New("docker unavailable")} }},
+	}
+	for _, tt := range tests {
+		for _, tool := range []func(string, sandbox.Environment) BaseTool{newGitStatus, newGitDiff} {
+			dir := newGitTestRepo(t)
+			writeTestFile(t, dir, "a.txt", "changed\n")
+			out, err := runGitToolKeepsState(t, dir, tool(dir, tt.env(t)), `{}`)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("%s: want error containing %q, got out=%q err=%v", tt.name, tt.wantErr, out, err)
+			}
+		}
 	}
 }
