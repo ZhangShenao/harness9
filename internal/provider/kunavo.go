@@ -1,4 +1,4 @@
-// Package provider 通过 Kunavo 的 Chat Completions 端点调用模型。
+// Package provider calls models via Kunavo's Chat Completions endpoint.
 package provider
 
 import (
@@ -7,13 +7,13 @@ import (
 	"strings"
 )
 
-// DefaultKunavoBaseURL 是 Kunavo 的 API 根地址，SDK 会追加 /chat/completions。
+// DefaultKunavoBaseURL is the Kunavo API root URL; the SDK appends /chat/completions.
 const DefaultKunavoBaseURL = "https://api.kunavo.com/v1"
 
-// DefaultKunavoModel 是支持工具调用和流式输出的裸模型 ID。
+// DefaultKunavoModel is a bare model ID supporting tool calls and streaming.
 const DefaultKunavoModel = "claude-haiku-4-5"
 
-// NewKunavoProvider 使用 KUNAVO_API_KEY 和可选的 KUNAVO_BASE_URL 创建 Provider。
+// NewKunavoProvider creates a Provider using KUNAVO_API_KEY and optional KUNAVO_BASE_URL.
 func NewKunavoProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, error) {
 	key := strings.TrimSpace(os.Getenv("KUNAVO_API_KEY"))
 	if key == "" {
@@ -26,6 +26,6 @@ func NewKunavoProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, err
 	if model = strings.TrimSpace(model); model == "" {
 		model = DefaultKunavoModel
 	}
-	// 不继承 SDK 的 OPENAI_* 默认选项，避免把组织或项目标识发送给其他服务。
+	// Do not inherit SDK OPENAI_* defaults so org/project IDs are not sent to other services.
 	return newChatProvider(key, baseURL, model, nil, opts...)
 }
