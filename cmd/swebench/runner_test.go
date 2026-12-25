@@ -97,7 +97,7 @@ func TestPlanWriteToolRegisteredForMetrics(t *testing.T) {
 }
 
 func TestKunavoBenchmarkSetup(t *testing.T) {
-	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "GEMINI_API_KEY"} {
+	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "TRUSTEDROUTER_API_KEY", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("KUNAVO_API_KEY", "fixture")

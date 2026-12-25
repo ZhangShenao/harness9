@@ -54,6 +54,8 @@ func DefaultModelFromEnv() string {
 			return DefaultAtlaraModel
 		case "kunavo":
 			return DefaultKunavoModel
+		case "trustedrouter":
+			return DefaultTrustedRouterModel
 		case "ollama":
 			return DefaultOllamaModel
 		case "bedrock":
