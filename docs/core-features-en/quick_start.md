@@ -176,6 +176,19 @@ With only `KUNAVO_API_KEY` configured, harness9 selects Kunavo and defaults to `
 
 The default base URL is `https://api.kunavo.com/v1`. Only override `KUNAVO_BASE_URL` for a trusted proxy. After starting the server, check `provider` and `model` at `GET /api/info` before your first request.
 
+### Using TrustedRouter
+
+[TrustedRouter](https://trustedrouter.com/docs?utm_source=harness9) is an OpenAI-compatible model router whose gateways run in attested confidential-computing environments. Create a key in the [console](https://trustedrouter.com/console/api-keys?utm_source=harness9):
+
+```bash
+export TRUSTEDROUTER_API_KEY="your-trustedrouter-key"
+export LLM_MODEL="deepseek/deepseek-v4-flash"
+```
+
+`LLM_MODEL` accepts any chat model ID from the [public model list](https://api.trustedrouter.com/v1/models) (no key needed), for example `anthropic/claude-sonnet-5.5`, `openai/gpt-5.4-mini`, `google/gemini-3.5-flash` or `z-ai/glm-5.3`. The model defaults to `deepseek/deepseek-v4-flash` when TrustedRouter is active, and the endpoint to `https://api.trustedrouter.com/v1`; override the endpoint with `TRUSTEDROUTER_BASE_URL` if routing through a proxy.
+
+With only `TRUSTEDROUTER_API_KEY` set, TrustedRouter is selected automatically; set `LLM_PROVIDER=trustedrouter` explicitly if you also have other keys. Requests carry an `X-Title: harness9` header that names the app.
+
 ### Using Ollama
 
 [Ollama](https://ollama.com) runs open models locally and exposes an OpenAI-compatible endpoint under `/v1`, so no API key is needed:

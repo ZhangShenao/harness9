@@ -507,9 +507,10 @@ go run ./cmd/swebench --help
 | `NODECODE_API_KEY` | Nodecode API key (optional alternative to `OPENAI_API_KEY`) | - |
 | `ATLARA_API_KEY` | Atlara API key (optional alternative to `OPENAI_API_KEY`) | - |
 | `KUNAVO_API_KEY` | Kunavo API key (optional alternative to `OPENAI_API_KEY`) | - |
+| `TRUSTEDROUTER_API_KEY` | TrustedRouter API key (optional alternative to `OPENAI_API_KEY`) | - |
 | `GEMINI_API_KEY` | Google Gemini API key (optional alternative to `OPENAI_API_KEY`) | - |
 | `GEMINI_BASE_URL` | Gemini API root (optional) | `https://generativelanguage.googleapis.com/v1beta` |
-| `LLM_PROVIDER` | Explicit provider selector (optional) | `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` / `gemini` |
+| `LLM_PROVIDER` | Explicit provider selector (optional) | `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` / `trustedrouter` / `gemini` |
 | `LLM_MODEL` | Model name | `openai/gpt-4o` |
 | `LLM_REQUEST_TIMEOUT_SECS` | Timeout for a single LLM request (seconds) | `600` (default) |
 | `LLM_MAX_RETRIES` | SDK built-in retry count (429/5xx) | `5` (default) |
