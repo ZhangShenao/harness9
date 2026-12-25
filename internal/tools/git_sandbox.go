@@ -1,6 +1,6 @@
-// git_status / git_diff 的沙箱执行路径。
+// git_status / git_diff / list_tree 的沙箱执行路径。
 //
-// 注入 sandbox.Environment 后，runGit 的每次 git 调用（仓库位置检查、filter 列表与实际命令）
+// 注入 sandbox.Environment 后，runGit 与 runGitOutput 的每次 git 调用（仓库位置检查、filter 列表与实际命令）
 // 都经 RunBash 在沙箱内执行，参数与环境变量和宿主机路径同源（gitLocalEnvVars、gitEnvOverrides），
 // 沙箱内没有 git 或调用失败时返回错误，不回退到宿主机。
 // RunBash 只接受 shell 字符串并合并 stdout/stderr，因此每个参数都以单引号转义，

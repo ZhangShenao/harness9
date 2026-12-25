@@ -94,6 +94,7 @@ func newGitTestRepo(t *testing.T) string {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
 	gitTestCmd(t, dir, "init", "-q", "-b", "main")
@@ -452,6 +453,7 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitDiff, `{}`, "+unstaged"},
 				{newGitDiff, `{"staged":true}`, "+staged"},
 				{newGitDiff, `{"path":"a.txt"}`, "+unstaged"},
+				{newListTree, `{}`, "  a.txt\n"},
 			}},
 		{name: "nested repository diff.external reached through diff.submodule=diff",
 			setup: func(t *testing.T, dir, markers string) {
@@ -465,6 +467,7 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitDiff, `{"staged":true}`, "+Subproject commit"},
 				{newGitDiff, `{}`, "无改动。"},
 				{newGitStatus, `{}`, "M  inner"},
+				{newListTree, `{}`, "  a.txt\n"},
 			}},
 		{name: "filter driver name with shell metacharacters",
 			setup: func(t *testing.T, dir, markers string) {
@@ -478,6 +481,7 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitStatus, `{}`, " M a.txt"},
 				{newGitDiff, `{}`, "+changed"},
 				{newGitDiff, `{"path":"a.txt"}`, "+changed"},
+				{newListTree, `{}`, "  a.txt\n"},
 			}},
 		{name: "partial-clone lazy fetch through a repository-allowed ext:: remote",
 			setup: func(t *testing.T, dir, markers string) {
@@ -504,6 +508,7 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 				{newGitStatus, `{}`, " M a.txt"},
 				{newGitDiff, `{}`, ""},
 				{newGitDiff, `{"staged":true}`, "无改动。"},
+				{newListTree, `{}`, "  a.txt\n"},
 			},
 			// GIT_NO_LAZY_FETCH 生效的 git 不会走到传输层，这里直接经同一 gitRunner 验证传输仍被拒绝。
 			extra: func(t *testing.T, dir string, git gitRunner) {
@@ -524,6 +529,9 @@ func TestGitTools_HostileRepoRunsNoPrograms(t *testing.T) {
 					out, err := runGitToolKeepsState(t, dir, tool, r.args)
 					if r.want != "" && (err != nil || !strings.Contains(out, r.want)) {
 						t.Errorf("%s %s: want output containing %q, got out=%q err=%v", tool.Name(), r.args, r.want, out, err)
+					}
+					if strings.Contains(out, listTreeNoGitNote) {
+						t.Errorf("%s: git call failed, .gitignore filtering not applied", tool.Name())
 					}
 				}
 				checkRanInSandbox(t, env)
@@ -573,6 +581,7 @@ func TestGitTools_SandboxRunsSameGitAsHost(t *testing.T) {
 		{newGitStatus, `{}`},
 		{newGitDiff, `{}`},
 		{newGitDiff, `{"staged":true,"path":"a.txt"}`},
+		{newListTree, `{}`},
 	}
 	records := map[string]string{}
 	for _, mode := range gitToolModes {

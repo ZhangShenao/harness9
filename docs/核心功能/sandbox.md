@@ -87,6 +87,8 @@ LLM 发起 ToolCall "bash"
 
 git_status / git_diff 同样经 `env.RunBash()` 在沙箱内执行 git，参数与宿主机路径相同；沙箱内没有 git（默认镜像 `ubuntu:22.04` 未预装）时返回错误，不回退到宿主机。在 Linux 宿主机上，容器用户（root）并不拥有 bind mount 进来的仓库，因此镜像的系统级 git 配置须信任该工作区（`safe.directory`）；容器只能看到 workDir，git 目录位于 workDir 之外的仓库（工作区是仓库子目录、linked worktree 或子模块）无法被找到。
 
+list_tree 与文件工具一样在宿主机侧遍历目录，并经同一沙箱 git 路径查询哪些条目被 `.gitignore` 忽略。该 git 调用失败（沙箱内没有 git，或 workDir 不是仓库）、超过 10 秒或输出超过 4 MiB 时，它不按 `.gitignore` 过滤并在输出中注明，不回退到宿主机执行 git。
+
 ### Container 生命周期
 
 ```

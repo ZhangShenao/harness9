@@ -302,7 +302,7 @@ The tool calling process is output through **Block-Style Structured Logs**. Desi
 
 ## Implemented Tools
 
-harness9's basic built-in tools cover a Minimum Viable Toolset for file I/O, shell command execution, and read-only git inspection:
+harness9's basic built-in tools cover a Minimum Viable Toolset for file I/O, shell command execution, read-only git inspection, and directory listing:
 
 | Tool | File | Main capability | Sandbox protection |
 |------|------|---------|---------|
@@ -312,6 +312,7 @@ harness9's basic built-in tools cover a Minimum Viable Toolset for file I/O, she
 | `bash`       | `internal/tools/bash.go`       | Execute arbitrary bash commands  | No — YOLO philosophy, no command whitelist |
 | `git_status` | `internal/tools/git_status.go` | Read-only git status (`--porcelain=v1 --branch`, paths relative to the repository root) | Partial — read-only hardening, refuses a `.git` file or `core.worktree` pointing outside workDir (not a complete boundary); runs on the host without a sandbox, and with the same arguments inside the sandbox when one is enabled (git must be installed there; otherwise an error, no fallback to the host) |
 | `git_diff`   | `internal/tools/git_diff.go`   | Read-only unstaged/staged diff, optional `path` (paths relative to workDir) | Partial — safePath validation plus the same |
+| `list_tree`  | `internal/tools/list_tree.go`  | Read-only directory tree, optional `path`, `max_depth` (default 3) and `max_entries` (default 200); sorted, skips `.git` and common build/vendor directories, hides `.gitignore`d entries when git is available | Yes — safePath validation, the resolved path must stay inside workDir, symlinks are listed but never followed; the `.gitignore` query uses the same read-only git runner as `git_status` (inside the sandbox when one is enabled); when that git query fails (no git, not a repository), takes longer than 10 s or returns more than 4 MiB, it lists without `.gitignore` filtering and says so |
 
 ### Shared Security Module: safePath (Path Sandbox)
 
@@ -512,6 +513,7 @@ Error information is valuable context for the LLM. When a tool execution fails, 
 | `internal/tools/git_status.go` | `git_status` tool implementation and the shared read-only git runner (runGit) |
 | `internal/tools/git_diff.go` | `git_diff` tool implementation |
 | `internal/tools/git_sandbox.go` | Runs git through `sandbox.Environment.RunBash` when a sandbox is enabled (arguments single-quoted) |
+| `internal/tools/list_tree.go` | `list_tree` tool implementation |
 | `internal/provider/interface.go` | LLMProvider interface definition |
 | `internal/provider/openai.go` | OpenAI-compatible API adapter |
 | `internal/provider/anthropic.go` | Anthropic-compatible API adapter |

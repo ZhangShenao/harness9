@@ -92,6 +92,18 @@ func (t *GitStatusTool) Execute(ctx context.Context, _ json.RawMessage) (string,
 
 // runGit 经 run 在 workDir 下以只读加固参数执行 git 子命令，返回截断后的 stdout。
 func runGit(ctx context.Context, run gitRunner, workDir string, args ...string) (string, error) {
+	out, err := runGitOutput(ctx, run, workDir, args...)
+	if err != nil {
+		return "", err
+	}
+	if out == "" {
+		return "无改动。", nil
+	}
+	return truncateOutput(out), nil
+}
+
+// runGitOutput 与 runGit 加固方式相同，返回未截断的 stdout。
+func runGitOutput(ctx context.Context, run gitRunner, workDir string, args ...string) (string, error) {
 	if err := checkGitRepoInScope(ctx, run, workDir); err != nil {
 		return "", err
 	}
@@ -102,14 +114,7 @@ func runGit(ctx context.Context, run gitRunner, workDir string, args ...string) 
 	full := append([]string{
 		"-C", workDir, "--no-pager", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=",
 	}, filterOverrides...)
-	out, err := run(ctx, append(full, args...)...)
-	if err != nil {
-		return "", err
-	}
-	if out == "" {
-		return "无改动。", nil
-	}
-	return truncateOutput(out), nil
+	return run(ctx, append(full, args...)...)
 }
 
 // checkGitRepoInScope 要求 git 的工作区根目录是 workDir 或其上级，且仓库目录是
