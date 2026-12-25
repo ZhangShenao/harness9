@@ -379,6 +379,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		tools.NewWebSearchTool(),
 		tools.NewGitStatusTool(workDir, tools.GitStatusWithEnvironment(ss.sandboxEnv)),
 		tools.NewGitDiffTool(workDir, tools.GitDiffWithEnvironment(ss.sandboxEnv)),
+		tools.NewListTreeTool(workDir, tools.ListTreeWithEnvironment(ss.sandboxEnv)),
 	} {
 		if err := registry.Register(tool); err != nil {
 			return nil, fmt.Errorf("注册工具 %s：%w", tool.Name(), err)
@@ -410,6 +411,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		tools.NewWebSearchTool(),
 		tools.NewGitStatusTool(workDir, tools.GitStatusWithEnvironment(subAgentEnv)),
 		tools.NewGitDiffTool(workDir, tools.GitDiffWithEnvironment(subAgentEnv)),
+		tools.NewListTreeTool(workDir, tools.ListTreeWithEnvironment(subAgentEnv)),
 	}
 	subAgentReg := subagent.NewRegistry()
 	if err := subAgentReg.Register(subagent.SubAgentDefinition{

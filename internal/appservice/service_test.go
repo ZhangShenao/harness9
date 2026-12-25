@@ -611,7 +611,7 @@ func TestServiceSaveSettingsPreservesRecents(t *testing.T) {
 	}
 }
 
-// TestSessionGitToolsFollowSandbox git 工具在任何沙箱后端下都注册；启用沙箱时 git 经沙箱环境执行。
+// TestSessionGitToolsFollowSandbox git 工具与 list_tree 在任何沙箱后端下都注册；启用沙箱时 git 经沙箱环境执行。
 func TestSessionGitToolsFollowSandbox(t *testing.T) {
 	for _, backend := range []string{"off", "seatbelt"} {
 		t.Run(backend, func(t *testing.T) {
@@ -625,8 +625,8 @@ func TestSessionGitToolsFollowSandbox(t *testing.T) {
 			for _, def := range svc.stack.registry.GetAvailableTools() {
 				names[def.Name] = true
 			}
-			if !names["git_status"] || !names["git_diff"] {
-				t.Errorf("sandbox %q: git_status=%v git_diff=%v, want both registered", backend, names["git_status"], names["git_diff"])
+			if !names["git_status"] || !names["git_diff"] || !names["list_tree"] {
+				t.Errorf("sandbox %q: git_status=%v git_diff=%v list_tree=%v, want all registered", backend, names["git_status"], names["git_diff"], names["list_tree"])
 			}
 			// 没有 sandbox-exec 的平台上，经 Seatbelt 执行的 git 只会在沙箱这一层失败，不会在宿主机运行。
 			if _, err := exec.LookPath("sandbox-exec"); backend == "seatbelt" && err != nil {

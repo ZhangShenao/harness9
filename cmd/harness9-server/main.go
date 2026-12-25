@@ -105,6 +105,7 @@ func main() {
 		tools.NewBashTool(absWorkDir),
 		tools.NewGitStatusTool(absWorkDir),
 		tools.NewGitDiffTool(absWorkDir),
+		tools.NewListTreeTool(absWorkDir),
 		tools.NewWebFetchTool(),
 		tools.NewWebSearchTool(),
 	} {

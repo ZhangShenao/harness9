@@ -87,6 +87,8 @@ File tools (read_file / write_file / edit_file) share the workDir via bind mount
 
 git_status / git_diff also run git inside the sandbox through `env.RunBash()`, with the same arguments as on the host. If the sandbox has no git (the default `ubuntu:22.04` image does not include it), they return an error and do not fall back to the host. On a Linux host the container user (root) does not own the bind-mounted repository, so the image's system git config must trust the workspace (`safe.directory`); the container sees only workDir, so a repository whose git directory is outside workDir (a subdirectory workspace, a linked worktree, a submodule) is not found.
 
+list_tree walks directories on the host like the file tools, and asks git which entries `.gitignore` hides through the same sandboxed git path. When that git call fails (no git in the sandbox, or workDir is not a repository), takes longer than 10 s or returns more than 4 MiB, it lists the tree without `.gitignore` filtering and says so in its output; it does not fall back to git on the host.
+
 ### Container Lifecycle
 
 ```

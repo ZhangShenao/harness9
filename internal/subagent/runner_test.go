@@ -390,13 +390,14 @@ func (e *recordingEnv) WriteFile(context.Context, string, []byte) error  { retur
 func (e *recordingEnv) ID() string                                       { return "recording" }
 func (e *recordingEnv) Close(context.Context) error                      { return nil }
 
-// TestWrapToolsWithSandboxRoutesGitTools Docker 子代理的 git_status/git_diff 必须改为在子代理容器内执行。
+// TestWrapToolsWithSandboxRoutesGitTools Docker 子代理的 git_status/git_diff/list_tree 必须改为在子代理容器内执行 git。
+// list_tree 在 git 失败时不报错，只是不按 .gitignore 过滤。
 func TestWrapToolsWithSandboxRoutesGitTools(t *testing.T) {
 	workDir := t.TempDir()
 	env := &recordingEnv{}
-	wrapped := wrapToolsWithSandbox([]tools.BaseTool{tools.NewGitStatusTool(workDir), tools.NewGitDiffTool(workDir)}, env, workDir)
+	wrapped := wrapToolsWithSandbox([]tools.BaseTool{tools.NewGitStatusTool(workDir), tools.NewGitDiffTool(workDir), tools.NewListTreeTool(workDir)}, env, workDir)
 	for _, tool := range wrapped {
-		if _, err := tool.Execute(context.Background(), json.RawMessage(`{}`)); err == nil {
+		if _, err := tool.Execute(context.Background(), json.RawMessage(`{}`)); err == nil && tool.Name() != "list_tree" {
 			t.Errorf("%s: want an error from the recording environment", tool.Name())
 		}
 	}

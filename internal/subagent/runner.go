@@ -299,6 +299,8 @@ func wrapToolsWithSandbox(ts []tools.BaseTool, env sandbox.Environment, workDir 
 			result[i] = tools.NewGitStatusTool(workDir, tools.GitStatusWithEnvironment(env))
 		case "git_diff":
 			result[i] = tools.NewGitDiffTool(workDir, tools.GitDiffWithEnvironment(env))
+		case "list_tree":
+			result[i] = tools.NewListTreeTool(workDir, tools.ListTreeWithEnvironment(env))
 		default:
 			result[i] = t
 		}
