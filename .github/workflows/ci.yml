@@ -32,6 +32,8 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       drifts: ${{ steps.drift.outputs.drifts }}
     steps:
@@ -74,6 +76,9 @@ jobs:
 
       - name: Typos spell check
         uses: crate-ci/typos@v1.49.1
+
+      - name: Check Mermaid diagrams parse
+        uses: jasonworden/mermaid-lint-action@2d000e1499185fc65d0f3cda77fd94b391367beb # v1.5.0
 
       - name: Check doc drift
         id: drift
