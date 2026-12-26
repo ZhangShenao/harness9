@@ -898,7 +898,7 @@ graph TB
     subgraph "Claude Agent SDK"
         C1[Plan Mode<br/>permission: read-only]
         C2[TaskCreate/TaskUpdate<br/>Tool API]
-        C3[/goal 目标评估器<br/>Haiku 评估]
+        C3["/goal 目标评估器<br/>Haiku 评估"]
         C4[Ultraplan<br/>云端 Browser Review]
         C1 --> C2
         C2 --> C3
