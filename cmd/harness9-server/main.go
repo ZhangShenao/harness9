@@ -246,6 +246,7 @@ func providerLabel() string {
 		{"NODECODE_API_KEY", "nodecode"},
 		{"ATLARA_API_KEY", "atlara"},
 		{"KUNAVO_API_KEY", "kunavo"},
+		{"TRUSTEDROUTER_API_KEY", "trustedrouter"},
 		{"GEMINI_API_KEY", "gemini"},
 	} {
 		if os.Getenv(candidate.env) != "" {

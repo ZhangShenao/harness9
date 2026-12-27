@@ -176,6 +176,19 @@ export LLM_MODEL=claude-haiku-4-5
 
 默认接口地址为 `https://api.kunavo.com/v1`。仅在使用可信代理时覆盖 `KUNAVO_BASE_URL`。启动服务后，可先用 `GET /api/info` 核对 `provider` 和 `model`。
 
+### 使用 TrustedRouter
+
+[TrustedRouter](https://trustedrouter.com/docs?utm_source=harness9) 是 OpenAI 兼容的模型路由网关，网关运行在可远程证明的机密计算环境中。在[控制台](https://trustedrouter.com/console/api-keys?utm_source=harness9)创建 Key：
+
+```bash
+export TRUSTEDROUTER_API_KEY="your-trustedrouter-key"
+export LLM_MODEL="deepseek/deepseek-v4-flash"
+```
+
+`LLM_MODEL` 可填写[公开模型列表](https://api.trustedrouter.com/v1/models)（无需 Key）中的任意对话模型 ID，例如 `anthropic/claude-sonnet-5.5`、`openai/gpt-5.4-mini`、`google/gemini-3.5-flash` 或 `z-ai/glm-5.3`。使用 TrustedRouter 且未设置 `LLM_MODEL` 时默认 `deepseek/deepseek-v4-flash`；接口地址默认 `https://api.trustedrouter.com/v1`，需要代理地址时可用 `TRUSTEDROUTER_BASE_URL` 覆盖。
+
+仅配置 `TRUSTEDROUTER_API_KEY` 时自动走 TrustedRouter；如果还有其他密钥，请显式设置 `LLM_PROVIDER=trustedrouter`。请求会携带标明应用名称的 `X-Title: harness9` 请求头。
+
 ### 使用 Ollama
 
 [Ollama](https://ollama.com) 在本机运行开源模型，并在 `/v1` 下提供兼容 OpenAI 的接口，因此不需要 API Key：
