@@ -61,7 +61,7 @@ type Config struct {
 	Model string
 	// PermissionMode 是引擎权限模式（默认 PermissionModeDefault）。
 	PermissionMode engine.PermissionMode
-	// SandboxBackend 选择沙箱后端："" / "docker"（默认，与 CLI 一致）| "seatbelt" | "off"。
+	// SandboxBackend 选择沙箱后端："" / "docker"（默认，与 CLI 一致）| "seatbelt" | "bwrap" | "off"。
 	SandboxBackend string
 
 	// ---- 以下为测试接缝，生产代码留零值 ----
@@ -434,7 +434,7 @@ func (s *Service) GetSandboxStatus() []sandbox.SandboxInfo {
 	return s.shared.sandboxStatus()
 }
 
-// SandboxBackendLabel 返回沙箱后端标签（"docker" / "seatbelt" / "off" / "docker-degraded"）。
+// SandboxBackendLabel 返回沙箱后端标签（"docker" / "seatbelt" / "bwrap" / "off" / "docker-degraded" / "bwrap-degraded"）。
 func (s *Service) SandboxBackendLabel() string { return s.shared.sandboxBackendLabel }
 
 // SandboxDegradedReason 返回 docker 沙箱启动失败降级的原因（空串表示未降级）。

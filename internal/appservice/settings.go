@@ -21,7 +21,7 @@ type Settings struct {
 	Model string `json:"model,omitempty"`
 	// PermissionMode 权限模式：default / auto_approve / read_only / bypass_all。
 	PermissionMode string `json:"permission_mode,omitempty"`
-	// SandboxBackend 沙箱后端：docker / seatbelt / off。
+	// SandboxBackend 沙箱后端：docker / seatbelt / bwrap / off。
 	SandboxBackend string `json:"sandbox_backend,omitempty"`
 	// RecentWorkDirs 最近打开的工作目录（新任务选择器展示）。
 	RecentWorkDirs []string `json:"recent_workdirs,omitempty"`
@@ -99,7 +99,7 @@ func (s *Service) SaveSettings(st Settings) (restartHint string, err error) {
 	}
 	if st.SandboxBackend != "" {
 		switch st.SandboxBackend {
-		case "docker", "seatbelt", "off":
+		case "docker", "seatbelt", "bwrap", "off":
 		default:
 			return "", fmt.Errorf("非法的沙箱后端: %s", st.SandboxBackend)
 		}

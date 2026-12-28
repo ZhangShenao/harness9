@@ -18,7 +18,10 @@ function sandboxBadge(label: string): { text: string; cls: string } {
       return { text: "Seatbelt 沙箱", cls: "badge-green" };
     case "docker":
       return { text: "Docker 沙箱", cls: "badge-green" };
+    case "bwrap":
+      return { text: "bubblewrap 沙箱", cls: "badge-green" };
     case "docker-degraded":
+    case "bwrap-degraded":
       return { text: "沙箱降级", cls: "badge-red" };
     default:
       return { text: "沙箱关闭", cls: "badge-gray" };

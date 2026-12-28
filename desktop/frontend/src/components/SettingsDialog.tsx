@@ -62,6 +62,7 @@ export function SettingsDialog() {
           <select className="input" value={backend} onChange={(e) => setBackend(e.target.value)}>
             <option value="seatbelt">Seatbelt（macOS 原生，推荐）</option>
             <option value="docker">Docker（容器级强隔离）</option>
+            {backend === "bwrap" && <option value="bwrap">bubblewrap（仅 Linux）</option>}
             <option value="off">关闭（本地进程直跑）</option>
           </select>
           <span className="dim small">Seatbelt 为 sandbox-exec 原生沙箱，零依赖秒启；Docker 提供更强隔离但需守护进程。重启应用生效。</span>

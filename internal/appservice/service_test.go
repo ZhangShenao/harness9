@@ -15,6 +15,7 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/permission"
 	"github.com/ZhangShenao/harness9/v2/internal/provider"
 	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
@@ -634,6 +635,34 @@ func TestSessionGitToolsFollowSandbox(t *testing.T) {
 				if !res.IsError || !strings.Contains(res.Output, "沙箱内执行 git 失败") {
 					t.Errorf("git_status under seatbelt should run through the sandbox, got %+v", res)
 				}
+			}
+		})
+	}
+}
+
+// TestNewService_BwrapBackend 覆盖 bwrap 后端的装配：可用时启用沙箱，
+// 不可用时降级并给出可见的失败状态。
+func TestNewService_BwrapBackend(t *testing.T) {
+	for _, tc := range []struct {
+		name, setting, env, want string
+	}{
+		{name: "设置项", setting: "bwrap", want: "bwrap-degraded"},
+		{name: "环境变量", env: "bwrap", want: "bwrap-degraded"},
+		{name: "显式设置优先", setting: "off", env: "bwrap", want: "off"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// 空 PATH 让 bwrap 找不到，结果不依赖运行测试的机器。
+			t.Setenv("PATH", t.TempDir())
+			t.Setenv("SANDBOX_BACKEND", tc.env)
+			svc := newTestServiceWithFactory(t, func(string) (provider.LLMProvider, int, error) {
+				return providertest.NewMock(), 128000, nil
+			}, func(c *Config) { c.SandboxBackend = tc.setting })
+			if got := svc.SandboxBackendLabel(); got != tc.want {
+				t.Fatalf("后端标签 = %q, want %q", got, tc.want)
+			}
+			status := svc.GetSandboxStatus()
+			if tc.want == "bwrap-degraded" && (len(status) != 1 || status[0].State != sandbox.StateFailed) {
+				t.Fatalf("降级状态应为 failed: %+v", status)
 			}
 		})
 	}

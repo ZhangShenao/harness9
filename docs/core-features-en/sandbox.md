@@ -177,6 +177,27 @@ The positioning is a behavior guardrail, not an adversarial security boundary (s
 
 ---
 
+## bubblewrap Backend (Linux Native Sandbox)
+
+`internal/sandbox/bwrap_linux.go` runs every `RunBash` under [bubblewrap](https://github.com/containers/bubblewrap): the whole filesystem is mounted read-only and the command gets its own mount, PID, IPC and UTS namespaces. There is no container and no daemon. The policy tiers match Seatbelt:
+
+| Tier | Writes | Network |
+|------|--------|---------|
+| `read-only` | none; `/run` is hidden so control sockets such as `docker.sock` are not reachable there | denied |
+| `workspace-write` (default) | workDir / TMPDIR / `~/.harness9` (only if it exists) | allowed |
+
+Select it with `SANDBOX_BACKEND=bwrap` (used when the settings file names no backend) or `sandbox_backend: "bwrap"` in settings. It applies to the same entry point as the other backends (`internal/appservice`); `harness9-server` and the public SDK still run bash unsandboxed.
+
+```go
+env, err := sandbox.NewBwrapEnvironment(ctx, workDir, sandbox.BwrapWorkspaceWrite)
+```
+
+The constructor does a trial run and returns `ErrBwrapUnavailable` when `bwrap` is missing or unprivileged user namespaces are restricted (for example by AppArmor on Ubuntu 24.04). The app then runs bash locally and shows the degraded badge with the reason.
+
+Like Seatbelt, this is a behavior guardrail, not a security boundary: the whole filesystem stays readable and Unix sockets outside `/run` remain reachable.
+
+---
+
 ## Configuration Parameters
 
 | Environment Variable | Default | Description |

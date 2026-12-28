@@ -15,7 +15,8 @@ type SandboxConfig struct {
 	// Backend 选择沙箱后端实现（对标 Codex 的 approval/sandbox 策略分离）：
 	//   - "docker"（默认）：DockerEnvironment，容器级隔离，经 Manager 管理生命周期；
 	//   - "seatbelt"：SeatbeltEnvironment，macOS sandbox-exec 原生沙箱（无容器生命周期，
-	//     由构造方直接实例化，不经过 Manager）。
+	//     由构造方直接实例化，不经过 Manager）；
+	//   - "bwrap"：BwrapEnvironment，Linux bubblewrap 原生沙箱（同样不经过 Manager）。
 	// 环境变量 SANDBOX_BACKEND 可设置。注意：当前桌面端主路径（internal/appservice）
 	// 仅消费 docker 后端；seatbelt 由桌面服务层（internal/appservice）优先接入。
 	Backend string

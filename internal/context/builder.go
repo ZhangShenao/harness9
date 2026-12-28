@@ -30,6 +30,8 @@ type DefaultPromptBuilder struct {
 	// 与 sandboxEnabled（Docker 容器）互斥：两者对模型承诺的隔离边界完全不同，
 	// Seatbelt 绝不能复用 Docker 文案（见 WithSeatbeltContext 注释）。
 	seatbeltEnabled bool
+	// bwrapEnabled 表示当前后端是 Linux bubblewrap 原生沙箱。
+	bwrapEnabled bool
 	// sandboxDegraded 非空表示 Sandbox 已启用但启动失败，值为降级原因。
 	sandboxDegraded string
 }
@@ -78,6 +80,13 @@ func (b *DefaultPromptBuilder) WithSandboxContext(enabled bool) *DefaultPromptBu
 // 模型若据此误判隔离边界，会执行越界破坏操作或发出错误的平台指令。
 func (b *DefaultPromptBuilder) WithSeatbeltContext(enabled bool) *DefaultPromptBuilder {
 	b.seatbeltEnabled = enabled
+	return b
+}
+
+// WithBwrapContext 启用 Linux bubblewrap 执行环境提示。
+// 与 Seatbelt 相同，命令运行在用户的真实系统上，不能复用 Docker 文案。
+func (b *DefaultPromptBuilder) WithBwrapContext(enabled bool) *DefaultPromptBuilder {
+	b.bwrapEnabled = enabled
 	return b
 }
 
@@ -187,6 +196,20 @@ func (b *DefaultPromptBuilder) Build() string {
 				"- 安装的软件在本次会话期间持续有效\n"+
 				"- 代码验证（编译、运行、测试）是开发任务的必要步骤，不得跳过；"+
 				"遇到工具缺失时，先安装后验证",
+		)
+	} else if b.bwrapEnabled {
+		parts = append(parts,
+			"## 执行环境（Linux bubblewrap 沙箱）\n\n"+
+				"你通过 bubblewrap（bwrap）沙箱执行终端命令：\n"+
+				"- 你运行在用户的真实 Linux 系统中，不是 root，也不在一次性容器里；"+
+				"操作会直接影响用户的真实工作区\n"+
+				"- 工作目录、系统临时目录与 ~/.harness9 可写；其余文件系统路径只读，"+
+				"越界写入会收到 Read-only file system\n"+
+				"- 沙箱是行为护栏而非硬边界：不可逆操作（删除、git push、安装软件）"+
+				"前必须征得用户同意\n"+
+				"- 工具链使用宿主机已安装的版本（go/node/python 等）；缺失时先如实告知用户，"+
+				"不要自行尝试安装系统软件\n"+
+				"- 代码验证（编译、运行、测试）是开发任务的必要步骤，不得跳过",
 		)
 	} else if b.seatbeltEnabled {
 		parts = append(parts,
