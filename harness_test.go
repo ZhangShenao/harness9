@@ -437,8 +437,8 @@ func TestWithHooksNilIsIgnored(t *testing.T) {
 	}
 }
 
-// TestWithTelemetrySpanNesting 用内存 SpanRecorder 验证 WithTelemetry 接入后
-// interaction → turn → llm_request / tool 的父子 Span 嵌套，并确认未配置时零 Span。
+// TestWithTelemetrySpanNesting uses an in-memory SpanRecorder to check that, with WithTelemetry wired in,
+// interaction → turn → llm_request / tool spans nest as parent and child, and that there are no spans without it.
 func TestWithTelemetrySpanNesting(t *testing.T) {
 	sr := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))
@@ -477,7 +477,7 @@ func TestWithTelemetrySpanNesting(t *testing.T) {
 	if _, err := agent.Run(context.Background(), "use echo"); err != nil {
 		t.Fatalf("Run failed: %v", err)
 	}
-	// 确保所有 Span 已结束并落到 Recorder。
+	// Make sure that all spans have ended and reached the Recorder.
 	if err := tp.Shutdown(context.Background()); err != nil {
 		t.Fatalf("Shutdown: %v", err)
 	}
@@ -503,7 +503,7 @@ func TestWithTelemetrySpanNesting(t *testing.T) {
 		}
 	}
 
-	// 两个 Turn：turn span 都是 interaction 的直接子节点。
+	// Two turns: both turn spans are direct children of interaction.
 	turnIDs := map[trace.SpanID]bool{}
 	for _, s := range byName["harness9.turn"] {
 		turnIDs[s.SpanContext().SpanID()] = true
@@ -512,7 +512,7 @@ func TestWithTelemetrySpanNesting(t *testing.T) {
 		}
 	}
 
-	// 模型与工具 span 必须挂在某个 turn span 之下。
+	// The model and tool spans must hang under one of the turn spans.
 	for _, name := range []string{"harness9.llm_request", "harness9.tool"} {
 		for _, s := range byName[name] {
 			if !turnIDs[s.Parent().SpanID()] {
@@ -522,8 +522,8 @@ func TestWithTelemetrySpanNesting(t *testing.T) {
 	}
 }
 
-// TestWithTelemetryNilIsNoop 确认 WithTelemetry(nil) 不产生任何 Span：
-// 同一个 TracerProvider 在 WithTelemetry(tp) 时能收到 Span，传 nil 后数量不变。
+// TestWithTelemetryNilIsNoop checks that WithTelemetry(nil) produces no spans at all:
+// the same TracerProvider receives spans with WithTelemetry(tp), and the count stays the same after nil is passed.
 func TestWithTelemetryNilIsNoop(t *testing.T) {
 	sr := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))

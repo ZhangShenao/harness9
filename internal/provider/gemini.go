@@ -1,6 +1,6 @@
-// Package provider — Google Gemini 原生 API 适配器。
-// 本文件实现基于 Gemini generateContent / streamGenerateContent REST API 的 LLMProvider，
-// 覆盖并行函数调用、thinking 推理增量与 token 用量提取。
+// Package provider — adapter for the native Google Gemini API.
+// This file implements LLMProvider on the Gemini generateContent / streamGenerateContent REST API,
+// including parallel function calls, thinking deltas and token usage.
 package provider
 
 import (
@@ -18,49 +18,49 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// DefaultGeminiBaseURL 是 Gemini API 的默认根地址，SDK 风格路径在其后拼接
-// /models/{model}:generateContent。
+// DefaultGeminiBaseURL is the default root address of the Gemini API; SDK-style paths are appended to it
+// /models/{model}:generateContent.
 const DefaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
 
-// DefaultGeminiModel 是支持工具调用、流式与 thinking 的默认模型 ID。
+// DefaultGeminiModel is the default model ID, which supports tool calling, streaming and thinking.
 const DefaultGeminiModel = "gemini-2.5-flash"
 
-// geminiMaxPerPartToolCalls 限制单个 part 的解析循环上限，避免畸形响应无限解析。
-// Gemini 每个 functionCall 独占一个 part，这里只作为防御性上界。
+// geminiMaxPerPartToolCalls caps the parse loop for one part, so a malformed response cannot be parsed forever.
+// Gemini gives every functionCall its own part, so this is only a defensive upper bound.
 const geminiMaxPerPartToolCalls = 64
 
-// GeminiProvider 是 LLMProvider 的 Google Gemini 原生实现。
+// GeminiProvider is the native Google Gemini implementation of LLMProvider.
 //
-// 与 OpenAI 兼容层的差异：
-//   - 认证使用 x-goog-api-key 请求头，而非 Authorization: Bearer；
-//   - 消息统一为 contents[]，每条 content 带 role（user / model）与 parts[]；
-//   - 系统提示词走独立的 systemInstruction 字段；
-//   - 工具结果以 functionResponse part 回传，并要求携带函数名（Gemini 没有 tool_call_id）；
-//   - 推理内容以 thought:true 的 part 返回。
+// Differences from the OpenAI-compatible layer:
+//   - Authentication uses the x-goog-api-key request header, not Authorization: Bearer;
+//   - Messages are contents[], each content with a role (user / model) and parts[];
+//   - The system prompt goes into a separate systemInstruction field;
+//   - Tool results are sent back as functionResponse parts that must carry the function name (Gemini has no tool_call_id);
+//   - Reasoning content is returned as parts with thought:true.
 //
-// 通过 GEMINI_API_KEY 与可选的 GEMINI_BASE_URL 配置，因此同一实现可对接官方端点或代理。
+// It is configured with GEMINI_API_KEY and the optional GEMINI_BASE_URL, so one implementation serves the official endpoint or a proxy.
 type GeminiProvider struct {
-	// apiKey Gemini API Key。
+	// apiKey is the Gemini API key.
 	apiKey string
-	// baseURL API 根地址（不含 /models/...）。
+	// baseURL is the API root address (without /models/...).
 	baseURL string
-	// model 模型标识符，如 "gemini-2.5-flash"。
+	// model is the model identifier, e.g. "gemini-2.5-flash".
 	model string
-	// thinkingBudget 启用 thinking 时的 token 预算；0 表示不发送 thinkingConfig。
+	// thinkingBudget is the token budget when thinking is on; 0 means that no thinkingConfig is sent.
 	thinkingBudget int
-	// includeThoughts 为 true 时请求 Gemini 在响应中返回 thought part。
+	// includeThoughts, when true, asks Gemini to return thought parts in the response.
 	includeThoughts bool
-	// client 复用连接的 HTTP 客户端，超时由 providerRequestTimeout 控制。
+	// client is the connection-reusing HTTP client; its timeout is set by providerRequestTimeout.
 	client *http.Client
-	// callSeq 为合成的工具调用 ID 提供进程内唯一后缀（Gemini 不返回调用 ID）。
+	// callSeq gives synthesized tool call IDs a suffix that is unique within the process (Gemini returns no call IDs).
 	callSeq atomic.Uint64
 }
 
-// GeminiOption 是 GeminiProvider 的功能选项类型。
+// GeminiOption is the functional option type of GeminiProvider.
 type GeminiOption func(*GeminiProvider)
 
-// WithGeminiThinking 启用 thinking 并设置推理 token 预算（budget 为 0 时使用模型默认预算）。
-// 同时打开 includeThoughts，使流式响应能收到 StreamChunkThinkingDelta。
+// WithGeminiThinking turns on thinking and sets the reasoning token budget (budget 0 uses the model's default).
+// It also turns on includeThoughts, so that streamed responses deliver StreamChunkThinkingDelta.
 func WithGeminiThinking(budget int) GeminiOption {
 	return func(p *GeminiProvider) {
 		if budget < 0 {
@@ -71,9 +71,9 @@ func WithGeminiThinking(budget int) GeminiOption {
 	}
 }
 
-// NewGeminiProvider 创建 GeminiProvider。
-// 从 GEMINI_API_KEY 读取密钥（必填），GEMINI_BASE_URL 缺省时使用 DefaultGeminiBaseURL。
-// 空模型名回退到 DefaultGeminiModel。
+// NewGeminiProvider creates a GeminiProvider.
+// It reads the key from GEMINI_API_KEY (required) and uses DefaultGeminiBaseURL when GEMINI_BASE_URL is not set.
+// An empty model name falls back to DefaultGeminiModel.
 func NewGeminiProvider(model string, opts ...GeminiOption) (*GeminiProvider, error) {
 	apiKey := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
 	if apiKey == "" {
@@ -98,7 +98,7 @@ func NewGeminiProvider(model string, opts ...GeminiOption) (*GeminiProvider, err
 	return p, nil
 }
 
-// geminiPart 是 content 中的单个片段：文本、推理文本、函数调用或函数结果。
+// geminiPart is one piece of a content: text, reasoning text, a function call or a function result.
 type geminiPart struct {
 	Text             string                  `json:"text,omitempty"`
 	Thought          bool                    `json:"thought,omitempty"`
@@ -106,48 +106,48 @@ type geminiPart struct {
 	FunctionResponse *geminiFunctionResponse `json:"functionResponse,omitempty"`
 }
 
-// geminiFunctionCall 是模型发起的工具调用；Gemini 不提供调用 ID，由适配器合成。
+// geminiFunctionCall is a tool call made by the model; Gemini gives no call ID, so the adapter synthesizes one.
 type geminiFunctionCall struct {
 	Name string         `json:"name"`
 	Args map[string]any `json:"args,omitempty"`
 }
 
-// geminiFunctionResponse 是工具执行结果，Name 必须与原始 functionCall 的名称一致。
+// geminiFunctionResponse is the result of running a tool; Name must match the name in the original functionCall.
 type geminiFunctionResponse struct {
 	Name     string         `json:"name"`
 	Response map[string]any `json:"response"`
 }
 
-// geminiContent 是一条对话消息：role 为 user 或 model。
+// geminiContent is one conversation message: role is user or model.
 type geminiContent struct {
 	Role  string       `json:"role,omitempty"`
 	Parts []geminiPart `json:"parts"`
 }
 
-// geminiFunctionDeclaration 描述一个可用工具。
+// geminiFunctionDeclaration describes one available tool.
 type geminiFunctionDeclaration struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Parameters  any    `json:"parameters,omitempty"`
 }
 
-// geminiTool 是工具声明的容器（Gemini 支持一次声明多组）。
+// geminiTool is the container of tool declarations (Gemini accepts several groups at once).
 type geminiTool struct {
 	FunctionDeclarations []geminiFunctionDeclaration `json:"functionDeclarations"`
 }
 
-// geminiThinkingConfig 控制 thinking 行为。
+// geminiThinkingConfig controls thinking.
 type geminiThinkingConfig struct {
 	IncludeThoughts bool `json:"includeThoughts,omitempty"`
 	ThinkingBudget  int  `json:"thinkingBudget,omitempty"`
 }
 
-// geminiGenerationConfig 是生成参数。
+// geminiGenerationConfig holds the generation parameters.
 type geminiGenerationConfig struct {
 	ThinkingConfig *geminiThinkingConfig `json:"thinkingConfig,omitempty"`
 }
 
-// geminiRequest 是 generateContent / streamGenerateContent 的请求体。
+// geminiRequest is the request body of generateContent / streamGenerateContent.
 type geminiRequest struct {
 	Contents          []geminiContent         `json:"contents"`
 	SystemInstruction *geminiContent          `json:"systemInstruction,omitempty"`
@@ -155,7 +155,7 @@ type geminiRequest struct {
 	GenerationConfig  *geminiGenerationConfig `json:"generationConfig,omitempty"`
 }
 
-// geminiUsageMetadata 是 token 用量；thoughts 单独计数但计入输出。
+// geminiUsageMetadata is the token usage; thoughts are counted separately but are part of the output.
 type geminiUsageMetadata struct {
 	PromptTokenCount     int `json:"promptTokenCount"`
 	CandidatesTokenCount int `json:"candidatesTokenCount"`
@@ -163,7 +163,7 @@ type geminiUsageMetadata struct {
 	TotalTokenCount      int `json:"totalTokenCount"`
 }
 
-// schemaUsage 将 Gemini 用量换算为内部结构：推理 token 属于输出。
+// schemaUsage converts Gemini usage into the internal structure: reasoning tokens count as output.
 func (u *geminiUsageMetadata) schemaUsage() *schema.Usage {
 	if u == nil {
 		return nil
@@ -174,7 +174,7 @@ func (u *geminiUsageMetadata) schemaUsage() *schema.Usage {
 	}
 }
 
-// geminiResponse 是单次响应（阻塞或流式 chunk）的解析结构。
+// geminiResponse is the parsed form of one response (blocking, or one stream chunk).
 type geminiResponse struct {
 	Candidates []struct {
 		Content      geminiContent `json:"content"`
@@ -188,7 +188,7 @@ type geminiResponse struct {
 	} `json:"error"`
 }
 
-// Generate 实现 LLMProvider 的阻塞式调用。
+// Generate implements the blocking call of LLMProvider.
 func (p *GeminiProvider) Generate(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
 	reqBody, err := p.buildRequest(msgs, availableTools)
 	if err != nil {
@@ -215,8 +215,8 @@ func (p *GeminiProvider) Generate(ctx context.Context, msgs []schema.Message, av
 	return p.extractMessage(parsed.Candidates[0].Content.Parts), parsed.UsageMetadata.schemaUsage(), nil
 }
 
-// GenerateStream 实现 LLMProvider 的流式调用（SSE，alt=sse）。
-// 文本与推理增量即时下发；工具调用在流结束后随 StreamChunkDone 输出。
+// GenerateStream implements the streaming call of LLMProvider (SSE, alt=sse).
+// Text and reasoning deltas are sent immediately; tool calls are delivered with StreamChunkDone after the stream ends.
 func (p *GeminiProvider) GenerateStream(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
 	reqBody, err := p.buildRequest(msgs, availableTools)
 	if err != nil {
@@ -238,7 +238,7 @@ func (p *GeminiProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 		var usage *schema.Usage
 
 		scanner := bufio.NewScanner(resp.Body)
-		// SSE 单行可能承载较长的 JSON（含完整函数参数），放宽缓冲上限。
+		// One SSE line can carry long JSON (with complete function arguments), so the buffer limit is raised.
 		scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 
 		for scanner.Scan() {
@@ -271,7 +271,7 @@ func (p *GeminiProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 				case part.FunctionCall != nil:
 					toolCalls = append(toolCalls, p.newToolCall(part.FunctionCall))
 				case part.Text == "":
-					// 空 part 无内容可下发。
+					// An empty part has nothing to send.
 				case part.Thought:
 					if !sendStreamChunk(ctx, ch, schema.StreamChunk{Type: schema.StreamChunkThinkingDelta, Delta: part.Text}) {
 						return
@@ -307,7 +307,7 @@ func (p *GeminiProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 	return ch, nil
 }
 
-// buildRequest 将内部消息与工具定义转换为 Gemini 请求体。
+// buildRequest turns internal messages and tool definitions into a Gemini request body.
 func (p *GeminiProvider) buildRequest(msgs []schema.Message, availableTools []schema.ToolDefinition) (*geminiRequest, error) {
 	contents, systemPrompt, err := p.convertMessages(msgs)
 	if err != nil {
@@ -331,7 +331,7 @@ func (p *GeminiProvider) buildRequest(msgs []schema.Message, availableTools []sc
 	return reqBody, nil
 }
 
-// doRequest 发送 POST 请求并校验状态码，返回原始响应供调用方解析。
+// doRequest sends the POST request, checks the status code and returns the raw response for the caller to parse.
 func (p *GeminiProvider) doRequest(ctx context.Context, action string, reqBody *geminiRequest) (*http.Response, error) {
 	raw, err := json.Marshal(reqBody)
 	if err != nil {
@@ -358,15 +358,15 @@ func (p *GeminiProvider) doRequest(ctx context.Context, action string, reqBody *
 	return resp, nil
 }
 
-// convertMessages 将内部消息转换为 Gemini contents，并提取系统提示词。
+// convertMessages converts internal messages into Gemini contents and extracts the system prompt.
 //
-// 转换规则：
-//   - RoleSystem   → systemInstruction（多条 system 以空行拼接）
-//   - RoleUser     → role=user；带 ToolCallID 时转为 functionResponse part
-//   - RoleAssistant → role=model；文本 part + 每个工具调用一个 functionCall part
+// Conversion rules:
+//   - RoleSystem   → systemInstruction (several system messages are joined with a blank line)
+//   - RoleUser     → role=user; with a ToolCallID it becomes a functionResponse part
+//   - RoleAssistant → role=model; a text part plus one functionCall part per tool call
 //
-// 同时记录 toolCall ID → 函数名映射：Gemini 的 functionResponse 只认函数名，
-// 而内部工具结果消息只携带 ToolCallID。
+// It also records the mapping from tool call ID to function name: a Gemini functionResponse knows only function names,
+// while internal tool result messages carry only the ToolCallID.
 func (p *GeminiProvider) convertMessages(msgs []schema.Message) ([]geminiContent, string, error) {
 	var contents []geminiContent
 	var systemParts []string
@@ -383,7 +383,7 @@ func (p *GeminiProvider) convertMessages(msgs []schema.Message) ([]geminiContent
 			if msg.ToolCallID != "" {
 				name := toolNames[msg.ToolCallID]
 				if name == "" {
-					// 历史中缺少对应的 assistant 工具调用时退回 ID，保证请求结构合法。
+					// When the history has no matching assistant tool call, fall back to the ID so that the request stays valid.
 					name = msg.ToolCallID
 				}
 				result := map[string]any{"output": msg.Content}
@@ -393,8 +393,8 @@ func (p *GeminiProvider) convertMessages(msgs []schema.Message) ([]geminiContent
 				part := geminiPart{
 					FunctionResponse: &geminiFunctionResponse{Name: name, Response: result},
 				}
-				// 并行工具调用的结果必须合并在同一个 user turn 中回传，
-				// 否则 Gemini 会把它们当成多轮对话而丢失并行语义。
+				// Results of parallel tool calls must be merged into the same user turn,
+				// otherwise Gemini treats them as several turns and the parallel meaning is lost.
 				if n := len(contents); n > 0 && contents[n-1].Role == "user" && onlyFunctionResponses(contents[n-1].Parts) {
 					contents[n-1].Parts = append(contents[n-1].Parts, part)
 				} else {
@@ -433,7 +433,7 @@ func (p *GeminiProvider) convertMessages(msgs []schema.Message) ([]geminiContent
 	return contents, strings.Join(systemParts, "\n\n"), nil
 }
 
-// onlyFunctionResponses 判断 parts 是否全部为函数结果，用于决定能否并入同一 user turn。
+// onlyFunctionResponses reports whether all parts are function results, to decide if they can join the same user turn.
 func onlyFunctionResponses(parts []geminiPart) bool {
 	if len(parts) == 0 {
 		return false
@@ -446,8 +446,8 @@ func onlyFunctionResponses(parts []geminiPart) bool {
 	return true
 }
 
-// convertTools 将内部工具定义转换为 Gemini functionDeclarations。
-// InputSchema 已是 JSON Schema 形态，可原样作为 parameters 下发。
+// convertTools converts internal tool definitions into Gemini functionDeclarations.
+// InputSchema already has the shape of JSON Schema, so it is sent as parameters unchanged.
 func (p *GeminiProvider) convertTools(availableTools []schema.ToolDefinition) []geminiTool {
 	if len(availableTools) == 0 {
 		return nil
@@ -463,7 +463,7 @@ func (p *GeminiProvider) convertTools(availableTools []schema.ToolDefinition) []
 	return []geminiTool{{FunctionDeclarations: decls}}
 }
 
-// newToolCall 把 Gemini functionCall 转换为内部 ToolCall，并合成唯一 ID。
+// newToolCall converts a Gemini functionCall into an internal ToolCall and synthesizes a unique ID.
 func (p *GeminiProvider) newToolCall(fc *geminiFunctionCall) schema.ToolCall {
 	args, err := json.Marshal(fc.Args)
 	if err != nil {
@@ -476,8 +476,8 @@ func (p *GeminiProvider) newToolCall(fc *geminiFunctionCall) schema.ToolCall {
 	}
 }
 
-// extractMessage 从 parts 中提取阻塞式响应的 Message：合并正文文本与工具调用，
-// 推理 part（thought:true）不计入 Content，与 OpenAI/Anthropic 的非流式行为一致。
+// extractMessage builds the Message of a blocking response from parts: it merges the body text and the tool calls,
+// and leaves reasoning parts (thought:true) out of Content, like the non-streaming behavior of OpenAI and Anthropic.
 func (p *GeminiProvider) extractMessage(parts []geminiPart) *schema.Message {
 	msg := &schema.Message{Role: schema.RoleAssistant}
 	for i, part := range parts {
@@ -488,7 +488,7 @@ func (p *GeminiProvider) extractMessage(parts []geminiPart) *schema.Message {
 		case part.FunctionCall != nil:
 			msg.ToolCalls = append(msg.ToolCalls, p.newToolCall(part.FunctionCall))
 		case part.Thought:
-			// 非流式模式不暴露推理内容（Message 无 thinking 字段）。
+			// Non-streaming mode does not expose reasoning content (Message has no thinking field).
 		default:
 			msg.Content += part.Text
 		}

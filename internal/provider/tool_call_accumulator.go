@@ -1,13 +1,13 @@
-// Provider 层流式响应辅助：跨厂商共享的工具调用累积器。
+// Streaming helper for the Provider layer: a tool call accumulator shared across vendors.
 //
-// OpenAI 和 Anthropic 的流式 API 都会把单个工具调用的字段拆成多个 chunk 发送：
+// The streaming APIs of both OpenAI and Anthropic split the fields of one tool call over several chunks:
 //
-//	首个 chunk      — 携带 ID、Name（标识工具调用开始）
-//	后续若干 chunk  — 携带参数 JSON 的部分片段（input_json_delta / function.arguments）
+//	first chunk       — carries ID and Name (marks the start of the tool call)
+//	following chunks  — carry fragments of the arguments JSON (input_json_delta / function.arguments)
 //
-// 消费方需按 Index 把这些增量合并为完整的 schema.ToolCall。两个 Provider 此前各自
-// 维护了功能完全相同的累积器（openaiToolCallAccumulator / anthropicToolCallAccumulator），
-// 本文件抽出统一实现。
+// The consumer has to merge these deltas by Index into a complete schema.ToolCall. The two Providers used to keep
+// their own identical accumulators (openaiToolCallAccumulator / anthropicToolCallAccumulator);
+// this file holds the single shared implementation.
 package provider
 
 import (
@@ -17,8 +17,8 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// toolCallAccumulator 缓存单个工具调用在流式过程中分片到达的字段。
-// Arguments 使用 strings.Builder 增量拼接，避免反复内存分配。
+// toolCallAccumulator buffers the fields of one tool call as they arrive in pieces during streaming.
+// Arguments is built up with a strings.Builder to avoid repeated allocations.
 type toolCallAccumulator struct {
 	index int
 	id    string
@@ -26,16 +26,16 @@ type toolCallAccumulator struct {
 	args  strings.Builder
 }
 
-// toolCallAccumulators 按 Index 组织的累积器集合，供 OpenAI/Anthropic 流式 Provider 复用。
-// 同一流中可能同时存在多个并行工具调用（Parallel Tool Calling），各自通过 Index 隔离。
+// toolCallAccumulators is a set of accumulators keyed by Index, shared by the OpenAI and Anthropic streaming Providers.
+// One stream can carry several parallel tool calls (Parallel Tool Calling), each kept apart by its Index.
 type toolCallAccumulators map[int]*toolCallAccumulator
 
-// newToolCallAccumulators 创建空的累积器集合。
+// newToolCallAccumulators creates an empty set of accumulators.
 func newToolCallAccumulators() toolCallAccumulators {
 	return make(toolCallAccumulators)
 }
 
-// get 返回 idx 对应的累积器，不存在时按需创建并写入集合。
+// get returns the accumulator for idx, creating it and adding it to the set if it does not exist.
 func (a toolCallAccumulators) get(idx int) *toolCallAccumulator {
 	if acc, ok := a[idx]; ok {
 		return acc
@@ -45,27 +45,27 @@ func (a toolCallAccumulators) get(idx int) *toolCallAccumulator {
 	return acc
 }
 
-// start 在流式响应首次出现某工具调用时记录 ID 和 Name。
-// 重复调用相同 idx 会覆盖旧值（理论上不会发生，由 Provider 保证只在 *_start 时调用）。
+// start records ID and Name when a tool call first appears in the streamed response.
+// A repeated call for the same idx overwrites the old values (should not happen: Providers call it only on *_start).
 func (a toolCallAccumulators) start(idx int, id, name string) {
 	acc := a.get(idx)
 	acc.id = id
 	acc.name = name
 }
 
-// appendArgs 把参数 JSON 的部分片段追加到 idx 对应累积器的缓冲区。
+// appendArgs appends a fragment of the arguments JSON to the buffer of the accumulator for idx.
 func (a toolCallAccumulators) appendArgs(idx int, partial string) {
 	a.get(idx).args.WriteString(partial)
 }
 
-// finalize 按 Index 升序重组累积结果为 ToolCall 列表，供 StreamChunkDone 携带。
-// 返回 nil 表示流中没有工具调用（不应作为错误处理）。
+// finalize assembles the accumulated results into a ToolCall list in ascending Index order, carried by StreamChunkDone.
+// A nil result means the stream had no tool calls (not an error).
 //
-// 关键修正：先收集实际存在的 key 再升序遍历，而非假设 key 从 0 连续。
-// Anthropic 流中 index 是 content-block 序号——开启 extended thinking 或有正文时，
-// thinking/text 块占据 index 0，tool_use 块从 1 起，key 集合形如 {1,2,3} 而非 {0,1,2}。
-// 旧实现 `for i:=0;i<len(a);i++` 会因 a[0] 不存在而漏掉末尾的工具调用，
-// 导致模型实际发出的工具调用被静默丢弃。
+// Important fix: collect the keys that actually exist and walk them in ascending order, instead of assuming that keys run from 0.
+// In an Anthropic stream, index is the content block number: with extended thinking or text present,
+// the thinking/text block takes index 0 and tool_use blocks start at 1, so the key set is {1,2,3}, not {0,1,2}.
+// The old loop `for i:=0;i<len(a);i++` missed the last tool calls because a[0] did not exist,
+// silently dropping tool calls that the model had made.
 func (a toolCallAccumulators) finalize() []schema.ToolCall {
 	if len(a) == 0 {
 		return nil

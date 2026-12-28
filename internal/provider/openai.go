@@ -1,5 +1,5 @@
-// Package provider — OpenAI 兼容 API 适配器。
-// 本文件实现基于 OpenAI Chat Completion API 的 LLMProvider，支持 OpenAI 官方、Azure、OpenRouter 等兼容端点。
+// Package provider — adapter for OpenAI-compatible APIs.
+// This file implements LLMProvider on the OpenAI Chat Completion API, for OpenAI, Azure, OpenRouter and other compatible endpoints.
 package provider
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/openai/openai-go/v3/shared"
 )
 
-// providerEnvInt 读取整型环境变量，缺省/非法时返回 def。
+// providerEnvInt reads an integer environment variable and returns def when it is unset or invalid.
 func providerEnvInt(key string, def int) int {
 	if v := os.Getenv(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -29,62 +29,62 @@ func providerEnvInt(key string, def int) int {
 	return def
 }
 
-// providerRequestTimeout 返回单次 LLM 请求的超时（默认 600s）。
-// 用于防止"连接已建立但服务端中途挂起、字节不再流动"的请求吞掉整个实例预算；
-// 取值需远小于实例级超时、又足够长以容纳一次完整生成。env: LLM_REQUEST_TIMEOUT_SECS。
+// providerRequestTimeout returns the timeout of a single LLM request (600s by default).
+// It stops a request where the connection is up but the server hangs and no more bytes arrive from using up the whole instance budget.
+// The value should be well below the instance timeout and still long enough for one full generation. env: LLM_REQUEST_TIMEOUT_SECS.
 func providerRequestTimeout() time.Duration {
 	return time.Duration(providerEnvInt("LLM_REQUEST_TIMEOUT_SECS", 600)) * time.Second
 }
 
-// providerMaxRetries 返回 SDK 内置重试次数（默认 5，高于 SDK 默认 2）。
-// 覆盖批量评测下常见的 429 限流；SDK 会自动遵循 Retry-After。env: LLM_MAX_RETRIES。
-// 注意：SDK 重试仅覆盖首字节到达前的错误，流式中途断连由引擎层 WithGenerateRetry 兜底。
+// providerMaxRetries returns the number of retries built into the SDK (5 by default, above the SDK default of 2).
+// This covers the 429 rate limits common in batch evaluation; the SDK honors Retry-After. env: LLM_MAX_RETRIES.
+// Note: SDK retries only cover errors before the first byte; a stream that breaks midway is handled by WithGenerateRetry in the engine.
 func providerMaxRetries() int {
 	return providerEnvInt("LLM_MAX_RETRIES", 5)
 }
 
-// OpenAIProvider 是 LLMProvider 的 OpenAI 兼容实现，支持所有遵循 OpenAI Chat Completion API
-// 规范的后端（包括 OpenAI 官方、Azure OpenAI、OpenRouter 等兼容端点）。
+// OpenAIProvider is the OpenAI-compatible implementation of LLMProvider. It works with any backend that follows the
+// OpenAI Chat Completion API (OpenAI itself, Azure OpenAI, OpenRouter and other compatible endpoints).
 //
-// 通过 OPENAI_API_KEY 和 OPENAI_BASE_URL 环境变量配置认证和端点，
-// 使同一实现可灵活对接不同的 OpenAI 兼容服务。
+// Authentication and endpoint come from the OPENAI_API_KEY and OPENAI_BASE_URL environment variables,
+// so one implementation can be pointed at different OpenAI-compatible services.
 //
-// 内部架构采用统一的消息转换层：Generate 和 GenerateStream 共享同一套 convertMessages /
-// convertTools 转换逻辑，仅在底层 SDK 调用方式上有所不同：
-//   - Generate 使用 client.New()（阻塞式）
-//   - GenerateStream 使用 client.NewStreaming()（流式）
+// Both methods share one message conversion layer: Generate and GenerateStream use the same convertMessages /
+// convertTools logic and differ only in how they call the underlying SDK:
+//   - Generate uses client.New() (blocking)
+//   - GenerateStream uses client.NewStreaming() (streaming)
 type OpenAIProvider struct {
-	// client OpenAI SDK 客户端，封装了 HTTP 通信、认证和重试逻辑。
+	// client is the OpenAI SDK client, which handles HTTP, authentication and retries.
 	client openai.ChatCompletionService
-	// model 模型标识符，如 "gpt-4o"、"openai/gpt-5.4-mini" 等，直接传递给 Chat Completion API。
+	// model is the model identifier, e.g. "gpt-4o" or "openai/gpt-5.4-mini", passed to the Chat Completion API as is.
 	model string
-	// includeReasoning 为 true 时在请求体中注入 include_reasoning=true，
-	// 用于 OpenRouter 等代理层将推理内容暴露在 delta.reasoning 字段中。
+	// includeReasoning, when true, adds include_reasoning=true to the request body,
+	// so that proxies such as OpenRouter expose reasoning content in the delta.reasoning field.
 	includeReasoning bool
 }
 
-// OpenAIOption 是 OpenAIProvider 的功能选项类型。
+// OpenAIOption is the functional option type of OpenAIProvider.
 type OpenAIOption func(*OpenAIProvider)
 
-// WithIncludeReasoning 在每次请求中注入 include_reasoning=true，
-// 使 OpenRouter 在流式响应的 delta.reasoning 字段中返回推理内容。
-// 对不支持此参数的后端无副作用（参数被忽略）。
+// WithIncludeReasoning adds include_reasoning=true to every request,
+// so that OpenRouter returns reasoning content in the delta.reasoning field of streamed responses.
+// Backends that do not support the parameter ignore it.
 func WithIncludeReasoning() OpenAIOption {
 	return func(p *OpenAIProvider) {
 		p.includeReasoning = true
 	}
 }
 
-// baseURLEnablesReasoning 判断给定的 base URL 是否为需要 include_reasoning=true
-// 才会暴露推理内容的 OpenAI 兼容网关（OpenRouter、Requesty）。
+// baseURLEnablesReasoning reports whether the base URL is an OpenAI-compatible gateway that exposes reasoning
+// content only with include_reasoning=true (OpenRouter, Requesty).
 func baseURLEnablesReasoning(baseURL string) bool {
 	return strings.Contains(baseURL, "openrouter") || strings.Contains(baseURL, "requesty")
 }
 
-// NewOpenAIProvider 创建并返回 OpenAIProvider 实例。
-// 从环境变量读取 OPENAI_API_KEY 和 OPENAI_BASE_URL 完成认证配置。
-// 当 OPENAI_BASE_URL 中包含 "openrouter" 时自动启用 includeReasoning，
-// 使 OpenRouter 在流式响应中暴露推理内容（delta.reasoning 字段）。
+// NewOpenAIProvider creates and returns an OpenAIProvider.
+// It reads OPENAI_API_KEY and OPENAI_BASE_URL from the environment for authentication.
+// includeReasoning is turned on automatically when OPENAI_BASE_URL contains "openrouter",
+// so that OpenRouter exposes reasoning content in streamed responses (the delta.reasoning field).
 func NewOpenAIProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, error) {
 	apiKey := os.Getenv("OPENAI_API_KEY")
 	if apiKey == "" {
@@ -97,12 +97,12 @@ func NewOpenAIProvider(model string, opts ...OpenAIOption) (*OpenAIProvider, err
 	return newOpenAICompatProvider(apiKey, baseURL, model, opts...)
 }
 
-// newOpenAICompatProvider 保留现有端点从 OpenAI SDK 继承的默认选项。
+// newOpenAICompatProvider keeps the default options that existing endpoints inherit from the OpenAI SDK.
 func newOpenAICompatProvider(apiKey, baseURL, model string, opts ...OpenAIOption) (*OpenAIProvider, error) {
 	return newChatProvider(apiKey, baseURL, model, openai.DefaultClientOptions(), opts...)
 }
 
-// newChatProvider 共享认证、端点、超时和重试配置。直接构造 Chat 服务可显式选择是否继承 OPENAI_*。
+// newChatProvider shares authentication, endpoint, timeout and retry setup. Building the Chat service directly makes inheriting OPENAI_* an explicit choice.
 func newChatProvider(apiKey, baseURL, model string, defaults []option.RequestOption, opts ...OpenAIOption) (*OpenAIProvider, error) {
 	settings := append(defaults,
 		option.WithAPIKey(apiKey),
@@ -113,8 +113,8 @@ func newChatProvider(apiKey, baseURL, model string, defaults []option.RequestOpt
 	p := &OpenAIProvider{
 		client: openai.NewChatCompletionService(settings...),
 		model:  model,
-		// OpenRouter 和 Requesty 需要 include_reasoning=true 才会在 delta.reasoning 中返回推理内容。
-		// 两者均为 OpenAI 兼容网关，使用相同的 reasoning 字段；其他后端不含此参数时默认忽略，不产生副作用。
+		// OpenRouter and Requesty return reasoning content in delta.reasoning only with include_reasoning=true.
+		// Both are OpenAI-compatible gateways using the same reasoning field; other backends ignore the parameter.
 		includeReasoning: baseURLEnablesReasoning(baseURL),
 	}
 	for _, opt := range opts {
@@ -123,9 +123,9 @@ func newChatProvider(apiKey, baseURL, model string, defaults []option.RequestOpt
 	return p, nil
 }
 
-// Generate 实现 LLMProvider 接口的阻塞式调用。
-// 通过共享的 convertMessages / convertTools 完成类型转换后，
-// 调用 OpenAI SDK 的 Chat Completions API 获取完整响应，并提取实际 token 用量。
+// Generate implements the blocking call of the LLMProvider interface.
+// It converts types with the shared convertMessages / convertTools,
+// calls the Chat Completions API of the OpenAI SDK for the full response and extracts the actual token usage.
 func (p *OpenAIProvider) Generate(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
 	openaiMsgs := p.convertMessages(msgs)
 	openaiTools, err := p.convertTools(availableTools)
@@ -161,10 +161,10 @@ func (p *OpenAIProvider) Generate(ctx context.Context, msgs []schema.Message, av
 	return p.extractMessage(resp.Choices[0].Message), usage, nil
 }
 
-// GenerateStream 实现 LLMProvider 接口的流式调用。
-// 在独立 goroutine 中迭代 SDK 流，文本增量发送 StreamChunkTextDelta，
-// 工具调用通过 accumulator 累积后随 StreamChunkDone 一并输出。
-// 通过 StreamOptions.IncludeUsage 请求实际 token 用量，在末尾 chunk 中提取并随 Done 发出。
+// GenerateStream implements the streaming call of the LLMProvider interface.
+// It iterates over the SDK stream in its own goroutine and sends text deltas as StreamChunkTextDelta;
+// tool calls are collected by the accumulator and delivered with StreamChunkDone.
+// It asks for the actual token usage with StreamOptions.IncludeUsage, reads it from the last chunk and sends it with Done.
 func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
 	openaiMsgs := p.convertMessages(msgs)
 	openaiTools, err := p.convertTools(availableTools)
@@ -175,7 +175,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 	reqParams := openai.ChatCompletionNewParams{
 		Model:    p.model,
 		Messages: openaiMsgs,
-		// IncludeUsage 使 OpenAI 在流末尾的空 Choices chunk 中填充 Usage 字段。
+		// IncludeUsage makes OpenAI fill the Usage field in a final chunk with empty Choices.
 		StreamOptions: openai.ChatCompletionStreamOptionsParam{
 			IncludeUsage: openai.Bool(true),
 		},
@@ -202,7 +202,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 		for stream.Next() {
 			chunk := stream.Current()
 
-			// 末尾 Usage chunk：Choices 为空，但 Usage 已填充（当 IncludeUsage=true 时）。
+			// Final usage chunk: Choices is empty but Usage is filled in (when IncludeUsage=true).
 			if chunk.Usage.PromptTokens > 0 {
 				actualUsage = &schema.Usage{
 					InputTokens:  int(chunk.Usage.PromptTokens),
@@ -214,7 +214,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 				continue
 			}
 
-			// 提取 reasoning_content（DeepSeek-R1 等模型通过此字段暴露推理内容）。
+			// Extract reasoning_content (models such as DeepSeek-R1 expose reasoning through this field).
 			if rc := extractReasoningContent(chunk.RawJSON()); rc != "" {
 				if !sendStreamChunk(ctx, ch, schema.StreamChunk{
 					Type:  schema.StreamChunkThinkingDelta,
@@ -248,7 +248,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 		}
 
 		if err := stream.Err(); err != nil {
-			// 流式错误：使用 select 避免 context 取消后 goroutine 永久阻塞在 channel 发送上。
+			// Stream error: select keeps the goroutine from blocking forever on the channel send after the context is canceled.
 			select {
 			case <-ctx.Done():
 			case ch <- schema.StreamChunk{
@@ -265,7 +265,7 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 			ToolCalls: toolAccs.finalize(),
 		}
 
-		// Done chunk：使用 select 避免 context 取消时阻塞。
+		// Done chunk: uses select so that it does not block when the context is canceled.
 		select {
 		case <-ctx.Done():
 		case ch <- schema.StreamChunk{
@@ -279,13 +279,13 @@ func (p *OpenAIProvider) GenerateStream(ctx context.Context, msgs []schema.Messa
 	return ch, nil
 }
 
-// convertMessages 将内部 schema.Message 转换为 OpenAI SDK 的消息参数格式。
-// Generate 和 GenerateStream 共享此方法，避免重复的转换逻辑。
+// convertMessages converts internal schema.Message values into OpenAI SDK message parameters.
+// Generate and GenerateStream share this method, which avoids duplicating the conversion.
 //
-// 转换规则：
+// Conversion rules:
 //   - schema.RoleSystem   → openai.SystemMessage
-//   - schema.RoleUser     → openai.UserMessage 或 openai.ToolMessage（带 ToolCallID 时）
-//   - schema.RoleAssistant → openai.ChatCompletionAssistantMessageParam（含 ToolCalls）
+//   - schema.RoleUser     → openai.UserMessage, or openai.ToolMessage (when it has a ToolCallID)
+//   - schema.RoleAssistant → openai.ChatCompletionAssistantMessageParam (with ToolCalls)
 func (p *OpenAIProvider) convertMessages(msgs []schema.Message) []openai.ChatCompletionMessageParamUnion {
 	var result []openai.ChatCompletionMessageParamUnion
 
@@ -335,8 +335,8 @@ func (p *OpenAIProvider) convertMessages(msgs []schema.Message) []openai.ChatCom
 	return result
 }
 
-// convertTools 将内部 schema.ToolDefinition 转换为 OpenAI SDK 的工具参数格式。
-// 返回 nil 表示无工具可用（用于 Phase 1 Thinking 的 nil tools 场景）。
+// convertTools converts internal schema.ToolDefinition values into OpenAI SDK tool parameters.
+// A nil result means no tools are available (used for the nil-tools case of Phase 1 Thinking).
 func (p *OpenAIProvider) convertTools(availableTools []schema.ToolDefinition) ([]openai.ChatCompletionToolUnionParam, error) {
 	if len(availableTools) == 0 {
 		return nil, nil
@@ -360,8 +360,8 @@ func (p *OpenAIProvider) convertTools(availableTools []schema.ToolDefinition) ([
 	return openaiTools, nil
 }
 
-// extractMessage 从 OpenAI SDK 的 ChatCompletionMessage 中提取 schema.Message。
-// 过滤非 function 类型的 ToolCalls，统一转换为 schema.ToolCall。
+// extractMessage builds a schema.Message from the ChatCompletionMessage of the OpenAI SDK.
+// It filters out ToolCalls that are not of type function and converts the rest to schema.ToolCall.
 func (p *OpenAIProvider) extractMessage(choice openai.ChatCompletionMessage) *schema.Message {
 	resultMsg := &schema.Message{
 		Role:    schema.RoleAssistant,
@@ -381,9 +381,9 @@ func (p *OpenAIProvider) extractMessage(choice openai.ChatCompletionMessage) *sc
 	return resultMsg
 }
 
-// convertToFunctionParameters 将 JSON Schema interface{} 转换为 OpenAI SDK 的 FunctionParameters 类型。
-// 优先路径：若 input 已是 map[string]interface{}，直接类型断言（无内存分配）。
-// 回退路径：先 Marshal 再 Unmarshal，适用于其他实现了 JSON 序列化的 Schema 类型。
+// convertToFunctionParameters converts a JSON Schema interface{} into the FunctionParameters type of the OpenAI SDK.
+// Fast path: if input already is a map[string]interface{}, a type assertion is enough (no allocation).
+// Fallback: Marshal and then Unmarshal, for other schema types that serialize to JSON.
 func convertToFunctionParameters(input interface{}) (shared.FunctionParameters, error) {
 	if m, ok := input.(map[string]interface{}); ok {
 		return shared.FunctionParameters(m), nil
@@ -399,13 +399,13 @@ func convertToFunctionParameters(input interface{}) (shared.FunctionParameters, 
 	return params, nil
 }
 
-// extractReasoningContent 从 OpenAI 兼容流式 chunk 的原始 JSON 中提取推理内容。
+// extractReasoningContent extracts reasoning content from the raw JSON of an OpenAI-compatible stream chunk.
 //
-// 两种字段格式均支持：
-//   - choices.0.delta.reasoning_content — DeepSeek-R1 原生格式
-//   - choices.0.delta.reasoning         — OpenRouter 代理 OpenAI gpt-5.x 等模型的格式
+// Both field formats are supported:
+//   - choices.0.delta.reasoning_content — the native DeepSeek-R1 format
+//   - choices.0.delta.reasoning         — the format of OpenRouter proxying models such as OpenAI gpt-5.x
 //
-// 标准 OpenAI 响应（无推理内容）返回空字符串，不产生副作用。
+// A standard OpenAI response (without reasoning) returns an empty string.
 func extractReasoningContent(rawJSON string) string {
 	if rc := gjson.Get(rawJSON, "choices.0.delta.reasoning_content").String(); rc != "" {
 		return rc
