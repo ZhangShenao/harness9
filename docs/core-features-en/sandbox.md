@@ -194,6 +194,8 @@ env, err := sandbox.NewBwrapEnvironment(ctx, workDir, sandbox.BwrapWorkspaceWrit
 
 The constructor does a trial run and returns `ErrBwrapUnavailable` when `bwrap` is missing or unprivileged user namespaces are restricted (for example by AppArmor on Ubuntu 24.04). The app then runs bash locally and shows the degraded badge with the reason.
 
+The workspace path is resolved once, when the environment is created. `RunBash` returns `ErrBwrapWorkDirChanged` if the configured path now points elsewhere or the directory was replaced. Restart harness9 after moving a workspace on purpose. The check runs before each command; it does not protect against a background process that swaps a parent directory between the check and the mount.
+
 Like Seatbelt, this is a behavior guardrail, not a security boundary: the whole filesystem stays readable and Unix sockets outside `/run` remain reachable.
 
 ---

@@ -32,10 +32,11 @@ func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy
 		return nil, fmt.Errorf("解析工作目录失败：%w", err)
 	}
 	env := &BwrapEnvironment{
-		id:      "bwrap-" + generateID(),
-		bin:     bin,
-		policy:  policy,
-		workDir: abs,
+		id:            "bwrap-" + generateID(),
+		bin:           bin,
+		policy:        policy,
+		workDir:       resolveSubpath(abs),
+		configuredDir: abs,
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, bwrapProbeTimeout)
@@ -45,6 +46,9 @@ func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy
 		return nil, fmt.Errorf("%w：试运行失败（常见原因：内核或 AppArmor 限制了非特权 user namespace）：%v %s",
 			ErrBwrapUnavailable, err, strings.TrimSpace(string(out)))
 	}
+	if env.workDirInfo, err = os.Stat(env.workDir); err != nil {
+		return nil, fmt.Errorf("%w：无法访问工作目录：%v", ErrBwrapUnavailable, err)
+	}
 	return env, nil
 }
 
@@ -52,6 +56,9 @@ func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy
 // 语义与 LocalEnvironment 一致：非零退出返回 (错误文本，nil)。
 // 输出经临时文件承接，原因同 SeatbeltEnvironment.RunBash。
 func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	if err := e.verifyWorkDir(); err != nil {
+		return "", err
+	}
 	tmp, err := os.CreateTemp("", "harness9-bwrap-*.log")
 	if err != nil {
 		return "", fmt.Errorf("创建临时输出文件失败：%w", err)

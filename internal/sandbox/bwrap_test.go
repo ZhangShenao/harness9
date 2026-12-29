@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -81,5 +82,56 @@ func TestBwrapBuildArgs_ReadOnlyWorkDirUnderRun(t *testing.T) {
 	seal := slices.Index(args, "--remount-ro")
 	if !(mask >= 0 && mask < back && back < seal) {
 		t.Fatalf("工作目录应在遮住 /run 之后、重新挂为只读之前挂回: %v", args)
+	}
+}
+
+func TestBwrapVerifyWorkDir(t *testing.T) {
+	mustDo := func(t *testing.T, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name    string
+		change  func(t *testing.T, base string)
+		changed bool
+	}{
+		{name: "unchanged", change: func(*testing.T, string) {}},
+		{name: "link retargeted", changed: true, change: func(t *testing.T, base string) {
+			link := filepath.Join(base, "link")
+			mustDo(t, os.Remove(link))
+			mustDo(t, os.Symlink(string(filepath.Separator), link))
+		}},
+		{name: "directory replaced by a link", changed: true, change: func(t *testing.T, base string) {
+			real := filepath.Join(base, "real")
+			mustDo(t, os.Rename(real, filepath.Join(base, "moved")))
+			mustDo(t, os.Symlink(string(filepath.Separator), real))
+		}},
+		{name: "directory replaced by another one", changed: true, change: func(t *testing.T, base string) {
+			real := filepath.Join(base, "real")
+			mustDo(t, os.Rename(real, filepath.Join(base, "moved")))
+			mustDo(t, os.Mkdir(real, 0o755))
+		}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			base := resolveSubpath(t.TempDir())
+			real := filepath.Join(base, "real")
+			link := filepath.Join(base, "link")
+			mustDo(t, os.Mkdir(real, 0o755))
+			if err := os.Symlink(real, link); err != nil {
+				t.Skipf("当前系统无法创建符号链接: %v", err)
+			}
+			info, err := os.Stat(real)
+			mustDo(t, err)
+			env := &BwrapEnvironment{workDir: real, configuredDir: link, workDirInfo: info}
+
+			tc.change(t, base)
+			if err := env.verifyWorkDir(); errors.Is(err, ErrBwrapWorkDirChanged) != tc.changed {
+				t.Fatalf("verifyWorkDir() = %v, 期望发生变化 = %v", err, tc.changed)
+			}
+		})
 	}
 }

@@ -96,6 +96,37 @@ func TestBwrapEnvironment_ReadOnly(t *testing.T) {
 	}
 }
 
+func TestBwrapEnvironment_WorkDirSymlinkReplaced(t *testing.T) {
+	base := resolveSubpath(t.TempDir())
+	tmpDir := filepath.Join(base, "tmp")
+	workDir := filepath.Join(base, "work")
+	outside := filepath.Join(base, "outside")
+	link := filepath.Join(tmpDir, "project")
+	for _, dir := range []string{tmpDir, workDir, outside} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 配置的工作目录是一个位于可写根内的符号链接，沙箱内的命令可以改写它。
+	if err := os.Symlink(workDir, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", tmpDir)
+	env := newTestBwrap(t, link, BwrapWorkspaceWrite)
+
+	if out, err := env.RunBash(context.Background(), fmt.Sprintf("ln -sfn / %q", link), link); err != nil || out != "" {
+		t.Fatalf("替换链接: %q, %v", out, err)
+	}
+	target := filepath.Join(outside, "f")
+	_, err := env.RunBash(context.Background(), fmt.Sprintf("echo no > %q", target), link)
+	if !errors.Is(err, ErrBwrapWorkDirChanged) {
+		t.Fatalf("链接被替换后应拒绝执行: %v", err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("越界文件不应出现在宿主机: %v", err)
+	}
+}
+
 // waitForFile 轮询等待文件出现非空内容。
 func waitForFile(t *testing.T, path string) {
 	t.Helper()

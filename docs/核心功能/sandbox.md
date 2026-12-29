@@ -194,6 +194,8 @@ env, err := sandbox.NewBwrapEnvironment(ctx, workDir, sandbox.BwrapWorkspaceWrit
 
 构造函数会试运行一次：未安装 `bwrap` 或系统限制了非特权 user namespace（例如 Ubuntu 24.04 的 AppArmor）时返回 `ErrBwrapUnavailable`，应用降级为本地执行，并显示带原因的降级标记。
 
+工作区路径在创建环境时解析一次并固定。若配置的路径指向了别处或目录被调包，`RunBash` 返回 `ErrBwrapWorkDirChanged`。有意移动工作区后请重启 harness9。检查发生在每条命令执行之前，无法防住后台进程在检查与挂载之间调换父目录。
+
 与 Seatbelt 相同，它是行为护栏而非安全边界：全盘可读，`/run` 之外的 Unix socket 仍可连接。
 
 ---

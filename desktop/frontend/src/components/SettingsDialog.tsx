@@ -13,7 +13,7 @@ export function SettingsDialog() {
 
   const [model, setModel] = useState(settings.model || modelInfo.model || "");
   const [perm, setPerm] = useState(settings.permission_mode || "default");
-  const [backend, setBackend] = useState(settings.sandbox_backend || "docker");
+  const [backend, setBackend] = useState(settings.sandbox_backend || "");
   const [hint, setHint] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -60,9 +60,11 @@ export function SettingsDialog() {
         <label className="field">
           <span className="field-label">沙箱后端</span>
           <select className="input" value={backend} onChange={(e) => setBackend(e.target.value)}>
+            {/* 未设置时保持为空，保存不会覆盖 SANDBOX_BACKEND 环境变量。 */}
+            {!settings.sandbox_backend && <option value="">默认（Docker，或 SANDBOX_BACKEND=bwrap）</option>}
             <option value="seatbelt">Seatbelt（macOS 原生，推荐）</option>
             <option value="docker">Docker（容器级强隔离）</option>
-            {backend === "bwrap" && <option value="bwrap">bubblewrap（仅 Linux）</option>}
+            <option value="bwrap">bubblewrap（仅 Linux）</option>
             <option value="off">关闭（本地进程直跑）</option>
           </select>
           <span className="dim small">Seatbelt 为 sandbox-exec 原生沙箱，零依赖秒启；Docker 提供更强隔离但需守护进程。重启应用生效。</span>

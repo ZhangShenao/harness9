@@ -22,6 +22,9 @@ const (
 // 或内核/安全策略禁止创建沙箱）。
 var ErrBwrapUnavailable = errors.New("sandbox: bubblewrap (bwrap) 不可用")
 
+// ErrBwrapWorkDirChanged 表示工作目录在环境创建后被替换或重定向。
+var ErrBwrapWorkDirChanged = errors.New("sandbox: 工作目录在沙箱创建后发生了变化，已拒绝执行（确认目录无误后重启 harness9）")
+
 // BwrapEnvironment 是基于 bubblewrap 的 Linux 原生沙箱环境。
 // 每次 RunBash 都在独立的 mount/PID/IPC/UTS namespace 中拉起子进程：
 // 整个文件系统只读挂载，再按策略叠加可写根。
@@ -30,10 +33,15 @@ var ErrBwrapUnavailable = errors.New("sandbox: bubblewrap (bwrap) 不可用")
 // （路径校验由工具层 safePath 负责）；定位是行为护栏而非安全边界：
 // 全盘可读，且 /run 之外的 Unix socket 仍可连接。
 type BwrapEnvironment struct {
-	id      string
-	bin     string
-	policy  BwrapPolicy
+	id     string
+	bin    string
+	policy BwrapPolicy
+	// workDir 是创建时解析掉符号链接的真实路径，之后固定不变。
 	workDir string
+	// configuredDir 是调用方给出的路径（可能是符号链接），workDirInfo 是创建时
+	// 目录的身份；两者用于在每次执行前发现目录被调包。
+	configuredDir string
+	workDirInfo   os.FileInfo
 	// extraWritableRoots 是 workspace-write 档在默认可写根之外追加的目录。
 	extraWritableRoots []string
 }
@@ -98,6 +106,22 @@ func (e *BwrapEnvironment) buildArgs() []string {
 		args = append(args, flag, root, root)
 	}
 	return args
+}
+
+// verifyWorkDir 确认工作目录仍是创建时的那一个。可写根之内的符号链接或父目录
+// 可以被沙箱内的命令替换；若跟随替换后的路径挂载，可写范围会随之扩大。
+func (e *BwrapEnvironment) verifyWorkDir() error {
+	for _, path := range []string{e.configuredDir, e.workDir} {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil || resolved != e.workDir {
+			return ErrBwrapWorkDirChanged
+		}
+	}
+	info, err := os.Stat(e.workDir)
+	if err != nil || !os.SameFile(info, e.workDirInfo) {
+		return ErrBwrapWorkDirChanged
+	}
+	return nil
 }
 
 // writableRoots 返回去重、符号链接解析后的可写根列表，首项总是 workDir。
