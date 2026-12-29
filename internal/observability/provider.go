@@ -138,7 +138,10 @@ func (p *TracingProvider) GenerateStream(ctx context.Context, messages []schema.
 // setInputAttrs 在 Span 上写入 langfuse.observation.input 和模型相关属性。
 // Langfuse v4 要求 observation 级别的 input 使用 langfuse.observation.input。
 func (p *TracingProvider) setInputAttrs(span trace.Span, messages []schema.Message) {
-	span.SetAttributes(attribute.String(AttrLangfuseObsInput, serializeMessages(messages)))
+	span.SetAttributes(
+		attribute.String(AttrLangfuseObsInput, serializeMessages(messages)),
+		attribute.String(AttrGenAIOperation, GenAIOperationChat),
+	)
 	if p.modelName != "" {
 		span.SetAttributes(attribute.String(AttrGenAIRequestModel, p.modelName))
 	}

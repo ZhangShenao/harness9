@@ -70,7 +70,11 @@ func NewObservabilityHook(p *Providers) (*ObservabilityHook, error) {
 func (h *ObservabilityHook) BeforeExecute(ctx context.Context, tc schema.ToolCall) (context.Context, hooks.HookDecision, error) {
 	var span trace.Span
 	ctx, span = h.tracer.Start(ctx, SpanToolExecution,
-		trace.WithAttributes(attribute.String(AttrToolName, tc.Name)),
+		trace.WithAttributes(
+			attribute.String(AttrToolName, tc.Name),
+			attribute.String(AttrGenAIOperation, GenAIOperationExecuteTool),
+			attribute.String(AttrGenAIToolName, tc.Name),
+		),
 	)
 	// langfuse.observation.input：工具调用参数 JSON，Langfuse v4 observation 级别 Input 字段。
 	if len(tc.Arguments) > 0 {

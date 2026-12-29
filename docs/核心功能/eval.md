@@ -302,24 +302,49 @@ harness9.interaction   [session.id="abc123",  langfuse.trace.input="用户 promp
 ├── harness9.turn   [agent.turn=1]
 │   │   duration: 3.2s
 │   │
-│   ├── harness9.llm_request   [gen_ai.request.model="anthropic/claude-sonnet-4.6"]
+│   ├── harness9.llm_request   [gen_ai.operation.name="chat", gen_ai.request.model="anthropic/claude-sonnet-4.6"]
 │   │       langfuse.observation.input  = [{"role":"system",...},{"role":"user",...}]
 │   │       langfuse.observation.output = "LLM 回复文本或工具调用 JSON"
 │   │       gen_ai.usage.input_tokens=4821, gen_ai.usage.output_tokens=312
 │   │       duration: 2.1s
 │   │
-│   ├── harness9.tool   [tool.name="bash", tool.success=true]
+│   ├── harness9.tool   [tool.name="bash", tool.success=true, gen_ai.operation.name="execute_tool", gen_ai.tool.name="bash"]
 │   │       langfuse.observation.input  = {"command":"ls -la"}
 │   │       langfuse.observation.output = "total 24\n..."
 │   │       duration: 0.8s
 │   │
-│   └── harness9.tool   [tool.name="read_file", tool.success=true]
+│   └── harness9.tool   [tool.name="read_file", tool.success=true, gen_ai.operation.name="execute_tool", gen_ai.tool.name="read_file"]
 │           duration: 0.1s
 │
 └── harness9.turn   [agent.turn=2, turn.has_tool_calls=false]
     └── harness9.llm_request   [...]
             duration: 2.6s
 ```
+
+#### Span 与属性一览
+
+Span 名称保持不变。`gen_ai.*` 属性遵循 OpenTelemetry GenAI 语义约定（`open-telemetry/semantic-conventions-genai` v0.1.0，状态为 Development），与原有的 harness9 属性并列输出，原有属性的名称与取值不变。
+
+| Span | 来源 | 属性 |
+|------|------|------|
+| `harness9.interaction` | `OTELEngineObserver` | `session.id`、`langfuse.trace.input`、`agent.turn`（运行结束时写入总 Turn 数）|
+| `harness9.turn` | `OTELEngineObserver` | `agent.turn`、`turn.has_tool_calls` |
+| `harness9.llm_request` | `TracingProvider`（桌面端）| `langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `chat`、`gen_ai.request.model`（配置了模型名时）、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`llm.tokens.input`、`llm.tokens.output`、`error.message`（阻塞式调用失败时）|
+| `harness9.llm_request` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `gen_ai.operation.name` = `chat`、`llm.model` 与 `gen_ai.request.model`（设置了模型名时）|
+| `harness9.tool` | `ObservabilityHook`（桌面端）| `tool.name`、`tool.success`、`langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name` |
+| `harness9.tool` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `tool.name`、`tool.success`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name` |
+
+桌面端与公共 Go SDK 的 `WithTelemetry` 会输出 Span；`harness9-server` 不输出。
+
+未输出的内容：Provider 名称（`gen_ai.system` / `gen_ai.provider.name`），以及 `WithTelemetry` 模型 Span 上的 Token 用量。
+
+**Langfuse Observation 类型**：harness9 不设置 `langfuse.observation.type`，Langfuse 根据上表属性推断类型。加入 `gen_ai.*` 属性之后：
+
+- `harness9.tool` 显示为 TOOL（此前为 SPAN），Observation 名称变为工具名，例如 `bash`（此前为 `harness9.tool`）。OTEL Span 名称不变。
+- 每次被追踪的模型调用显示为一个 GENERATION：桌面端是 `TracingProvider` Span（配置了模型名时此前已是 GENERATION）；使用 `WithTelemetry` 时是 `OTELEngineObserver` Span（此前为 SPAN，现在还会显示模型名）。
+- Input、Output 与 Token 用量仍从原有属性读取。
+
+按 Observation 类型过滤或计数的看板，以及按名称 `harness9.tool` 筛选工具 Observation 的看板，需要相应调整。
 
 ### 5.2 三组件实现原理
 
@@ -391,6 +416,8 @@ func (h *ObservabilityHook) AfterExecute(ctx context.Context, tc schema.ToolCall
 | `harness9.tool.calls.total` | Counter | 工具调用次数（by name + status）|
 | `harness9.tool.execution.duration` | Histogram | 工具执行耗时 |
 | `harness9.agent.turns.total` | Counter | Agent Turn 总数 |
+
+两个工具指标带有 `tool.name` 与 `tool.status`（`ok` / `error`）属性，其余指标不带属性。以上六个是 harness9 输出的全部指标，且只有桌面端输出；公共 Go SDK 的 `WithTelemetry` 只产生 Span。
 
 ### 5.4 OTEL SDK 初始化与配置
 
@@ -464,7 +491,7 @@ Trace: harness9.interaction
 │       Output = "LLM 回复"
 │       25,269 prompt → 1,027 completion  ← 自动费用估算
 │       anthropic/claude-sonnet-4.6
-└── Span: harness9.tool  (bash)
+└── Tool: bash
         Input  = {"command":"ls -la"}
         Output = "total 24\n..."
 ```

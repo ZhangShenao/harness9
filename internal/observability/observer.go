@@ -42,6 +42,9 @@ type OTELEngineObserver struct {
 	tracer     trace.Tracer
 	turnsTotal metric.Int64Counter
 	forceFlush func(context.Context) error // 直接绑定 SDK TracerProvider.ForceFlush
+	// soleModelSpan 为 true 时（公共 Go SDK 的 WithTelemetry）没有 TracingProvider，model Span 需自带 GenAI 属性；
+	// 为 false 时 GenAI 属性由 TracingProvider Span 携带，避免一次调用被 Langfuse 算成两个 Generation。
+	soleModelSpan bool
 }
 
 // NewOTELEngineObserver 构造 OTELEngineObserver，初始化 turns 计数器。
@@ -66,7 +69,7 @@ const TracerName = "github.com/ZhangShenao/harness9/v2"
 // 供公共 Go SDK 的 WithTelemetry 使用：调用方持有自己的 TracerProvider 与导出器，
 // harness9 只负责产出 Span，不接管全局 OTEL 状态。
 func NewOTELEngineObserverFromTracer(tracer trace.Tracer) *OTELEngineObserver {
-	return &OTELEngineObserver{tracer: tracer}
+	return &OTELEngineObserver{tracer: tracer, soleModelSpan: true}
 }
 
 // OnInteractionStart 启动顶层 interaction Span，注入 session.id 和初始 prompt 属性。
@@ -146,6 +149,12 @@ func (o *OTELEngineObserver) OnModelStart(ctx context.Context, model string) con
 	if model != "" {
 		attrs = append(attrs, attribute.String(AttrModel, model))
 	}
+	if o.soleModelSpan {
+		attrs = append(attrs, attribute.String(AttrGenAIOperation, GenAIOperationChat))
+		if model != "" {
+			attrs = append(attrs, attribute.String(AttrGenAIRequestModel, model))
+		}
+	}
 	ctx, span := o.tracer.Start(ctx, SpanLLMRequest, trace.WithAttributes(attrs...))
 	ctx = trace.ContextWithSpan(ctx, span)
 	return context.WithValue(ctx, modelSpanKey{}, span)
@@ -170,7 +179,11 @@ func (o *OTELEngineObserver) OnToolStart(ctx context.Context, toolName string) c
 		ctx = trace.ContextWithSpan(ctx, tSpan)
 	}
 	ctx, span := o.tracer.Start(ctx, SpanToolExecution,
-		trace.WithAttributes(attribute.String(AttrToolName, toolName)))
+		trace.WithAttributes(
+			attribute.String(AttrToolName, toolName),
+			attribute.String(AttrGenAIOperation, GenAIOperationExecuteTool),
+			attribute.String(AttrGenAIToolName, toolName),
+		))
 	ctx = trace.ContextWithSpan(ctx, span)
 	return context.WithValue(ctx, toolSpanKey{}, span)
 }

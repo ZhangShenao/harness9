@@ -520,6 +520,21 @@ func TestWithTelemetrySpanNesting(t *testing.T) {
 			}
 		}
 	}
+
+	// WithTelemetry installs no TracingProvider, so the observer spans carry the GenAI attributes themselves.
+	for name, want := range map[string]string{"harness9.llm_request": "chat", "harness9.tool": "execute_tool"} {
+		for _, s := range byName[name] {
+			got := ""
+			for _, kv := range s.Attributes() {
+				if kv.Key == "gen_ai.operation.name" {
+					got = kv.Value.AsString()
+				}
+			}
+			if got != want {
+				t.Errorf("%s gen_ai.operation.name = %q, want %q", name, got, want)
+			}
+		}
+	}
 }
 
 // TestWithTelemetryNilIsNoop checks that WithTelemetry(nil) produces no spans at all:

@@ -67,4 +67,13 @@ const (
 	AttrGenAIRequestModel = "gen_ai.request.model"       // 请求使用的模型名称
 	AttrGenAIInputTokens  = "gen_ai.usage.input_tokens"  // 输入 token 数（Langfuse 用于费用估算）
 	AttrGenAIOutputTokens = "gen_ai.usage.output_tokens" // 输出 token 数
+	AttrGenAIOperation    = "gen_ai.operation.name"      // 操作类型（chat / execute_tool）
+	AttrGenAIToolName     = "gen_ai.tool.name"           // 工具名称（与 tool.name 同值）
+)
+
+// gen_ai.operation.name 的取值（OTEL GenAI 语义约定的预定义值）。
+// Langfuse 据此推断 Observation 类型：chat → GENERATION，execute_tool → TOOL。
+const (
+	GenAIOperationChat        = "chat"
+	GenAIOperationExecuteTool = "execute_tool"
 )
