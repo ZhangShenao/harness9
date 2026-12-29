@@ -1,12 +1,12 @@
-// Package provider - AWS Event Stream 解码与 SigV4 摘要原语。
+// Package provider - AWS Event Stream decoding and the SigV4 digest primitives.
 //
-// ConverseStream 不使用 SSE，而是 AWS Event Stream 二进制帧格式：
+// ConverseStream does not use SSE but the binary frame format of AWS Event Stream:
 //
-//	总长度 (4) | 头部长度 (4) | prelude CRC32 (4) | 头部帧 | 负载 | 消息 CRC32 (4)
+//	total length (4) | headers length (4) | prelude CRC32 (4) | headers | payload | message CRC32 (4)
 //
-// 所有整数为大端序。头部帧由若干 "名称长度 (1) | 名称 | 值类型 (1) | 值" 组成，
-// 事件类型放在 ":event-type" 字符串头里（如 contentBlockDelta）。
-// 本文件只实现读取所需的最小集合：字符串 / 布尔 / 整数等定长类型可安全跳过。
+// All integers are big-endian. The headers are a series of "name length (1) | name | value type (1) | value",
+// and the event type is in the ":event-type" string header (e.g. contentBlockDelta).
+// This file implements only the minimum needed for reading: fixed-size types such as boolean and integer are skipped safely.
 package provider
 
 import (
@@ -19,13 +19,13 @@ import (
 	"io"
 )
 
-// sha256Hex 返回数据的 SHA-256 小写十六进制摘要（SigV4 的 payload hash）。
+// sha256Hex returns the lowercase hex SHA-256 digest of the data (the SigV4 payload hash).
 func sha256Hex(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
 
-// hmacSHA256 返回 key 对 data 的 HMAC-SHA256（SigV4 的签名密钥派生）。
+// hmacSHA256 returns the HMAC-SHA256 of data under key (SigV4 signing key derivation).
 func hmacSHA256(key []byte, data string) []byte {
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(data))
@@ -33,18 +33,18 @@ func hmacSHA256(key []byte, data string) []byte {
 }
 
 const (
-	// eventStreamMaxFrame 是单帧长度上限，防止损坏的长度字段导致超大分配。
+	// eventStreamMaxFrame caps the length of one frame, so a corrupt length field cannot cause a huge allocation.
 	eventStreamMaxFrame = 16 << 20
-	// eventStreamPreludeLen 是 prelude（总长度 + 头部长度 + prelude CRC）的字节数。
+	// eventStreamPreludeLen is the size of the prelude (total length + headers length + prelude CRC) in bytes.
 	eventStreamPreludeLen = 12
-	// eventStreamCRCLen 是尾部消息 CRC 的字节数。
+	// eventStreamCRCLen is the size of the trailing message CRC in bytes.
 	eventStreamCRCLen = 4
 )
 
-// readEventStream 逐帧解码 AWS Event Stream，对每个事件帧调用 handle(eventType, payload)。
+// readEventStream decodes AWS Event Stream frame by frame and calls handle(eventType, payload) for each event frame.
 //
-// message 类型的帧（messageStop 等无负载帧）交给 handle 处理；exception / error 类型的帧
-// 转换为 error 返回，携带 ":exception-type"（或 ":error-code"）与 ":error-message"。
+// Frames of type message (including ones without a payload, such as messageStop) go to handle; exception and error
+// frames are turned into an error carrying ":exception-type" (or ":error-code") and ":error-message".
 func readEventStream(r io.Reader, handle func(eventType string, payload []byte) error) error {
 	prelude := make([]byte, eventStreamPreludeLen)
 	for {
@@ -90,8 +90,8 @@ func readEventStream(r io.Reader, handle func(eventType string, payload []byte) 
 	}
 }
 
-// parseEventStreamHeaders 解析头部帧，返回消息类型、事件类型与错误信息。
-// 只保留需要的字符串头，其余类型按长度跳过。
+// parseEventStreamHeaders parses the headers and returns the message type, event type and error information.
+// Only the string headers that are needed are kept; other types are skipped by their length.
 func parseEventStreamHeaders(headers []byte) (messageType, eventType, errorCode, errorMessage string, err error) {
 	for len(headers) > 0 {
 		nameLen := int(headers[0])
@@ -105,7 +105,7 @@ func parseEventStreamHeaders(headers []byte) (messageType, eventType, errorCode,
 		headers = headers[1:]
 		var value string
 		switch valueType {
-		case 0, 1: // true / false 无值字节
+		case 0, 1: // true / false have no value bytes
 		case 2: // byte
 			if len(headers) < 1 {
 				return "", "", "", "", errors.New("事件帧头部值被截断")
@@ -131,7 +131,7 @@ func parseEventStreamHeaders(headers []byte) (messageType, eventType, errorCode,
 				return "", "", "", "", errors.New("事件帧头部值被截断")
 			}
 			headers = headers[16:]
-		case 6, 7: // byte array / string：先读 2 字节长度
+		case 6, 7: // byte array / string: read the 2-byte length first
 			if len(headers) < 2 {
 				return "", "", "", "", errors.New("事件帧头部值被截断")
 			}

@@ -1,14 +1,14 @@
-// Package provider - AWS Bedrock Converse API 适配器。
+// Package provider - adapter for the AWS Bedrock Converse API.
 //
-// Bedrock（https://aws.amazon.com/bedrock/）通过 bedrock-runtime 暴露与厂商无关的
-// Converse / ConverseStream 接口，统一承载 Claude、Nova、Llama 等模型。企业 Go 团队常用它
-// 把 LLM 流量留在 AWS 内（IAM 认证、VPC 端点），而不是直连外部 SaaS API。
+// Bedrock (https://aws.amazon.com/bedrock/) exposes the vendor-neutral Converse / ConverseStream interface through
+// bedrock-runtime, serving Claude, Nova, Llama and other models. Enterprise Go teams often use it
+// to keep LLM traffic inside AWS (IAM authentication, VPC endpoints) instead of calling an external SaaS API.
 //
-// 本适配器直接实现 LLMProvider，用标准库发 HTTP 请求并自行完成 SigV4 签名：
-// go.mod 目前没有任何 AWS SDK，引入 aws-sdk-go-v2 会为一条协议拉入整个 SDK 依赖树
-// （service、config、credentials、signer 等多个模块），而 Converse 的请求/响应都是
-// 普通 JSON，SigV4 也只需 crypto/hmac + crypto/sha256。保持零新增依赖更符合仓库
-// "direct dependencies minimal" 的约定（见 CONTRIBUTING.md）。
+// This adapter implements LLMProvider directly, sending HTTP requests with the standard library and signing them with SigV4 itself:
+// go.mod has no AWS SDK, and adding aws-sdk-go-v2 would pull in its whole dependency tree for one protocol
+// (the service, config, credentials, signer and other modules), while Converse requests and responses are
+// plain JSON and SigV4 needs only crypto/hmac + crypto/sha256. Adding no dependency also follows the repository's
+// "direct dependencies minimal" convention (see CONTRIBUTING.md).
 package provider
 
 import (
@@ -28,54 +28,54 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// DefaultBedrockMaxTokens 是未显式配置时的单次响应最大输出 Token 数。
+// DefaultBedrockMaxTokens is the maximum number of output tokens per response when none is configured.
 const DefaultBedrockMaxTokens = 4096
 
-// DefaultBedrockModel 是未指定模型时的默认 Bedrock 模型 ID。
-// 使用跨区域 inference profile 前缀 us.，避免固定单一区域不可用时请求失败。
+// DefaultBedrockModel is the Bedrock model ID used when no model is given.
+// It uses the cross-region inference profile prefix us., so requests do not fail when one pinned region is unavailable.
 const DefaultBedrockModel = "us.anthropic.claude-sonnet-4-6-v1:0"
 
-// bedrockService 是 SigV4 签名使用的服务名。
+// bedrockService is the service name used for SigV4 signing.
 const bedrockService = "bedrock"
 
-// BedrockProvider 是基于 AWS Bedrock Converse API 的 LLMProvider 实现。
+// BedrockProvider is the LLMProvider implementation on the AWS Bedrock Converse API.
 //
-// 认证走标准 AWS 凭证链的一个子集：环境变量（AWS_ACCESS_KEY_ID /
-// AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN）优先，其次 AWS_PROFILE 指向的共享凭证文件
-// （或默认 profile）。区域来自 AWS_REGION / AWS_DEFAULT_REGION，缺失时回退 profile 配置。
+// Authentication uses a subset of the standard AWS credential chain: environment variables (AWS_ACCESS_KEY_ID /
+// AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN) come first, then the shared credentials file for AWS_PROFILE
+// (or the default profile). The region comes from AWS_REGION / AWS_DEFAULT_REGION, falling back to the profile configuration.
 //
-// Generate 调用 /converse，GenerateStream 调用 /converse-stream 并解码 AWS Event Stream
-// 帧（非 SSE）。两者共享 convertMessages / convertTools 转换逻辑。
+// Generate calls /converse; GenerateStream calls /converse-stream and decodes AWS Event Stream
+// frames (not SSE). Both share the convertMessages / convertTools conversion logic.
 type BedrockProvider struct {
-	// client 负责 HTTP 传输、超时与连接复用。
+	// client handles HTTP transport, timeouts and connection reuse.
 	client *http.Client
-	// baseURL 是 bedrock-runtime 端点根地址，测试或 VPC 端点场景可用 BEDROCK_BASE_URL 覆盖。
+	// baseURL is the root address of the bedrock-runtime endpoint; BEDROCK_BASE_URL overrides it for tests or VPC endpoints.
 	baseURL string
-	// region 是 SigV4 签名使用的 AWS 区域（如 us-east-1）。
+	// region is the AWS region used for SigV4 signing (e.g. us-east-1).
 	region string
-	// model 是 Bedrock 模型 ID 或 inference profile ID（如 anthropic.claude-sonnet-4-6-v1:0）。
+	// model is a Bedrock model ID or inference profile ID (e.g. anthropic.claude-sonnet-4-6-v1:0).
 	model string
-	// creds 是签名使用的临时或长期 AWS 凭证。
+	// creds are the temporary or long-term AWS credentials used for signing.
 	creds awsCredentials
-	// maxTokens 单次响应的最大输出 Token 数。
+	// maxTokens is the maximum number of output tokens per response.
 	maxTokens int
-	// thinkingBudget 启用 Claude extended thinking 时的推理预算，0 表示禁用。
+	// thinkingBudget is the reasoning budget when Claude extended thinking is on; 0 turns it off.
 	thinkingBudget int64
-	// now 返回签名时间，测试中固定以保证签名可复现。
+	// now returns the signing time; tests fix it so that signatures are reproducible.
 	now func() time.Time
 }
 
-// awsCredentials 是一条可用于 SigV4 签名的 AWS 凭证。
+// awsCredentials is one set of AWS credentials usable for SigV4 signing.
 type awsCredentials struct {
 	AccessKeyID     string
 	SecretAccessKey string
 	SessionToken    string
 }
 
-// BedrockOption 是 BedrockProvider 的功能选项类型。
+// BedrockOption is the functional option type of BedrockProvider.
 type BedrockOption func(*BedrockProvider)
 
-// WithBedrockMaxTokens 设置单次响应的最大输出 Token 数（<=0 时保持默认值）。
+// WithBedrockMaxTokens sets the maximum number of output tokens per response (<=0 keeps the default).
 func WithBedrockMaxTokens(maxTokens int) BedrockOption {
 	return func(p *BedrockProvider) {
 		if maxTokens > 0 {
@@ -84,8 +84,8 @@ func WithBedrockMaxTokens(maxTokens int) BedrockOption {
 	}
 }
 
-// WithBedrockThinking 启用 Claude 的 extended thinking 并设置推理预算。
-// 通过 additionalModelRequestFields 下发，0 表示禁用。
+// WithBedrockThinking turns on Claude extended thinking and sets the reasoning budget.
+// It is sent through additionalModelRequestFields; 0 turns it off.
 func WithBedrockThinking(budget int64) BedrockOption {
 	return func(p *BedrockProvider) {
 		if budget > 0 && budget < 1024 {
@@ -95,14 +95,14 @@ func WithBedrockThinking(budget int64) BedrockOption {
 	}
 }
 
-// NewBedrockProvider 从环境变量读取 AWS 配置并创建 BedrockProvider。
+// NewBedrockProvider reads the AWS configuration from the environment and creates a BedrockProvider.
 //
-// 环境变量：
-//   - AWS_REGION / AWS_DEFAULT_REGION  必填（profile 配置中也可提供）
-//   - AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY  可选，未设置时走 AWS_PROFILE 凭证文件
-//   - AWS_SESSION_TOKEN               可选，临时凭证需要
-//   - AWS_PROFILE                     可选，默认 default
-//   - BEDROCK_BASE_URL                可选，覆盖默认 https://bedrock-runtime.<region>.amazonaws.com
+// Environment variables:
+//   - AWS_REGION / AWS_DEFAULT_REGION  required (can also come from the profile configuration)
+//   - AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY  optional; without them the AWS_PROFILE credentials file is used
+//   - AWS_SESSION_TOKEN               optional, needed for temporary credentials
+//   - AWS_PROFILE                     optional, defaults to default
+//   - BEDROCK_BASE_URL                optional, overrides the default https://bedrock-runtime.<region>.amazonaws.com
 func NewBedrockProvider(model string, opts ...BedrockOption) (*BedrockProvider, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
@@ -131,9 +131,9 @@ func NewBedrockProvider(model string, opts ...BedrockOption) (*BedrockProvider, 
 	return p, nil
 }
 
-// resolveAWSConfig 解析区域与凭证：环境变量优先，其次 AWS_PROFILE 共享配置文件。
-// 读取顺序与 AWS 官方工具链保持一致：AWS_SHARED_CREDENTIALS_FILE / AWS_CONFIG_FILE
-// 可覆盖默认路径 ~/.aws/credentials 与 ~/.aws/config。
+// resolveAWSConfig resolves region and credentials: environment variables first, then the AWS_PROFILE shared configuration files.
+// The order matches the official AWS tools: AWS_SHARED_CREDENTIALS_FILE / AWS_CONFIG_FILE
+// can override the default paths ~/.aws/credentials and ~/.aws/config.
 func resolveAWSConfig() (string, awsCredentials, error) {
 	region := firstNonEmpty(os.Getenv("AWS_REGION"), os.Getenv("AWS_DEFAULT_REGION"))
 	creds := awsCredentials{
@@ -162,9 +162,9 @@ func resolveAWSConfig() (string, awsCredentials, error) {
 	return region, creds, nil
 }
 
-// loadAWSProfile 从 AWS 共享配置/凭证文件读取指定 profile 的凭证与区域。
-// 凭证文件中的段落名为 profile 本身，配置文件中的段落名为 "profile <name>"（default 除外）。
-// 文件不存在或段落缺失时返回零值，由调用方决定是否报错。
+// loadAWSProfile reads the credentials and region of a profile from the AWS shared config and credentials files.
+// In the credentials file the section is named after the profile; in the config file it is "profile <name>" (except default).
+// A missing file or section yields zero values, and the caller decides whether that is an error.
 func loadAWSProfile(profile string) (awsCredentials, string) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -187,8 +187,8 @@ func loadAWSProfile(profile string) (awsCredentials, string) {
 	}, region
 }
 
-// parseINISection 读取 INI 文件中指定段落的键值对（仅支持 AWS 配置文件用到的简单语法）。
-// 文件或段落不存在时返回空 map。
+// parseINISection reads the key-value pairs of one section of an INI file (only the simple syntax of AWS config files).
+// A missing file or section yields an empty map.
 func parseINISection(path, section string) map[string]string {
 	values := make(map[string]string)
 	data, err := os.ReadFile(path)
@@ -215,7 +215,7 @@ func parseINISection(path, section string) map[string]string {
 	return values
 }
 
-// firstNonEmpty 返回第一个非空（去空白后）值。
+// firstNonEmpty returns the first value that is not empty after trimming spaces.
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
@@ -225,7 +225,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// Generate 实现 LLMProvider 接口的阻塞式调用：POST /model/<id>/converse。
+// Generate implements the blocking call of the LLMProvider interface: POST /model/<id>/converse.
 func (p *BedrockProvider) Generate(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
 	body, err := p.buildRequest(msgs, availableTools)
 	if err != nil {
@@ -244,8 +244,8 @@ func (p *BedrockProvider) Generate(ctx context.Context, msgs []schema.Message, a
 	return out.message(), out.usage(), nil
 }
 
-// GenerateStream 实现 LLMProvider 接口的流式调用：POST /model/<id>/converse-stream。
-// 响应是 AWS Event Stream 二进制帧，逐帧解码后把文本、推理和工具参数增量转发到 channel。
+// GenerateStream implements the streaming call of the LLMProvider interface: POST /model/<id>/converse-stream.
+// The response is a binary AWS Event Stream; each frame is decoded and text, reasoning and tool argument deltas go to the channel.
 func (p *BedrockProvider) GenerateStream(ctx context.Context, msgs []schema.Message, availableTools []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
 	body, err := p.buildRequest(msgs, availableTools)
 	if err != nil {
@@ -341,7 +341,7 @@ func (p *BedrockProvider) GenerateStream(ctx context.Context, msgs []schema.Mess
 	return ch, nil
 }
 
-// do 构造并签名请求，返回成功（2xx）响应；非 2xx 时读取错误体并返回错误。
+// do builds and signs the request and returns a successful (2xx) response; otherwise it reads the error body and returns an error.
 func (p *BedrockProvider) do(ctx context.Context, operation string, body []byte) (*http.Response, error) {
 	endpoint := fmt.Sprintf("%s/model/%s/%s", p.baseURL, url.PathEscape(p.model), operation)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
@@ -364,7 +364,7 @@ func (p *BedrockProvider) do(ctx context.Context, operation string, body []byte)
 	return resp, nil
 }
 
-// buildRequest 将内部消息与工具定义转换为 Converse 请求体。
+// buildRequest turns internal messages and tool definitions into a Converse request body.
 func (p *BedrockProvider) buildRequest(msgs []schema.Message, availableTools []schema.ToolDefinition) ([]byte, error) {
 	req := converseRequest{
 		Messages: convertBedrockMessages(msgs),
@@ -389,8 +389,8 @@ func (p *BedrockProvider) buildRequest(msgs []schema.Message, availableTools []s
 	return body, nil
 }
 
-// convertBedrockSystem 把 system 消息合并为 Converse 顶层 system 数组。
-// Converse 要求 system 与 messages 分离，多条 system 消息按出现顺序拼接。
+// convertBedrockSystem merges system messages into the top-level system array of Converse.
+// Converse keeps system apart from messages; several system messages are joined in order of appearance.
 func convertBedrockSystem(msgs []schema.Message) []converseSystemBlock {
 	var texts []string
 	for _, msg := range msgs {
@@ -404,11 +404,11 @@ func convertBedrockSystem(msgs []schema.Message) []converseSystemBlock {
 	return []converseSystemBlock{{Text: strings.Join(texts, "\n\n")}}
 }
 
-// convertBedrockMessages 将内部消息转换为 Converse messages。
+// convertBedrockMessages converts internal messages into Converse messages.
 //
-// 与 OpenAI 不同，Converse 只有 user / assistant 两种角色，且要求严格交替：
-//   - 工具结果（ToolCallID 非空）是 user 消息中的 toolResult 内容块，而不是独立角色；
-//   - 连续同角色消息（如多个并行工具结果）必须合并到同一条消息的 content 数组。
+// Unlike OpenAI, Converse has only the user and assistant roles and requires them to alternate strictly:
+//   - A tool result (non-empty ToolCallID) is a toolResult content block in a user message, not a role of its own;
+//   - Consecutive messages of one role (such as several parallel tool results) must be merged into one content array.
 func convertBedrockMessages(msgs []schema.Message) []converseMessage {
 	var result []converseMessage
 	appendBlocks := func(role string, blocks ...converseContentBlock) {
@@ -462,7 +462,7 @@ func convertBedrockMessages(msgs []schema.Message) []converseMessage {
 	return result
 }
 
-// convertBedrockTools 将内部工具定义转换为 Converse toolConfig.tools。
+// convertBedrockTools converts internal tool definitions into Converse toolConfig.tools.
 func convertBedrockTools(availableTools []schema.ToolDefinition) []converseTool {
 	var tools []converseTool
 	for _, def := range availableTools {
@@ -480,7 +480,7 @@ func convertBedrockTools(availableTools []schema.ToolDefinition) []converseTool 
 	return tools
 }
 
-// ---- Converse 请求体 ----
+// ---- Converse request body ----
 
 type converseRequest struct {
 	Messages                     []converseMessage        `json:"messages"`
@@ -543,7 +543,7 @@ type converseToolInputSchema struct {
 	JSON any `json:"json"`
 }
 
-// ---- Converse 响应体 ----
+// ---- Converse response body ----
 
 type converseResponse struct {
 	Output struct {
@@ -580,7 +580,7 @@ type converseReasoningContent struct {
 	} `json:"reasoningText"`
 }
 
-// message 把 Converse 响应转换为内部 schema.Message。
+// message converts a Converse response into an internal schema.Message.
 func (r converseResponse) message() *schema.Message {
 	msg := &schema.Message{Role: schema.RoleAssistant}
 	for _, block := range r.Output.Message.Content {
@@ -602,7 +602,7 @@ func (r converseResponse) message() *schema.Message {
 	return msg
 }
 
-// usage 把 Converse 响应中的 token 统计转换为内部 Usage。
+// usage converts the token counts of a Converse response into the internal Usage.
 func (r converseResponse) usage() *schema.Usage {
 	return &schema.Usage{
 		InputTokens:  r.Usage.InputTokens,
@@ -610,7 +610,7 @@ func (r converseResponse) usage() *schema.Usage {
 	}
 }
 
-// ---- ConverseStream 事件负载 ----
+// ---- ConverseStream event payloads ----
 
 type converseStreamStart struct {
 	ContentBlockIndex int `json:"contentBlockIndex"`
@@ -642,8 +642,8 @@ type converseStreamMetadata struct {
 	} `json:"usage"`
 }
 
-// signAWSRequest 按 AWS Signature Version 4 规范为请求签名。
-// 签名覆盖 host、x-amz-content-sha256、x-amz-date 以及（临时凭证时的）x-amz-security-token。
+// signAWSRequest signs the request according to AWS Signature Version 4.
+// The signature covers host, x-amz-content-sha256, x-amz-date and (for temporary credentials) x-amz-security-token.
 func signAWSRequest(req *http.Request, body []byte, creds awsCredentials, region, service string, now time.Time) {
 	now = now.UTC()
 	amzDate := now.Format("20060102T150405Z")
@@ -692,10 +692,10 @@ func signAWSRequest(req *http.Request, body []byte, creds awsCredentials, region
 		creds.AccessKeyID, scope, strings.Join(signedHeaders, ";"), signature))
 }
 
-// canonicalURI 返回 SigV4 规范化 URI：除 S3 外，每个路径段在已转义的路径上
-// 再转义一次，"/" 分隔符保留。它重新编码线路上实际出现的字符：字面的
-// "：" 变成 "%3A"，已经是 "%3A" 的则变成 "%253A"。
-// 模型 ID 通常以 ":0" 结尾，缺少这步会导致签名不匹配。
+// canonicalURI returns the SigV4 canonical URI: except for S3, every segment of the already escaped path
+// is escaped once more and the "/" separators are kept. It re-encodes the characters actually on the wire:
+// a literal ":" becomes "%3A", and an existing "%3A" becomes "%253A".
+// Model IDs usually end in ":0", so without this step the signature does not match.
 func canonicalURI(u *url.URL) string {
 	escaped := u.EscapedPath()
 	if escaped == "" {
@@ -708,7 +708,7 @@ func canonicalURI(u *url.URL) string {
 	return strings.Join(segments, "/")
 }
 
-// awsURIEncode 按 RFC 3986（AWS 变体）编码：只保留非保留字符 A-Z a-z 0-9 - _ . ~。
+// awsURIEncode encodes per RFC 3986 (AWS variant), keeping only the unreserved characters A-Z a-z 0-9 - _ . ~.
 func awsURIEncode(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
@@ -723,7 +723,7 @@ func awsURIEncode(s string) string {
 	return b.String()
 }
 
-// canonicalQueryString 按 SigV4 要求对查询参数排序并做 RFC 3986 编码。
+// canonicalQueryString sorts the query parameters and encodes them per RFC 3986, as SigV4 requires.
 func canonicalQueryString(u *url.URL) string {
 	if u.RawQuery == "" {
 		return ""
