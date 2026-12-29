@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -99,6 +100,15 @@ func (ss *sharedStack) close(ctx context.Context) {
 	}
 }
 
+// resolveSandboxBackend 在设置未指定后端时读取 SANDBOX_BACKEND=bwrap；
+// 其余情况原样返回，保持既有默认行为。
+func resolveSandboxBackend(setting string) string {
+	if setting == "" && os.Getenv("SANDBOX_BACKEND") == "bwrap" {
+		return "bwrap"
+	}
+	return setting
+}
+
 // sandboxStatus 返回沙箱状态快照（桌面端 SandboxBadge 轮询使用）。
 func (ss *sharedStack) sandboxStatus() []sandbox.SandboxInfo {
 	switch ss.sandboxBackendLabel {
@@ -110,6 +120,10 @@ func (ss *sharedStack) sandboxStatus() []sandbox.SandboxInfo {
 		return []sandbox.SandboxInfo{{State: sandbox.StateFailed}}
 	case "seatbelt":
 		return []sandbox.SandboxInfo{{ID: "seatbelt", State: sandbox.StateRunning}}
+	case "bwrap":
+		return []sandbox.SandboxInfo{{ID: "bwrap", State: sandbox.StateRunning}}
+	case "bwrap-degraded":
+		return []sandbox.SandboxInfo{{State: sandbox.StateFailed}}
 	default: // off
 		return nil
 	}
@@ -162,13 +176,24 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 
 	// ---- Sandbox（按后端分派；对标 Codex 的 approval/sandbox 策略分离）----
 	ss.settingsPath = filepath.Join(workDir, ".harness9", "settings.json")
-	switch cfg.SandboxBackend {
+	switch resolveSandboxBackend(cfg.SandboxBackend) {
 	case "off":
 		ss.sandboxBackendLabel = "off"
 	case "seatbelt":
 		// macOS 原生 sandbox-exec 沙箱：无容器生命周期，直接构造即可。
 		ss.sandboxEnv = sandbox.NewSeatbeltEnvironment(workDir, sandbox.SeatbeltWorkspaceWrite)
 		ss.sandboxBackendLabel = "seatbelt"
+	case "bwrap":
+		// Linux 原生 bubblewrap 沙箱：无容器生命周期；不可用时与 Docker 一样降级并显式提示。
+		env, bwrapErr := sandbox.NewBwrapEnvironment(ctx, workDir, sandbox.BwrapWorkspaceWrite)
+		if bwrapErr != nil {
+			log.Print(logfmt.FormatMsg("appservice", fmt.Sprintf("Sandbox 启动失败，已降级为本地进程模式: %v", bwrapErr)))
+			ss.sandboxDegradeReason = fmt.Sprintf("bubblewrap Sandbox 启动失败：%v", bwrapErr)
+			ss.sandboxBackendLabel = "bwrap-degraded"
+		} else {
+			ss.sandboxEnv = env
+			ss.sandboxBackendLabel = "bwrap"
+		}
 	default: // "" / "docker"：与 CLI 完全一致的 Docker 路径
 		sandboxCfg := sandbox.DefaultConfig()
 		if sandboxCfg.Enabled {
@@ -201,6 +226,8 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 	switch {
 	case ss.sandboxBackendLabel == "seatbelt":
 		pb = pb.WithSeatbeltContext(true)
+	case ss.sandboxBackendLabel == "bwrap":
+		pb = pb.WithBwrapContext(true)
 	case ss.sandboxEnv != nil:
 		pb = pb.WithSandboxContext(true)
 	case ss.sandboxDegradeReason != "":

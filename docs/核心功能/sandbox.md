@@ -177,6 +177,29 @@ env := sandbox.NewSeatbeltEnvironment(workDir, sandbox.SeatbeltWorkspaceWrite)
 
 ---
 
+## bubblewrap 后端（Linux 原生沙箱）
+
+`internal/sandbox/bwrap_linux.go` 用 [bubblewrap](https://github.com/containers/bubblewrap) 执行每次 `RunBash`：整个文件系统只读挂载，命令运行在独立的 mount、PID、IPC、UTS namespace 中，无容器、无守护进程。策略档位与 Seatbelt 一致：
+
+| 档位 | 写入 | 网络 |
+|------|------|------|
+| `read-only` | 全部禁止；同时遮住 `/run`，使其中的 `docker.sock` 等控制 socket 不可达 | 禁止 |
+| `workspace-write`（默认） | workDir / TMPDIR / `~/.harness9`（仅当已存在） | 允许 |
+
+通过 `SANDBOX_BACKEND=bwrap`（设置文件未指定后端时生效）或设置项 `sandbox_backend: "bwrap"` 启用。它与其他后端作用于同一入口（`internal/appservice`）；`harness9-server` 与公开 SDK 仍在无沙箱的本地进程中执行 bash。
+
+```go
+env, err := sandbox.NewBwrapEnvironment(ctx, workDir, sandbox.BwrapWorkspaceWrite)
+```
+
+构造函数会试运行一次：未安装 `bwrap` 或系统限制了非特权 user namespace（例如 Ubuntu 24.04 的 AppArmor）时返回 `ErrBwrapUnavailable`，应用降级为本地执行，并显示带原因的降级标记。
+
+工作区路径在创建环境时解析一次并固定。若配置的路径指向了别处或目录被调包，`RunBash` 返回 `ErrBwrapWorkDirChanged`。有意移动工作区后请重启 harness9。检查发生在每条命令执行之前，无法防住后台进程在检查与挂载之间调换父目录。
+
+与 Seatbelt 相同，它是行为护栏而非安全边界：全盘可读，`/run` 之外的 Unix socket 仍可连接。
+
+---
+
 ## 配置参数
 
 | 环境变量 | 默认值 | 说明 |

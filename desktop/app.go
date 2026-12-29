@@ -435,8 +435,10 @@ func permissionModeFromSetting(s string) engine.PermissionMode {
 
 func backendFromSetting(s string) string {
 	switch s {
-	case "seatbelt", "off":
+	case "seatbelt", "bwrap", "off":
 		return s
+	case "":
+		return "" // 未设置：由 appservice 决定（SANDBOX_BACKEND=bwrap，否则 Docker）
 	default:
 		return "docker"
 	}
