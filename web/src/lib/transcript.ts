@@ -104,17 +104,66 @@ function detectCodeLanguage(text: string): string {
   return "text";
 }
 
+/**
+ * Closes any unclosed Markdown code fence (backticks or tildes) at the end of
+ * a message body so subsequent headings in the exported transcript cannot be
+ * swallowed into a code block.
+ */
+export function closeUnmatchedFences(content: string): string {
+  const normalized = normalizeNewlines(content).trimEnd();
+  if (!normalized) return "";
+  let openChar: "`" | "~" | null = null;
+  let openLen = 0;
+
+  for (const line of normalized.split("\n")) {
+    if (openChar === null) {
+      const openMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (openMatch) {
+        const marker = openMatch[1];
+        const info = openMatch[2] ?? "";
+        if (marker[0] === "`" && info.includes("`")) {
+          continue;
+        }
+        openChar = marker[0] as "`" | "~";
+        openLen = marker.length;
+      }
+    } else {
+      const closeMatch =
+        openChar === "`"
+          ? /^ {0,3}(`{3,})[ \t]*$/.exec(line)
+          : /^ {0,3}(~{3,})[ \t]*$/.exec(line);
+      if (closeMatch && closeMatch[1].length >= openLen) {
+        openChar = null;
+        openLen = 0;
+      }
+    }
+  }
+
+  if (openChar !== null) {
+    return `${normalized}\n${openChar.repeat(openLen)}`;
+  }
+  return normalized;
+}
+
+function isMultiTurnSession(state: AgentState): boolean {
+  const userTurns = state.messages.filter((m) => m.role === "user").length;
+  return userTurns > 1;
+}
+
 function formatMetadataLines(
   state: AgentState,
   options?: TranscriptFormatOptions,
 ): string[] {
   const lines: string[] = [];
+  const multiTurn = isMultiTurnSession(state);
 
   if (state.runID) {
-    lines.push(`- Run ID: ${formatInlineCode(state.runID)}`);
+    const label = multiTurn ? "Latest Run ID" : "Run ID";
+    lines.push(`- ${label}: ${formatInlineCode(state.runID)}`);
   }
   if (state.runStatus) {
-    lines.push(`- Status: ${state.runStatus}`);
+    const label = multiTurn ? "Latest Run Status" : "Status";
+    lines.push(`- ${label}: ${state.runStatus}`);
   }
   if (state.info?.model || state.info?.provider) {
     const modelPart = state.info.model
@@ -137,8 +186,9 @@ function formatMetadataLines(
       state.usage.contextWindow > 0
         ? `, ${state.usage.contextWindow} context window`
         : "";
+    const label = multiTurn ? "Latest Run Tokens" : "Tokens";
     lines.push(
-      `- Tokens: ${state.usage.inputTokens} input, ${state.usage.outputTokens} output, ${state.usage.totalTokens} total${windowPart}`,
+      `- ${label}: ${state.usage.inputTokens} input, ${state.usage.outputTokens} output, ${state.usage.totalTokens} total${windowPart}`,
     );
   }
   if (options?.exportedAt && !Number.isNaN(options.exportedAt.getTime())) {
@@ -166,11 +216,12 @@ export function formatTranscriptMarkdown(
     return `${sections.join("\n\n")}\n`;
   }
 
+  const multiTurn = isMultiTurnSession(state);
   const conversationBlocks: string[] = [];
 
   for (const message of state.messages) {
     if (message.role === "user") {
-      const content = normalizeNewlines(message.content).trimEnd();
+      const content = closeUnmatchedFences(message.content);
       conversationBlocks.push(
         content ? `### User\n\n${content}` : "### User\n\n_Empty prompt._",
       );
@@ -185,7 +236,7 @@ export function formatTranscriptMarkdown(
     if (message.thinking) {
       parts.push(`#### Thinking\n\n${formatFencedBlock(message.thinking, "text")}`);
     }
-    const content = normalizeNewlines(message.content).trimEnd();
+    const content = closeUnmatchedFences(message.content);
     parts.push(content || "_No text output._");
     conversationBlocks.push(parts.join("\n\n"));
   }
@@ -200,7 +251,7 @@ export function formatTranscriptMarkdown(
         `#### Thinking\n\n${formatFencedBlock(state.streaming.thinking, "text")}`,
       );
     }
-    const streamingContent = normalizeNewlines(state.streaming.content).trimEnd();
+    const streamingContent = closeUnmatchedFences(state.streaming.content);
     if (streamingContent) {
       parts.push(streamingContent);
     }
@@ -250,7 +301,13 @@ export function formatTranscriptMarkdown(
       return parts.join("\n\n");
     });
 
-    sections.push(`## Tool Calls\n\n${toolBlocks.join("\n\n")}`);
+    const toolHeading = multiTurn
+      ? "## Latest Run Tool Calls"
+      : "## Tool Calls";
+    const toolIntro = multiTurn
+      ? "_Tool calls below are from the latest run only._\n\n"
+      : "";
+    sections.push(`${toolHeading}\n\n${toolIntro}${toolBlocks.join("\n\n")}`);
   }
 
   if (state.error) {
@@ -262,7 +319,8 @@ export function formatTranscriptMarkdown(
 
 /**
  * Triggers a client-side Markdown file download and revokes the temporary
- * object URL immediately after triggering the click.
+ * object URL after a short delay so browsers that read Blob URLs
+ * asynchronously can finish starting the download.
  */
 export function downloadMarkdownFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
@@ -273,10 +331,16 @@ export function downloadMarkdownFile(filename: string, content: string): void {
   link.style.display = "none";
   const parent = document.body ?? document.documentElement;
   parent?.appendChild(link);
+  let clicked = false;
   try {
     link.click();
+    clicked = true;
   } finally {
     link.remove();
-    URL.revokeObjectURL(url);
+    if (clicked) {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      URL.revokeObjectURL(url);
+    }
   }
 }

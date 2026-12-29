@@ -327,7 +327,8 @@ describe("downloadMarkdownFile", () => {
     URL.revokeObjectURL = originalRevokeObjectURL;
   });
 
-  it("creates a Markdown Blob, triggers anchor download, and revokes the URL", () => {
+  it("creates a Markdown Blob, triggers anchor download, and revokes the URL after a short delay", () => {
+    vi.useFakeTimers();
     const appendChild = vi.fn();
     const click = vi.fn();
     const remove = vi.fn();
@@ -364,7 +365,11 @@ describe("downloadMarkdownFile", () => {
     expect(appendChild).toHaveBeenCalledWith(fakeLink);
     expect(click).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1000);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
+    vi.useRealTimers();
   });
 
   it("still cleans up link and revokes Blob URL if click throws", () => {
@@ -398,5 +403,82 @@ describe("downloadMarkdownFile", () => {
     );
     expect(remove).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:fail-url");
+  });
+});
+
+describe("multi-turn and unclosed fence handling", () => {
+  it("labels latest-run metadata and tool calls explicitly for multi-turn sessions", () => {
+    const state = createBaseState({
+      runID: "run_2",
+      runStatus: "completed",
+      usage: {
+        inputTokens: 50,
+        outputTokens: 20,
+        totalTokens: 70,
+        contextWindow: 128000,
+      },
+      messages: [
+        { id: "u1", role: "user", content: "First prompt" },
+        { id: "a1", role: "assistant", content: "First reply", status: "completed" },
+        { id: "u2", role: "user", content: "Second prompt" },
+        { id: "a2", role: "assistant", content: "Second reply", status: "completed" },
+      ],
+      tools: [
+        {
+          toolCallId: "call_2",
+          name: "grep",
+          argumentsText: '{"q":"test"}',
+          output: "match",
+          isError: false,
+          running: false,
+          turn: 1,
+        },
+      ],
+    });
+
+    const md = formatTranscriptMarkdown(state);
+    expect(md).toContain("- Latest Run ID: `run_2`");
+    expect(md).toContain("- Latest Run Status: completed");
+    expect(md).toContain(
+      "- Latest Run Tokens: 50 input, 20 output, 70 total, 128000 context window",
+    );
+    expect(md).toContain("## Latest Run Tool Calls");
+    expect(md).toContain("_Tool calls below are from the latest run only._");
+    expect(md).toContain("### User\n\nFirst prompt");
+    expect(md).toContain("### User\n\nSecond prompt");
+  });
+
+  it("closes unmatched code fences in streaming or interrupted messages", () => {
+    const state = createBaseState({
+      runID: "run_stream",
+      messages: [
+        { id: "u1", role: "user", content: "Show code" },
+        {
+          id: "a1",
+          role: "assistant",
+          content: "Stopped early:\n```ts\nconst x = 1;",
+          status: "cancelled",
+        },
+      ],
+      streaming: {
+        content: "Still writing:\n~~~~python\ndef f():",
+        thinking: "",
+      },
+      tools: [
+        {
+          toolCallId: "call_1",
+          name: "read_file",
+          argumentsText: "{}",
+          output: "ok",
+          isError: false,
+          running: false,
+        },
+      ],
+    });
+
+    const md = formatTranscriptMarkdown(state);
+    expect(md).toContain("Stopped early:\n```ts\nconst x = 1;\n```");
+    expect(md).toContain("Still writing:\n~~~~python\ndef f():\n~~~~");
+    expect(md).toContain("\n\n## Tool Calls\n\n");
   });
 });
