@@ -481,4 +481,34 @@ describe("multi-turn and unclosed fence handling", () => {
     expect(md).toContain("Still writing:\n~~~~python\ndef f():\n~~~~");
     expect(md).toContain("\n\n## Tool Calls\n\n");
   });
+
+  it("closes an unclosed fence inside a list item using the opening fence indentation", () => {
+    const state = createBaseState({
+      runID: "run_list_fence",
+      messages: [
+        { id: "u1", role: "user", content: "Show steps" },
+        {
+          id: "a1",
+          role: "assistant",
+          content: "- item\n  ```ts\n  const x = 1;",
+          status: "cancelled",
+        },
+      ],
+      tools: [
+        {
+          toolCallId: "call_1",
+          name: "read_file",
+          argumentsText: "{}",
+          output: "ok",
+          isError: false,
+          running: false,
+        },
+      ],
+    });
+
+    const md = formatTranscriptMarkdown(state);
+    expect(md).toContain("- item\n  ```ts\n  const x = 1;\n  ```");
+    expect(md).not.toContain("- item\n  ```ts\n  const x = 1;\n```");
+    expect(md).toContain("\n\n## Tool Calls\n\n");
+  });
 });

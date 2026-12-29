@@ -114,18 +114,21 @@ export function closeUnmatchedFences(content: string): string {
   if (!normalized) return "";
   let openChar: "`" | "~" | null = null;
   let openLen = 0;
+  let openIndent = "";
 
   for (const line of normalized.split("\n")) {
     if (openChar === null) {
-      const openMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      const openMatch = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
       if (openMatch) {
-        const marker = openMatch[1];
-        const info = openMatch[2] ?? "";
+        const indent = openMatch[1];
+        const marker = openMatch[2];
+        const info = openMatch[3] ?? "";
         if (marker[0] === "`" && info.includes("`")) {
           continue;
         }
         openChar = marker[0] as "`" | "~";
         openLen = marker.length;
+        openIndent = indent;
       }
     } else {
       const closeMatch =
@@ -135,12 +138,13 @@ export function closeUnmatchedFences(content: string): string {
       if (closeMatch && closeMatch[1].length >= openLen) {
         openChar = null;
         openLen = 0;
+        openIndent = "";
       }
     }
   }
 
   if (openChar !== null) {
-    return `${normalized}\n${openChar.repeat(openLen)}`;
+    return `${normalized}\n${openIndent}${openChar.repeat(openLen)}`;
   }
   return normalized;
 }
