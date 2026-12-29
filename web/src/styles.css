@@ -222,13 +222,18 @@ pre {
   color: var(--text-soft);
   padding: 7px 11px;
   font-size: 12px;
+  white-space: nowrap;
   transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
 }
 
-.ghost-button:hover {
+.ghost-button:hover:not(:disabled) {
   border-color: #2d4a70;
   color: var(--text);
   background: rgba(76, 141, 255, 0.1);
+}
+
+.ghost-button:disabled {
+  opacity: 0.45;
 }
 
 .app-body {

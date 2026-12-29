@@ -1,0 +1,282 @@
+import type { AgentState } from "../hooks/useAgentRun";
+
+export interface TranscriptFormatOptions {
+  exportedAt?: Date;
+}
+
+function normalizeNewlines(value: string): string {
+  return value.replace(/\r\n?/g, "\n");
+}
+
+function maxConsecutiveBackticks(value: string): number {
+  let max = 0;
+  let current = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    if (value[i] === "`") {
+      current += 1;
+      if (current > max) max = current;
+    } else {
+      current = 0;
+    }
+  }
+  return max;
+}
+
+/**
+ * Formats an inline code span with enough backticks to avoid collisions with
+ * any backticks contained in the value.
+ */
+export function formatInlineCode(value: string): string {
+  const singleLine = normalizeNewlines(value).replace(/\n+/g, " ");
+  if (!singleLine) return "``";
+  const fence = "`".repeat(maxConsecutiveBackticks(singleLine) + 1);
+  const needsPadding =
+    singleLine.startsWith("`") || singleLine.endsWith("`");
+  return needsPadding
+    ? `${fence} ${singleLine} ${fence}`
+    : `${fence}${singleLine}${fence}`;
+}
+
+/**
+ * Formats text inside a fenced code block using a fence longer than any
+ * backtick run inside the content.
+ */
+export function formatFencedBlock(content: string, lang = ""): string {
+  const normalized = normalizeNewlines(content);
+  const safeLang = normalizeNewlines(lang).replace(/[\s`]/g, "");
+  const fence = "`".repeat(Math.max(3, maxConsecutiveBackticks(normalized) + 1));
+  if (!normalized) {
+    return `${fence}${safeLang}\n${fence}`;
+  }
+  const suffix = normalized.endsWith("\n") ? "" : "\n";
+  return `${fence}${safeLang}\n${normalized}${suffix}${fence}`;
+}
+
+/**
+ * Returns true when the current agent state contains any transcript, tool, or
+ * run data worth exporting.
+ */
+export function hasExportableTranscript(state: AgentState): boolean {
+  if (state.messages.length > 0) return true;
+  if (state.streaming && (state.streaming.content || state.streaming.thinking)) {
+    return true;
+  }
+  if (state.tools.length > 0) return true;
+  if (state.runID) return true;
+  if (state.error) return true;
+  return false;
+}
+
+/**
+ * Builds a filesystem-safe `.md` filename for the current session transcript.
+ */
+export function buildTranscriptFilename(
+  state: AgentState,
+  now = new Date(),
+): string {
+  if (state.runID) {
+    const safeID = state.runID
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^[.-]+|[.-]+$/g, "");
+    if (safeID) {
+      return `harness9-transcript-${safeID}.md`;
+    }
+  }
+  if (!Number.isNaN(now.getTime())) {
+    const stamp = now.toISOString().replace(/[:.]/g, "-").replace(/Z$/, "");
+    return `harness9-transcript-${stamp}.md`;
+  }
+  return "harness9-transcript.md";
+}
+
+function detectCodeLanguage(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "text";
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      JSON.parse(trimmed);
+      return "json";
+    } catch {
+      return "text";
+    }
+  }
+  return "text";
+}
+
+function formatMetadataLines(
+  state: AgentState,
+  options?: TranscriptFormatOptions,
+): string[] {
+  const lines: string[] = [];
+
+  if (state.runID) {
+    lines.push(`- Run ID: ${formatInlineCode(state.runID)}`);
+  }
+  if (state.runStatus) {
+    lines.push(`- Status: ${state.runStatus}`);
+  }
+  if (state.info?.model || state.info?.provider) {
+    const modelPart = state.info.model
+      ? formatInlineCode(state.info.model)
+      : "unknown";
+    const providerPart = state.info.provider
+      ? ` (${state.info.provider})`
+      : "";
+    lines.push(`- Model: ${modelPart}${providerPart}`);
+  }
+  if (state.info?.work_dir) {
+    lines.push(`- Work Dir: ${formatInlineCode(state.info.work_dir)}`);
+  }
+  if (
+    state.usage.totalTokens > 0 ||
+    state.usage.inputTokens > 0 ||
+    state.usage.outputTokens > 0
+  ) {
+    const windowPart =
+      state.usage.contextWindow > 0
+        ? `, ${state.usage.contextWindow} context window`
+        : "";
+    lines.push(
+      `- Tokens: ${state.usage.inputTokens} input, ${state.usage.outputTokens} output, ${state.usage.totalTokens} total${windowPart}`,
+    );
+  }
+  if (options?.exportedAt && !Number.isNaN(options.exportedAt.getTime())) {
+    lines.push(`- Exported At: ${options.exportedAt.toISOString()}`);
+  }
+
+  return lines;
+}
+
+/**
+ * Converts `useAgentRun` state into a standalone Markdown session transcript.
+ */
+export function formatTranscriptMarkdown(
+  state: AgentState,
+  options?: TranscriptFormatOptions,
+): string {
+  const sections: string[] = ["# harness9 Session Transcript"];
+  const metaLines = formatMetadataLines(state, options);
+  if (metaLines.length > 0) {
+    sections.push(metaLines.join("\n"));
+  }
+
+  if (!hasExportableTranscript(state)) {
+    sections.push("_No session transcript data yet._");
+    return `${sections.join("\n\n")}\n`;
+  }
+
+  const conversationBlocks: string[] = [];
+
+  for (const message of state.messages) {
+    if (message.role === "user") {
+      const content = normalizeNewlines(message.content).trimEnd();
+      conversationBlocks.push(
+        content ? `### User\n\n${content}` : "### User\n\n_Empty prompt._",
+      );
+      continue;
+    }
+
+    const statusSuffix =
+      message.status && message.status !== "completed"
+        ? ` (${message.status})`
+        : "";
+    const parts: string[] = [`### Assistant${statusSuffix}`];
+    if (message.thinking) {
+      parts.push(`#### Thinking\n\n${formatFencedBlock(message.thinking, "text")}`);
+    }
+    const content = normalizeNewlines(message.content).trimEnd();
+    parts.push(content || "_No text output._");
+    conversationBlocks.push(parts.join("\n\n"));
+  }
+
+  if (
+    state.streaming &&
+    (state.streaming.content || state.streaming.thinking)
+  ) {
+    const parts: string[] = ["### Assistant (streaming)"];
+    if (state.streaming.thinking) {
+      parts.push(
+        `#### Thinking\n\n${formatFencedBlock(state.streaming.thinking, "text")}`,
+      );
+    }
+    const streamingContent = normalizeNewlines(state.streaming.content).trimEnd();
+    if (streamingContent) {
+      parts.push(streamingContent);
+    }
+    conversationBlocks.push(parts.join("\n\n"));
+  }
+
+  if (conversationBlocks.length > 0) {
+    sections.push(`## Conversation\n\n${conversationBlocks.join("\n\n")}`);
+  }
+
+  if (state.tools.length > 0) {
+    const toolBlocks = state.tools.map((tool, index) => {
+      const status = tool.running
+        ? "running"
+        : tool.isError
+          ? "error"
+          : "completed";
+      const meta = [
+        status,
+        typeof tool.turn === "number" ? `Turn ${tool.turn}` : "",
+        typeof tool.durationMs === "number" ? `${tool.durationMs}ms` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+
+      const parts: string[] = [
+        `### ${index + 1}. ${formatInlineCode(tool.name || "(unknown)")} (${meta})`,
+      ];
+
+      if (tool.toolCallId) {
+        parts.push(`- Tool Call ID: ${formatInlineCode(tool.toolCallId)}`);
+      }
+      if (tool.argumentsText) {
+        const lang = detectCodeLanguage(tool.argumentsText);
+        parts.push(
+          `#### Arguments\n\n${formatFencedBlock(tool.argumentsText, lang)}`,
+        );
+      }
+      if (tool.output !== undefined) {
+        const label = tool.isError ? "#### Error Output" : "#### Output";
+        if (tool.output.length > 0) {
+          parts.push(`${label}\n\n${formatFencedBlock(tool.output, "text")}`);
+        } else if (!tool.running) {
+          parts.push(`${label}\n\n_Empty output._`);
+        }
+      }
+      return parts.join("\n\n");
+    });
+
+    sections.push(`## Tool Calls\n\n${toolBlocks.join("\n\n")}`);
+  }
+
+  if (state.error) {
+    sections.push(`## Error\n\n${formatFencedBlock(state.error, "text")}`);
+  }
+
+  return `${sections.join("\n\n")}\n`;
+}
+
+/**
+ * Triggers a client-side Markdown file download and revokes the temporary
+ * object URL immediately after triggering the click.
+ */
+export function downloadMarkdownFile(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  const parent = document.body ?? document.documentElement;
+  parent?.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+}

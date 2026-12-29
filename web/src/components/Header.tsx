@@ -1,4 +1,10 @@
 import type { AgentState } from "../hooks/useAgentRun";
+import {
+  buildTranscriptFilename,
+  downloadMarkdownFile,
+  formatTranscriptMarkdown,
+  hasExportableTranscript,
+} from "../lib/transcript";
 import type { StreamStatus } from "../types";
 
 interface Props {
@@ -23,6 +29,16 @@ const RUN_LABEL: Record<string, string> = {
 };
 
 export function Header({ state, onReset }: Props) {
+  const canExport = hasExportableTranscript(state);
+
+  const handleExport = () => {
+    if (!canExport) return;
+    const now = new Date();
+    const markdown = formatTranscriptMarkdown(state, { exportedAt: now });
+    const filename = buildTranscriptFilename(state, now);
+    downloadMarkdownFile(filename, markdown);
+  };
+
   const seqText =
     state.firstSeq > 0
       ? state.firstSeq === state.seq
@@ -87,6 +103,19 @@ export function Header({ state, onReset }: Props) {
           <span className="status-dot" aria-hidden="true" />
           {statusText}
         </span>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={handleExport}
+          disabled={!canExport}
+          title={
+            canExport
+              ? "Export session transcript as Markdown"
+              : "No transcript data to export yet"
+          }
+        >
+          Export Markdown
+        </button>
         <button
           type="button"
           className="ghost-button"
