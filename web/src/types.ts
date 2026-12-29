@@ -126,6 +126,8 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   thinking?: string;
+  /** Tool calls of this run, kept when the next run starts. */
+  tools?: ToolCard[];
   /**
    * assistant 消息的最终状态。streaming 由独立的 streaming 字段承载，
    * 只有终态消息才进入 messages 数组。

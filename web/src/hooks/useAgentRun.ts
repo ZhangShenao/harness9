@@ -22,6 +22,7 @@ import { cancelRun, createRun, getInfo } from "../lib/api";
 import { buildHistory } from "../lib/history";
 import { RafDeltaBuffer } from "../lib/rafBuffer";
 import { RunEventStream } from "../lib/sse";
+import { keepTools } from "../lib/transcript";
 
 export interface AgentState {
   messages: ChatMessage[];
@@ -136,7 +137,7 @@ function baseReducer(state: AgentState, action: Action): AgentState {
     case "send":
       return {
         ...state,
-        messages: [...state.messages, action.message],
+        messages: [...keepTools(state.messages, state.tools), action.message],
         streaming: null,
         tools: [],
         timeline: [],

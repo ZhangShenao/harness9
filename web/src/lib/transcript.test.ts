@@ -7,6 +7,7 @@ import {
   formatInlineCode,
   formatTranscriptMarkdown,
   hasExportableTranscript,
+  keepTools,
 } from "./transcript";
 
 function createBaseState(overrides: Partial<AgentState> = {}): AgentState {
@@ -407,6 +408,35 @@ describe("downloadMarkdownFile", () => {
 });
 
 describe("multi-turn and unclosed fence handling", () => {
+  it("exports the tool calls of earlier runs after the next prompt is sent", () => {
+    const call = (name: string) => ({
+      toolCallId: `call_${name}`,
+      name,
+      argumentsText: "{}",
+      output: `${name} output`,
+      isError: false,
+      running: false,
+    });
+    const first = keepTools(
+      [
+        { id: "u1", role: "user", content: "First prompt" },
+        { id: "a1", role: "assistant", content: "First reply", status: "completed" },
+      ],
+      [call("read_file")],
+    );
+    const state = createBaseState({
+      messages: [...first, { id: "u2", role: "user", content: "Second prompt" }],
+      tools: [call("bash")],
+    });
+
+    const md = formatTranscriptMarkdown(state);
+    expect(md).toContain("## Tool Calls");
+    expect(md).not.toContain("from the latest run only");
+    expect(md).toContain("### 1. `read_file` (Run 1, completed)");
+    expect(md).toContain("### 2. `bash` (Run 2, completed)");
+    expect(md).toContain("read_file output");
+  });
+
   it("labels latest-run metadata and tool calls explicitly for multi-turn sessions", () => {
     const state = createBaseState({
       runID: "run_2",
