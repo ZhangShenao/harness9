@@ -189,6 +189,19 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 With only `TRUSTEDROUTER_API_KEY` set, TrustedRouter is selected automatically; set `LLM_PROVIDER=trustedrouter` explicitly if you also have other keys. Requests carry an `X-Title: harness9` header that names the app.
 
+### Using MartLLM
+
+[MartLLM](https://martllm.com/docs?ref=agent:harness9) is an OpenAI-compatible model gateway: one key reaches chat models from many vendors (the same key also covers image, video, music and speech models). Create a key in the [dashboard](https://martllm.com/signup?ref=agent:harness9&next=/dashboard/keys):
+
+```bash
+export MARTLLM_API_KEY="your-martllm-key"
+export LLM_MODEL="deepseek/deepseek-v4-flash"
+```
+
+`LLM_MODEL` accepts any chat model ID from the [public model list](https://api.martllm.com/v1/models) (no key needed; rows with `supports_tools: true` take tool calls), for example `z-ai/glm-5.3`, `moonshotai/kimi-k3`, `qwen/qwen3.6-plus` or `google/gemini-3.5-flash`. The model defaults to `deepseek/deepseek-v4-flash` when MartLLM is active, and the endpoint to `https://api.martllm.com/v1`; override the endpoint with `MARTLLM_BASE_URL` if routing through a proxy.
+
+With only `MARTLLM_API_KEY` set, MartLLM is selected automatically; set `LLM_PROVIDER=martllm` explicitly if you also have other keys. Requests carry an `X-Title: harness9` header that names the app.
+
 ### Using Ollama
 
 [Ollama](https://ollama.com) runs open models locally and exposes an OpenAI-compatible endpoint under `/v1`, so no API key is needed:
