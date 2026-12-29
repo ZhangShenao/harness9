@@ -189,6 +189,19 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 仅配置 `TRUSTEDROUTER_API_KEY` 时自动走 TrustedRouter；如果还有其他密钥，请显式设置 `LLM_PROVIDER=trustedrouter`。请求会携带标明应用名称的 `X-Title: harness9` 请求头。
 
+### 使用 MartLLM
+
+[MartLLM](https://martllm.com/docs?ref=agent:harness9) 是 OpenAI 兼容的模型网关：一个 Key 即可调用多家厂商的对话模型（同一个 Key 也可调用图片、视频、音乐与语音模型）。在[控制台](https://martllm.com/signup?ref=agent:harness9&next=/dashboard/keys)创建 Key：
+
+```bash
+export MARTLLM_API_KEY="your-martllm-key"
+export LLM_MODEL="deepseek/deepseek-v4-flash"
+```
+
+`LLM_MODEL` 可填写[公开模型列表](https://api.martllm.com/v1/models)（无需 Key；`supports_tools: true` 的模型支持工具调用）中的任意对话模型 ID，例如 `z-ai/glm-5.3`、`moonshotai/kimi-k3`、`qwen/qwen3.6-plus` 或 `google/gemini-3.5-flash`。使用 MartLLM 且未设置 `LLM_MODEL` 时默认 `deepseek/deepseek-v4-flash`；接口地址默认 `https://api.martllm.com/v1`，需要代理地址时可用 `MARTLLM_BASE_URL` 覆盖。
+
+仅配置 `MARTLLM_API_KEY` 时自动走 MartLLM；如果还有其他密钥，请显式设置 `LLM_PROVIDER=martllm`。请求会携带标明应用名称的 `X-Title: harness9` 请求头。
+
 ### 使用 Ollama
 
 [Ollama](https://ollama.com) 在本机运行开源模型，并在 `/v1` 下提供兼容 OpenAI 的接口，因此不需要 API Key：

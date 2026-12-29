@@ -247,6 +247,7 @@ func providerLabel() string {
 		{"ATLARA_API_KEY", "atlara"},
 		{"KUNAVO_API_KEY", "kunavo"},
 		{"TRUSTEDROUTER_API_KEY", "trustedrouter"},
+		{"MARTLLM_API_KEY", "martllm"},
 		{"GEMINI_API_KEY", "gemini"},
 	} {
 		if os.Getenv(candidate.env) != "" {
