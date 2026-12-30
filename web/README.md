@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/runs`, `/api`, and `/healthz` to `127.0.0.1:8787`.
+Open the Vite URL printed by the server (`http://localhost:5173/?token=...`). Vite proxies `/runs`, `/api`, and `/healthz` to `127.0.0.1:8787`. The UI stores the token and sends it on API requests.
 
 ## Production build
 
@@ -32,7 +32,7 @@ cd ..
 go run ./cmd/harness9-server --mock --static web/dist
 ```
 
-Then visit http://127.0.0.1:8787/.
+Then visit the console URL printed at startup (`http://127.0.0.1:8787/?token=...`).
 
 ## Embed in the macOS client
 
@@ -67,3 +67,4 @@ npm run build
 
 - `VITE_API_BASE`: backend URL (empty by default; same origin / Vite proxy)
 - `VITE_BACKEND`: Vite proxy target (default `http://127.0.0.1:8787`)
+- `VITE_API_TOKEN`: optional API token when the page URL does not include `?token=`

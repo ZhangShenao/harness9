@@ -180,6 +180,7 @@ idle → connecting → open ⇄ reconnecting → closed
 
 ```http
 POST /runs
+Authorization: Bearer <token>
 Content-Type: application/json
 
 {
@@ -283,6 +284,7 @@ Content-Type: application/json
 - 已结束：`200 OK`，幂等返回当前快照；
 - 不存在/已淘汰：`404`；
 - 非 `application/json`：`415`。写接口（`/runs` 与 `/cancel`）统一要求 JSON Content-Type，用于阻断跨站表单 POST（简单请求无法带 JSON Content-Type，浏览器会先发预检，从而受 CORS 白名单保护）。
+- `/runs` 与 `/api` 需要 API token：`Authorization: Bearer <token>`，或查询参数 `?token=`（供无法自定义请求头的 `EventSource` 使用）。
 
 取消是**异步**的：接口只设置 context 取消并返回；最终的 `run.cancelled` 从 SSE 流到达。
 
@@ -322,6 +324,8 @@ Content-Type: application/json
 | 400 | `invalid_role` | history role 不是 user/assistant |
 | 400 | `model_mismatch` | 请求 model 与服务端不一致 |
 | 400 | `invalid_last_event_id` | `Last-Event-ID` 非整数 |
+| 401 | `unauthorized` | `/runs` 或 `/api` 缺少或使用了错误的 API token |
+| 403 | `host_not_allowed` / `origin_not_allowed` | Host 或 Origin 不在允许列表中 |
 | 404 | `run_not_found` | run 不存在或已被淘汰 |
 | 415 | `invalid_content_type` | 写接口（`/runs` 或 `/cancel`）不是 JSON |
 | 500 | `create_failed` / `cancel_failed` | 内部错误 |
@@ -332,8 +336,10 @@ Content-Type: application/json
 - 默认只监听 `127.0.0.1`；
 - 默认只允许 Vite dev/preview 端口：`localhost:5173`、`127.0.0.1:5173`、`localhost:4173`、`127.0.0.1:4173`；
 - 其他前端通过 `CORS_ORIGINS` 显式加入白名单；
-- 同源请求没有 `Origin`，直接放行；
-- 预检 `OPTIONS` 在中间件层处理，非法 Origin 返回 403。
+- 每个请求都会校验 `Host`：默认接受 loopback 名称，额外主机通过 `HARNESS9_ALLOWED_HOSTS` 或非回环监听地址加入；
+- 带 `Origin` 的请求必须是当前 Host 的同源页面，或落在 CORS 白名单中；非法 Origin 在所有方法上返回 403，不只是预检；
+- 非浏览器客户端可以不带 `Origin`；
+- 启动时生成或读取 API token，并打印带 `?token=` 的控制台 URL。Web UI 会把 token 存入 `sessionStorage` 后从地址栏移除。
 
 > 本服务能执行 `bash`、写文件等工具，默认配置不是公网安全边界。不要绑定 `0.0.0.0` 暴露到不可信网络。
 
@@ -709,13 +715,14 @@ stateDiagram-v2
 ## 9. 安全设计
 
 1. **默认 loopback**：`--addr 127.0.0.1:8787`；
-2. **CORS 白名单**：默认 Vite 5173/4173，显式 `CORS_ORIGINS` 扩展；
-3. **写接口强制 JSON Content-Type**（`/runs` 与 `/cancel`）：阻断跨站表单 POST；
-4. **请求体限制**：4 MiB、history 200 条、消息 200k 字符；
-5. **静态资源路径穿越防护**：`filepath.Rel` + 前缀校验；
-6. **不内置公网鉴权**：本服务定位本机；需要远程访问时应在反向代理层加认证与 TLS；
-7. **工具执行边界**：文件工具有 workDir 沙箱；`bash` 遵循 harness9 的 YOLO 设计，不要把服务暴露给不可信网络；
-8. **密钥不落日志**：Provider 配置只从 `.env` / 环境变量读取，事件与日志不包含 API Key。
+2. **Host 校验**：默认只接受 loopback Host，额外名称用 `HARNESS9_ALLOWED_HOSTS`；
+3. **CORS / Origin 白名单**：默认 Vite 5173/4173，显式 `CORS_ORIGINS` 扩展；非法 Origin 在所有方法上拒绝；
+4. **API token**：`--token` / `HARNESS9_API_TOKEN` / 启动时随机生成；`/runs` 与 `/api` 需要 Bearer token 或 `?token=`；
+5. **写接口强制 JSON Content-Type**（`/runs` 与 `/cancel`）：阻断跨站表单 POST；
+6. **请求体限制**：4 MiB、history 200 条、消息 200k 字符；
+7. **静态资源路径穿越防护**：`filepath.Rel` + 前缀校验；
+8. **工具执行边界**：文件工具有 workDir 沙箱；`bash` 遵循 harness9 的 YOLO 设计，不要把服务暴露给不可信网络；
+9. **密钥不落日志**：Provider 配置只从 `.env` / 环境变量读取，事件与日志不包含模型 API Key。启动日志会打印本次 API token，便于打开本地控制台。
 
 ---
 
@@ -841,17 +848,21 @@ open -a harness9.app --args \
 ### 12.2 完整 SSE 请求示例
 
 ```bash
+# 将 TOKEN 换成服务启动日志中的 API token
 # 创建
 curl -sS -X POST http://127.0.0.1:8787/runs \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"运行 pwd 并只回复路径"}'
 
 # 订阅（从 #10 续传）
 curl -N http://127.0.0.1:8787/runs/<run_id>/events \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Last-Event-ID: 10'
 
 # 取消
 curl -X POST http://127.0.0.1:8787/runs/<run_id>/cancel \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json'
 ```
 

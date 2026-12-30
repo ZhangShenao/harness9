@@ -18,14 +18,14 @@ A tool reports division by zero. The model receives the error, retries with a va
 
 ### Try the browser console
 
-Run these commands from the repository root. Node.js 22 builds the client. Open [the local console](http://127.0.0.1:8787/) and send a prompt.
+Run these commands from the repository root. Node.js 22 builds the client. Open the console URL printed at startup (it includes `?token=`) and send a prompt.
 
 ```bash
 (cd web && npm ci && npm run build)
 go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
 ```
 
-The mock uses a real local shell to run `pwd && ls -la`. Stop the server with Ctrl+C. To use a real provider, configure it below and omit `--mock`. The server runs shell commands locally without a desktop approval panel. Use a trusted workspace and keep the listener on loopback.
+The mock uses a real local shell to run `pwd && ls -la`. Stop the server with Ctrl+C. To use a real provider, configure it below and omit `--mock`. The server runs shell commands locally without a desktop approval panel. Use a trusted workspace and keep the listener on loopback. `/runs` and `/api` require the API token printed at startup; CLI callers should send `Authorization: Bearer <token>`.
 
 ### Embed in a Go application
 

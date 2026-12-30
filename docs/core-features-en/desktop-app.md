@@ -108,7 +108,7 @@ The sidebar has a“⚡ SSE 控制台”button and the menu bar has `SSE → 打
 
 1. starts (or reuses) the bundled `Contents/Resources/harness9-server`;
 2. picks a random `127.0.0.1` port and waits for `/healthz`;
-3. opens `http://127.0.0.1:<port>/` in the default browser;
+3. opens `http://127.0.0.1:<port>/?token=<generated>` in the default browser;
 4. writes the URL to `~/.harness9/desktop/logs/sse-console.url` and logs to `sse-server.log`;
 5. terminates the child process when the app exits.
 

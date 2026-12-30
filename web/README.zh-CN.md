@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-打开 http://localhost:5173。Vite 会把 `/runs`、`/api`、`/healthz` 代理到 `127.0.0.1:8787`。
+打开服务启动时打印的 Vite URL（`http://localhost:5173/?token=...`）。Vite 会把 `/runs`、`/api`、`/healthz` 代理到 `127.0.0.1:8787`。页面会保存 token，并在后续 API 请求中携带。
 
 ## 生产构建
 
@@ -32,7 +32,7 @@ cd ..
 go run ./cmd/harness9-server --mock --static web/dist
 ```
 
-然后访问 http://127.0.0.1:8787/ 。
+然后访问启动日志中的控制台 URL（`http://127.0.0.1:8787/?token=...`）。
 
 ## 嵌入 macOS 客户端
 
@@ -67,3 +67,4 @@ npm run build
 
 - `VITE_API_BASE`：后端地址（默认空，走同源 / Vite 代理）
 - `VITE_BACKEND`：Vite 代理目标（默认 `http://127.0.0.1:8787`）
+- `VITE_API_TOKEN`：页面 URL 未带 `?token=` 时可选用的 API token

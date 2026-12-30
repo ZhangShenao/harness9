@@ -108,7 +108,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 1. 启动（或复用）App 包内置的 `Contents/Resources/harness9-server`；
 2. 随机选择 `127.0.0.1` 端口并等待 `/healthz`；
-3. 在默认浏览器打开 `http://127.0.0.1:<port>/`；
+3. 在默认浏览器打开 `http://127.0.0.1:<port>/?token=<generated>`；
 4. URL 写入 `~/.harness9/desktop/logs/sse-console.url`，服务日志写入 `sse-server.log`；
 5. App 退出时终止子进程。
 

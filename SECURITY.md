@@ -42,4 +42,12 @@ Because **harness9** executes model-driven tools on developer machines and serve
 - **Path traversal prevention**: File tools validate and resolve symlinks against the configured workspace root.
 - **SSRF defense**: `web_search` and `web_fetch` enforce scheme validation, DNS resolution, private/loopback/link-local IPv4 & IPv6 blocking, and per-hop redirect re-validation.
 
-The SDK caller chooses which tools to expose. The HTTP server registers built-in tools without desktop approval hooks. Keep it on loopback. Prompts and tool results can reach the configured model endpoint.
+The SDK caller chooses which tools to expose. The HTTP server registers built-in tools without desktop approval hooks. Keep it on loopback.
+
+`harness9-server` additionally:
+
+- Accepts only loopback `Host` values by default (`localhost`, `127.0.0.1`, `::1`), plus names listed in `HARNESS9_ALLOWED_HOSTS` or the non-loopback listen host.
+- Rejects browser requests whose `Origin` is neither the current host nor the CORS allowlist, on every method.
+- Requires an API token for `/runs` and `/api`. The token comes from `--token`, `HARNESS9_API_TOKEN`, or a value generated at startup. Open the printed console URL so the web UI can store the token. CLI clients should send `Authorization: Bearer <token>`. `/healthz` stays unauthenticated for process checks.
+
+Prompts and tool results can reach the configured model endpoint.

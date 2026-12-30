@@ -64,7 +64,7 @@ curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/h
 grep linux_amd64 harness9_2.2.0_SHA256SUMS | sha256sum -c -
 tar -xzf harness9-server_2.2.0_linux_amd64.tar.gz
 ./harness9-server -version   # harness9-server 2.2.0
-./harness9-server --mock     # http://127.0.0.1:8787, no API key
+./harness9-server --mock     # open the printed console URL with ?token=, no model API key
 ```
 
 ```bash

@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentEventType, StreamStatus } from "../types";
 import { API_BASE } from "./api";
+import { withTokenQuery } from "./auth";
 import { SeqTracker } from "./dedup";
 
 const EVENT_TYPES: AgentEventType[] = [
@@ -87,7 +88,9 @@ export class RunEventStream {
     if (this.stopped || this.terminal) return;
     this.options.onStatus(this.attempt === 0 ? "connecting" : "reconnecting");
 
-    const path = `/runs/${encodeURIComponent(this.runId)}/events?last_event_id=${this.tracker.last}`;
+    const path = withTokenQuery(
+      `/runs/${encodeURIComponent(this.runId)}/events?last_event_id=${this.tracker.last}`,
+    );
     const source = new EventSource(`${API_BASE}${path}`);
     this.source = source;
 
