@@ -35,6 +35,13 @@ func TestResolveAPIToken(t *testing.T) {
 	}
 }
 
+func TestConsoleURLWithToken(t *testing.T) {
+	got := consoleURLWithToken("http://127.0.0.1:8787", "abc+def&x")
+	if got != "http://127.0.0.1:8787/?token=abc%2Bdef%26x" {
+		t.Fatalf("consoleURLWithToken = %q", got)
+	}
+}
+
 func TestAllowedHostsForListen(t *testing.T) {
 	got := allowedHostsForListen("127.0.0.1:8787", []string{"extra.internal"})
 	if len(got) != 1 || got[0] != "extra.internal" {

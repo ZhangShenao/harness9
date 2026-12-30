@@ -1,18 +1,33 @@
 const STORAGE_KEY = "harness9.apiToken";
 
+let memoryToken = "";
+
 function readStoredToken(): string {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) ?? "";
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    if (stored) return stored;
   } catch {
-    return "";
+    // 存储不可用时退回到内存中的 token。
   }
+  return memoryToken;
 }
 
 function writeStoredToken(token: string): void {
+  memoryToken = token;
   try {
     sessionStorage.setItem(STORAGE_KEY, token);
   } catch {
-    // 非浏览器测试环境没有 sessionStorage。
+    // 非浏览器测试环境或浏览器禁用存储时，仍保留内存副本。
+  }
+}
+
+/** 仅供测试重置模块内状态。 */
+export function resetAPITokenState(): void {
+  memoryToken = "";
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // 忽略不可用的存储。
   }
 }
 
