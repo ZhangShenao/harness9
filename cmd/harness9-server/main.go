@@ -291,8 +291,8 @@ func logAPIAccess(addr, token string, generated bool) {
 	base := consoleBaseURL(addr)
 	log.Print(logfmt.FormatMsg("server", fmt.Sprintf("API token %s；请求 /runs 与 /api 时携带 Authorization: Bearer <token>", source)))
 	log.Print(logfmt.FormatMsg("server", "API token: "+token))
-	log.Print(logfmt.FormatMsg("server", "Web 控制台: "+base+"/?token="+token))
-	log.Print(logfmt.FormatMsg("server", "Vite 开发控制台: http://localhost:5173/?token="+token))
+	log.Print(logfmt.FormatMsg("server", "Web 控制台："+base+"/?token="+token))
+	log.Print(logfmt.FormatMsg("server", "Vite 开发控制台：http://localhost:5173/?token="+token))
 }
 
 // providerLabel 推断当前 Provider 名称，仅用于 /api/info 展示。

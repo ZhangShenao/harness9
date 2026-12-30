@@ -176,7 +176,7 @@ func TestAPITokenRequiredWhenConfigured(t *testing.T) {
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("healthz 应保持匿名, 状态 = %d", resp.StatusCode)
+		t.Fatalf("healthz 应保持匿名，状态 = %d", resp.StatusCode)
 	}
 
 	resp, err = ts.client.Get(ts.http.URL + "/runs")
