@@ -1,10 +1,3 @@
-// git_status / git_diff / list_tree 的沙箱执行路径。
-//
-// 注入 sandbox.Environment 后，runGit 与 runGitOutput 的每次 git 调用（仓库位置检查、filter 列表与实际命令）
-// 都经 RunBash 在沙箱内执行，参数与环境变量和宿主机路径同源（gitLocalEnvVars、gitEnvOverrides），
-// 沙箱内没有 git 或调用失败时返回错误，不回退到宿主机。
-// RunBash 只接受 shell 字符串并合并 stdout/stderr，因此每个参数都以单引号转义，
-// git 的 stdout 原样输出在随机标记之后，退出码与 stderr 附在第二个标记之后。
 package tools
 
 import (
@@ -17,10 +10,11 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 )
 
-// gitRunner 以完整参数执行一次 git，返回 stdout。
+// gitRunner executes git with the given arguments and returns stdout.
 type gitRunner func(ctx context.Context, args ...string) (string, error)
 
-// newGitRunner 未注入沙箱时返回在宿主机执行的 execGit，否则返回在沙箱内执行的 runner。
+// newGitRunner returns execGit when env is nil, or a runner that executes git
+// inside env via RunBash.
 func newGitRunner(env sandbox.Environment, workDir string) gitRunner {
 	if env == nil {
 		return execGit
@@ -30,14 +24,15 @@ func newGitRunner(env sandbox.Environment, workDir string) gitRunner {
 	}
 }
 
-// gitExitError 表示沙箱内的 git 以非零码退出，ExitCode 与 *exec.ExitError 同义。
+// gitExitError represents a non-zero exit code from git inside a sandbox.
 type gitExitError struct{ code int }
 
 func (e *gitExitError) Error() string { return fmt.Sprintf("exit status %d", e.code) }
 
 func (e *gitExitError) ExitCode() int { return e.code }
 
-// sandboxGit 在沙箱内执行 git，返回 stdout；失败时与 execGit 一样附带截断后的 stderr。
+// sandboxGit runs git inside env via RunBash, demultiplexing stdout, stderr,
+// and exit status using a random delimiter marker.
 func sandboxGit(ctx context.Context, env sandbox.Environment, workDir string, args []string) (string, error) {
 	marker := rand.Text()
 	script, err := gitShellScript(marker, args)
@@ -69,8 +64,9 @@ func sandboxGit(ctx context.Context, env sandbox.Environment, workDir string, ar
 	}
 }
 
-// gitShellScript 生成在沙箱内执行 git 的 bash 脚本：剔除仓库定位变量、设置 gitEnvOverrides，
-// 以 builtin command 跳过名为 git 或 command 的 shell 函数，每个参数单引号转义；stdout 直接输出，stderr 经命令替换捕获后与退出码一起附在标记之后。
+// gitShellScript builds a bash script that unsets gitLocalEnvVars, applies
+// gitEnvOverrides, invokes `builtin command git` with single-quoted arguments,
+// and frames stdout, exit code, and stderr with marker.
 func gitShellScript(marker string, args []string) (string, error) {
 	var cmd strings.Builder
 	for _, kv := range gitEnvOverrides {
@@ -89,7 +85,7 @@ func gitShellScript(marker string, args []string) (string, error) {
 		strings.Join(gitLocalEnvVars, " "), m, cmd.String(), m), nil
 }
 
-// shellQuote 把 s 转为 bash 单引号字面量，引号内的任何字符都不会被 shell 解释。
+// shellQuote encodes s as a bash single-quoted string literal.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

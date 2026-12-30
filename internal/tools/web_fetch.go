@@ -1,7 +1,3 @@
-// 内置工具：WebFetch（网页抓取工具）。
-//
-// 抓取指定 URL 的网页，提取主内容并返回 Markdown 格式。
-// 所有请求在发出前通过 isSafeURL 校验，防止 SSRF 攻击。
 package tools
 
 import (
@@ -22,14 +18,15 @@ const (
 	webUserAgent      = "harness9/1.0"
 )
 
-// WebFetchTool 实现 BaseTool 接口，抓取网页并返回 Markdown 内容。
+// WebFetchTool implements BaseTool to fetch a web page, extract its primary
+// content, and return it as Markdown after SSRF validation.
 type WebFetchTool struct {
-	// safetyCheck 默认为 isSafeURL，测试中可替换为 no-op 以访问 httptest 服务器
+	// safetyCheck defaults to isSafeURL and can be replaced in tests for httptest servers.
 	safetyCheck func(string) error
 	client      *http.Client
 }
 
-// NewWebFetchTool 创建生产用的 WebFetchTool（含完整 SSRF 检查）。
+// NewWebFetchTool creates a WebFetchTool with SSRF protection enabled.
 func NewWebFetchTool() *WebFetchTool {
 	t := &WebFetchTool{safetyCheck: isSafeURL}
 	t.client = &http.Client{
@@ -47,8 +44,10 @@ func NewWebFetchTool() *WebFetchTool {
 	return t
 }
 
+// Name returns the tool identifier "web_fetch".
 func (t *WebFetchTool) Name() string { return "web_fetch" }
 
+// Definition returns the tool metadata and JSON Schema parameters for web_fetch.
 func (t *WebFetchTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: t.Name(),
@@ -80,6 +79,8 @@ type webFetchArgs struct {
 	MaxChars int    `json:"max_chars,omitempty"`
 }
 
+// Execute validates the URL against SSRF rules, fetches the page, and returns
+// its extracted Markdown or plain-text content truncated to max_chars.
 func (t *WebFetchTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var input webFetchArgs
 	if err := json.Unmarshal(args, &input); err != nil {
@@ -129,7 +130,7 @@ func (t *WebFetchTool) Execute(ctx context.Context, args json.RawMessage) (strin
 		}
 		text := string(data)
 		if len(text) > maxChars {
-			// 回退到 UTF-8 rune 边界，防止截断多字节字符
+			// Back up to a valid UTF-8 rune boundary before slicing.
 			cut := maxChars
 			for cut > 0 && text[cut]&0xC0 == 0x80 {
 				cut--

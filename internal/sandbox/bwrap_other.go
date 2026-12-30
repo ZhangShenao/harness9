@@ -7,12 +7,13 @@ import (
 	"fmt"
 )
 
-// NewBwrapEnvironment 在非 Linux 系统上总是返回 ErrBwrapUnavailable。
+// NewBwrapEnvironment always returns ErrBwrapUnavailable on non-Linux systems.
 func NewBwrapEnvironment(_ context.Context, _ string, _ BwrapPolicy) (*BwrapEnvironment, error) {
 	return nil, fmt.Errorf("%w：仅支持 Linux", ErrBwrapUnavailable)
 }
 
-// RunBash 在非 Linux 系统上不可用。
+// RunBash is unavailable on non-Linux systems and always returns
+// ErrBwrapUnavailable.
 func (e *BwrapEnvironment) RunBash(_ context.Context, _, _ string) (string, error) {
 	return "", fmt.Errorf("%w：仅支持 Linux", ErrBwrapUnavailable)
 }

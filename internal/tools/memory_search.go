@@ -1,4 +1,3 @@
-// Package tools — memory_search 工具（长期记忆全文检索）。
 package tools
 
 import (
@@ -10,20 +9,21 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// MemorySearchTool 实现 BaseTool，用 FTS5 检索长期记忆。
+// MemorySearchTool implements BaseTool to perform FTS5 full-text search over
+// long-term memory entries.
 type MemorySearchTool struct {
 	store *ltm.Store
 }
 
-// NewMemorySearchTool 创建检索工具。
+// NewMemorySearchTool creates a MemorySearchTool backed by store.
 func NewMemorySearchTool(store *ltm.Store) *MemorySearchTool {
 	return &MemorySearchTool{store: store}
 }
 
-// Name 返回工具标识符 "memory_search"。
+// Name returns the tool identifier "memory_search".
 func (t *MemorySearchTool) Name() string { return "memory_search" }
 
-// Definition 返回工具元信息。
+// Definition returns the tool metadata and JSON Schema parameters for memory_search.
 func (t *MemorySearchTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: "memory_search",
@@ -45,7 +45,8 @@ type memorySearchArgs struct {
 	Limit int    `json:"limit"`
 }
 
-// Execute 处理 memory_search 调用，返回命中条目的 JSON 数组（无命中返回 "[]"）。
+// Execute searches long-term memory and returns matching entries as a JSON
+// array (or "[]" when no entries match).
 func (t *MemorySearchTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var in memorySearchArgs
 	if err := json.Unmarshal(args, &in); err != nil {

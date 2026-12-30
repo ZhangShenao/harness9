@@ -13,12 +13,13 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
-// bwrapProbeTimeout 是构造时试运行沙箱的超时。
+// bwrapProbeTimeout is the timeout for probing bwrap during construction.
 const bwrapProbeTimeout = 10 * time.Second
 
-// NewBwrapEnvironment 构造 bubblewrap 沙箱环境。
-// 会按目标策略试运行一次：未安装 bwrap、或系统禁止非特权 user namespace 时
-// 返回包装了 ErrBwrapUnavailable 的错误，由调用方决定如何提示和降级。
+// NewBwrapEnvironment constructs a bubblewrap sandbox environment on Linux.
+// It runs a probe command under the requested policy and returns an error
+// wrapping ErrBwrapUnavailable if bwrap is missing or unprivileged user
+// namespaces are disallowed by the kernel or security policy.
 func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy) (*BwrapEnvironment, error) {
 	if policy != BwrapReadOnly && policy != BwrapWorkspaceWrite {
 		policy = BwrapWorkspaceWrite
@@ -52,9 +53,10 @@ func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy
 	return env, nil
 }
 
-// RunBash 在 bubblewrap 沙箱中执行 bash 命令。
-// 语义与 LocalEnvironment 一致：非零退出返回 (错误文本，nil)。
-// 输出经临时文件承接，原因同 SeatbeltEnvironment.RunBash。
+// RunBash executes a bash command inside the bubblewrap sandbox.
+// A non-zero exit returns (errorString, nil), matching LocalEnvironment.
+// Output is captured via a temporary file for the same reason as
+// SeatbeltEnvironment.RunBash.
 func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	if err := e.verifyWorkDir(); err != nil {
 		return "", err
@@ -68,7 +70,8 @@ func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (st
 
 	args := e.buildArgs()
 	if workDir != "" {
-		// 显式 --chdir：目录在沙箱内不可见时报错，而不是静默换到别处执行。
+		// Pass --chdir explicitly so an inaccessible directory fails instead of
+		// silently falling back to another directory.
 		abs, err := filepath.Abs(workDir)
 		if err != nil {
 			return "", fmt.Errorf("解析工作目录失败：%w", err)
@@ -79,8 +82,8 @@ func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (st
 
 	c := exec.CommandContext(ctx, e.bin, args...)
 	proc.ConfigureCommand(c)
-	// 用新会话代替新进程组：沙箱内进程拿不到控制终端（防 TIOCSTI 注入），
-	// pgid 仍等于 pid，取消时依旧整组终止。
+	// Start a new session so sandboxed processes cannot access the controlling
+	// terminal (prevents TIOCSTI injection) while still keeping pgid == pid.
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	c.Stdout = tmp
 	c.Stderr = tmp

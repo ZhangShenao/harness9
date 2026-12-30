@@ -1,12 +1,3 @@
-// 内置工具：ReadFile（文件读取工具）。
-//
-// 提供受限工作区（Sandboxed Workspace）内的安全文件读取能力，关键安全机制：
-//  1. 沙箱边界（Sandbox Boundary）：所有路径通过 safePath 校验，
-//     拒绝类似 "../../etc/passwd" 的路径遍历攻击（Path Traversal Attack）
-//  2. 长度截断保护（Length-Cap Guard）：使用 io.LimitReader 限制单次读取量，
-//     防止超大文件占满 LLM 的上下文窗口（Context Window）导致 Token 爆炸
-//  3. 分页支持：offset（字节偏移）+ limit（读取字节数）可选参数，
-//     配合 OffloadHook 实现超大 offload 文件的分段检索
 package tools
 
 import (
@@ -24,28 +15,29 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// maxReadLen 单次文件读取的最大字节数（Max Read Bytes）。
-// 未指定 limit 参数时的默认上限。SWE-bench 源文件普遍较大，4096 字节（约 60-80 行）
-// 会造成频繁分页（每次一个 LLM turn），故提高到 8192。
+// maxReadLen is the default maximum number of bytes returned per byte-mode
+// read when limit is not specified.
 const maxReadLen = 8192
 
-// ReadFileTool 实现了 BaseTool 接口，提供受限工作区内的安全文件读取能力。
+// ReadFileTool implements BaseTool for reading files within a sandboxed
+// workspace directory, supporting both line-range and byte-offset pagination.
 type ReadFileTool struct {
 	workDir string
-	// TODO: 当需要将文件操作路由至容器内执行时，接入 env.ReadFile/WriteFile。
-	// 目前文件操作通过 bind mount 在宿主机侧执行，与容器内视图一致，无需路由。
+	// Reserved for routing file I/O through sandbox.Environment when not using
+	// a host bind mount.
 	env sandbox.Environment
 }
 
-// ReadFileOption 是 ReadFileTool 的功能选项函数。
+// ReadFileOption configures a ReadFileTool.
 type ReadFileOption func(*ReadFileTool)
 
-// ReadFileWithEnvironment 注入执行环境（当前文件工具通过 bind mount 无需路由，预留扩展）。
+// ReadFileWithEnvironment attaches a sandbox.Environment to ReadFileTool
+// (reserved for non-bind-mounted environments).
 func ReadFileWithEnvironment(env sandbox.Environment) ReadFileOption {
 	return func(t *ReadFileTool) { t.env = env }
 }
 
-// NewReadFileTool 创建绑定到指定工作区的文件读取工具。
+// NewReadFileTool creates a ReadFileTool restricted to workDir.
 func NewReadFileTool(workDir string, opts ...ReadFileOption) *ReadFileTool {
 	t := &ReadFileTool{workDir: filepath.Clean(workDir)}
 	for _, opt := range opts {
@@ -54,10 +46,10 @@ func NewReadFileTool(workDir string, opts ...ReadFileOption) *ReadFileTool {
 	return t
 }
 
-// Name 返回工具标识符 "read_file"。
+// Name returns the tool identifier "read_file".
 func (t *ReadFileTool) Name() string { return "read_file" }
 
-// Definition 返回工具元信息，包含描述和 JSON Schema 参数定义。
+// Definition returns the tool metadata and JSON Schema parameters for read_file.
 func (t *ReadFileTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: t.Name(),
@@ -94,22 +86,21 @@ func (t *ReadFileTool) Definition() schema.ToolDefinition {
 	}
 }
 
-// readFileArgs 定义 read_file 工具的 JSON 参数结构。
-// StartLine/EndLine 与 Offset/Limit 互斥：设置了 StartLine 时优先按行号读取。
+// readFileArgs defines the JSON input payload for read_file.
+// StartLine/EndLine take precedence over Offset/Limit when StartLine > 0.
 type readFileArgs struct {
 	Path      string `json:"path"`
-	StartLine int    `json:"start_line,omitempty"` // 1-based，含；设置后走行号模式
-	EndLine   int    `json:"end_line,omitempty"`   // 1-based，含；0 表示读到末尾（上限 200 行）
+	StartLine int    `json:"start_line,omitempty"` // 1-based inclusive; enables line mode
+	EndLine   int    `json:"end_line,omitempty"`   // 1-based inclusive; 0 reads up to maxLineRead lines
 	Offset    int64  `json:"offset,omitempty"`
 	Limit     int    `json:"limit,omitempty"`
 }
 
-// maxLineRead 行号模式下单次最多读取的行数（防止大文件占满上下文）。
-// 200 行对 SWE-bench 大源文件偏小、需多次往返；提高到 500 行减少分页抖动。
+// maxLineRead is the maximum number of lines returned per line-mode call.
 const maxLineRead = 500
 
-// Execute 执行文件读取操作，支持行号模式（start_line/end_line）和字节偏移模式（offset/limit）。
-// 设置了 start_line 时优先走行号模式。
+// Execute reads a file within workDir using either line-range mode
+// (start_line/end_line) or byte-offset mode (offset/limit).
 func (t *ReadFileTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var input readFileArgs
 	if err := json.Unmarshal(args, &input); err != nil {
@@ -124,12 +115,12 @@ func (t *ReadFileTool) Execute(ctx context.Context, args json.RawMessage) (strin
 	unlock := RLockPath(fullPath)
 	defer unlock()
 
-	// 行号模式：start_line > 0 时按行读取，忽略 offset/limit。
+	// Line mode: when start_line > 0, read by line range and ignore offset/limit.
 	if input.StartLine > 0 {
 		return readFileByLines(fullPath, input.StartLine, input.EndLine)
 	}
 
-	// 字节偏移模式（原有逻辑）。
+	// Byte-offset mode.
 	file, err := os.Open(fullPath)
 	if err != nil {
 		return "", fmt.Errorf("打开文件失败：%w", err)
@@ -157,7 +148,7 @@ func (t *ReadFileTool) Execute(ctx context.Context, args json.RawMessage) (strin
 		limit = maxReadLen
 	}
 
-	// 多读 1 字节用于检测是否真的超出上限
+	// Read one extra byte to detect whether content exceeds limit.
 	content, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
 	if err != nil {
 		return "", fmt.Errorf("读取文件内容失败：%w", err)
@@ -177,13 +168,13 @@ func (t *ReadFileTool) Execute(ctx context.Context, args json.RawMessage) (strin
 	return string(content), nil
 }
 
-// readFileByLines 按行号读取文件内容（1-based，含两端）。
-// endLine 为 0 表示读到文件末尾，但最多读 maxLineRead 行。
+// readFileByLines reads 1-based inclusive line numbers from fullPath.
+// When endLine <= 0, it reads up to maxLineRead lines from startLine.
 func readFileByLines(fullPath string, startLine, endLine int) (string, error) {
 	if startLine < 1 {
 		startLine = 1
 	}
-	// endLine 0 表示"读到末尾"，但上限 maxLineRead 行
+	// Cap the range to maxLineRead lines.
 	if endLine <= 0 || endLine-startLine+1 > maxLineRead {
 		endLine = startLine + maxLineRead - 1
 	}
@@ -196,12 +187,11 @@ func readFileByLines(fullPath string, startLine, endLine int) (string, error) {
 
 	var sb strings.Builder
 	scanner := bufio.NewScanner(f)
-	// 扩大 scanner buffer 以支持较长行
+	// Use a larger scanner buffer to accommodate long lines.
 	scanner.Buffer(make([]byte, 512*1024), 512*1024)
 
 	lineNum := 0
-	// truncated 标记循环因"超过 endLine"退出（而非文件结束），用于决定是否输出截断提示。
-	// 不在循环结束后再调用 scanner.Scan()——那会消费额外一行，产生副作用。
+	// truncated records whether scanning stopped due to endLine rather than EOF.
 	truncated := false
 	for scanner.Scan() {
 		lineNum++
@@ -212,22 +202,18 @@ func readFileByLines(fullPath string, startLine, endLine int) (string, error) {
 			truncated = true
 			break
 		}
-		// 每行带 1-based 行号前缀（`行号→Tab→内容`），便于 LLM 精确定位、
-		// 减少 edit_file 的多匹配失败。行号仅供显示，调用 edit_file 时
-		// source_text 不应包含该前缀（见 Definition 说明）。
+		// Prefix each line with its 1-based line number and a tab for display.
 		fmt.Fprintf(&sb, "%6d\t%s\n", lineNum, scanner.Text())
 	}
 	if err := scanner.Err(); err != nil {
-		// 单行超过 scanner 缓冲（>512KB，如压缩/生成代码、长 JSON）时优雅降级，
-		// 提示改用字节模式，而非抛出难以理解的通用错误。
+		// Gracefully guide callers to byte mode if a single line exceeds 512KB.
 		if errors.Is(err, bufio.ErrTooLong) {
 			return "", fmt.Errorf("文件含超长行（>512KB），行号模式不支持；请改用 offset/limit 字节模式读取该文件")
 		}
 		return "", fmt.Errorf("读取文件失败：%w", err)
 	}
 
-	// sb.Len() == 0 只有一种真实情况：startLine 超出文件总行数。
-	// "区间内全是空行"不可能发生——空行也会写入 '\n'，sb.Len() > 0。
+	// sb.Len() == 0 implies startLine is past the end of the file.
 	if sb.Len() == 0 {
 		return fmt.Sprintf("[start_line=%d 超出文件总行数（%d 行）]", startLine, lineNum), nil
 	}
