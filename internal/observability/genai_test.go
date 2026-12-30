@@ -1,0 +1,372 @@
+package observability_test
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/hooks"
+	"github.com/ZhangShenao/harness9/v2/internal/observability"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
+	"github.com/ZhangShenao/harness9/v2/internal/schema"
+	"github.com/ZhangShenao/harness9/v2/internal/tools"
+)
+
+// newRecordedProviders 返回 Tracer 接到内存 SpanRecorder 的 Providers（Meter 仍为 noop）。
+func newRecordedProviders() (*observability.Providers, *tracetest.SpanRecorder) {
+	sr := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))
+	p := observability.NewNoopProviders()
+	p.Tracer = tp.Tracer("harness9-test")
+	return p, sr
+}
+
+// spanAttrs 按结束顺序返回所有名为 name 的 Span 的属性表。
+func spanAttrs(spans []sdktrace.ReadOnlySpan, name string) []map[string]any {
+	var out []map[string]any
+	for _, s := range spans {
+		if s.Name() != name {
+			continue
+		}
+		attrs := map[string]any{}
+		for _, kv := range s.Attributes() {
+			attrs[string(kv.Key)] = kv.Value.AsInterface()
+		}
+		out = append(out, attrs)
+	}
+	return out
+}
+
+// TestGenAIAttributes_ModelSpan 验证两种装配下每次模型调用只有一个 Span 带
+// gen_ai.operation.name=chat（Langfuse 据此归为 GENERATION），且原有属性名与取值不变：
+//   - server_* 用例：手动让 engine observer 的 model Span 包裹 TracingProvider Span，GenAI 属性只在内层。
+//     appservice 装配目前不会产生这层外层 Span（internal/engine 不调用 OnModelStart，
+//     见 TestGenAIAttributes_AppserviceWiring）；这些用例保证即使出现嵌套也只算一个 Generation
+//   - 公共 Go SDK（WithTelemetry）：只有 engine observer Span，由它自带 GenAI 属性
+func TestGenAIAttributes_ModelSpan(t *testing.T) {
+	const (
+		input  = `[{"role":"user","content":"hi"}]`
+		output = "ok"
+	)
+	// tracingSpan 是 TracingProvider Span 在配置了模型名时的完整属性表。
+	tracingSpan := map[string]any{
+		"langfuse.observation.input":  input,
+		"langfuse.observation.output": output,
+		"gen_ai.operation.name":       "chat",
+		"gen_ai.request.model":        "gpt-4o",
+		"llm.tokens.input":            int64(100),
+		"llm.tokens.output":           int64(50),
+		"gen_ai.usage.input_tokens":   int64(100),
+		"gen_ai.usage.output_tokens":  int64(50),
+	}
+	tests := []struct {
+		name     string
+		sdk      bool // true：WithTelemetry 装配，无 TracingProvider
+		stream   bool
+		model    string
+		tpModel  string
+		wantLLM  []map[string]any // 按 Span 结束顺序：内层在前，外层在后
+		wantChat int
+	}{
+		{
+			name:    "server_generate",
+			model:   "gpt-4o",
+			tpModel: "gpt-4o",
+			wantLLM: []map[string]any{
+				tracingSpan,
+				{"llm.model": "gpt-4o"},
+			},
+			wantChat: 1,
+		},
+		{
+			name:    "server_stream",
+			stream:  true,
+			model:   "gpt-4o",
+			tpModel: "gpt-4o",
+			wantLLM: []map[string]any{
+				tracingSpan,
+				{"llm.model": "gpt-4o"},
+			},
+			wantChat: 1,
+		},
+		{
+			name:  "server_empty_model_name",
+			model: "gpt-4o",
+			wantLLM: []map[string]any{
+				{
+					"langfuse.observation.input":  input,
+					"langfuse.observation.output": output,
+					"gen_ai.operation.name":       "chat",
+					"llm.tokens.input":            int64(100),
+					"llm.tokens.output":           int64(50),
+					"gen_ai.usage.input_tokens":   int64(100),
+					"gen_ai.usage.output_tokens":  int64(50),
+				},
+				{"llm.model": "gpt-4o"},
+			},
+			wantChat: 1,
+		},
+		{
+			name:  "sdk_with_telemetry",
+			sdk:   true,
+			model: "gpt-4o",
+			wantLLM: []map[string]any{
+				{
+					"llm.model":             "gpt-4o",
+					"gen_ai.operation.name": "chat",
+					"gen_ai.request.model":  "gpt-4o",
+				},
+			},
+			wantChat: 1,
+		},
+		{
+			name: "sdk_with_telemetry_empty_model",
+			sdk:  true,
+			wantLLM: []map[string]any{
+				{"gen_ai.operation.name": "chat"},
+			},
+			wantChat: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, sr := newRecordedProviders()
+
+			var llm provider.LLMProvider = &usageProvider{
+				msg:   schema.Message{Role: schema.RoleAssistant, Content: output},
+				usage: &schema.Usage{InputTokens: 100, OutputTokens: 50},
+			}
+			var obs *observability.OTELEngineObserver
+			if tt.sdk {
+				obs = observability.NewOTELEngineObserverFromTracer(p.Tracer)
+			} else {
+				var err error
+				if obs, err = observability.NewOTELEngineObserver(p); err != nil {
+					t.Fatalf("NewOTELEngineObserver: %v", err)
+				}
+				if llm, err = observability.NewTracingProvider(llm, p, tt.tpModel); err != nil {
+					t.Fatalf("NewTracingProvider: %v", err)
+				}
+			}
+
+			messages := []schema.Message{{Role: schema.RoleUser, Content: "hi"}}
+			ctx := obs.OnInteractionStart(context.Background(), "sess-1", "hi")
+			turnCtx := obs.OnTurnStart(ctx, 1)
+			modelCtx := obs.OnModelStart(turnCtx, tt.model)
+			if tt.stream {
+				ch, err := llm.GenerateStream(modelCtx, messages, nil)
+				if err != nil {
+					t.Fatalf("GenerateStream: %v", err)
+				}
+				for range ch {
+				}
+			} else if _, _, err := llm.Generate(modelCtx, messages, nil); err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			obs.OnModelEnd(modelCtx, nil)
+			obs.OnTurnEnd(turnCtx, 1, false)
+			obs.OnInteractionEnd(ctx, 1, nil)
+
+			spans := sr.Ended()
+			gotLLM := spanAttrs(spans, observability.SpanLLMRequest)
+			if !reflect.DeepEqual(gotLLM, tt.wantLLM) {
+				t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanLLMRequest, gotLLM, tt.wantLLM)
+			}
+			chat := 0
+			for _, s := range spans {
+				for _, kv := range s.Attributes() {
+					if string(kv.Key) == "gen_ai.operation.name" && kv.Value.AsString() == "chat" {
+						chat++
+					}
+				}
+			}
+			if chat != tt.wantChat {
+				t.Errorf("spans with gen_ai.operation.name=chat = %d, want %d", chat, tt.wantChat)
+			}
+
+			wantTurn := []map[string]any{{"agent.turn": int64(1), "turn.has_tool_calls": false}}
+			if got := spanAttrs(spans, observability.SpanTurn); !reflect.DeepEqual(got, wantTurn) {
+				t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanTurn, got, wantTurn)
+			}
+			wantInteraction := []map[string]any{{"session.id": "sess-1", "langfuse.trace.input": "hi", "agent.turn": int64(1)}}
+			if got := spanAttrs(spans, observability.SpanInteraction); !reflect.DeepEqual(got, wantInteraction) {
+				t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanInteraction, got, wantInteraction)
+			}
+		})
+	}
+}
+
+// TestGenAIAttributes_ToolSpan 验证两个工具 Span 来源（engine observer 与 ObservabilityHook）
+// 都带 gen_ai.operation.name=execute_tool 与 gen_ai.tool.name，且原有属性名与取值不变。
+func TestGenAIAttributes_ToolSpan(t *testing.T) {
+	const args = `{"command":"ls"}`
+	tests := []struct {
+		name    string
+		hook    bool // true：ObservabilityHook；false：engine observer
+		isError bool
+		want    map[string]any
+	}{
+		{
+			name: "engine_observer_ok",
+			want: map[string]any{
+				"tool.name":             "bash",
+				"tool.success":          true,
+				"gen_ai.operation.name": "execute_tool",
+				"gen_ai.tool.name":      "bash",
+			},
+		},
+		{
+			name:    "engine_observer_error",
+			isError: true,
+			want: map[string]any{
+				"tool.name":             "bash",
+				"tool.success":          false,
+				"gen_ai.operation.name": "execute_tool",
+				"gen_ai.tool.name":      "bash",
+			},
+		},
+		{
+			name: "hook_ok",
+			hook: true,
+			want: map[string]any{
+				"tool.name":                   "bash",
+				"tool.success":                true,
+				"langfuse.observation.input":  args,
+				"langfuse.observation.output": "out",
+				"gen_ai.operation.name":       "execute_tool",
+				"gen_ai.tool.name":            "bash",
+			},
+		},
+		{
+			name:    "hook_error",
+			hook:    true,
+			isError: true,
+			want: map[string]any{
+				"tool.name":                   "bash",
+				"tool.success":                false,
+				"langfuse.observation.input":  args,
+				"langfuse.observation.output": "out",
+				"gen_ai.operation.name":       "execute_tool",
+				"gen_ai.tool.name":            "bash",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, sr := newRecordedProviders()
+
+			if tt.hook {
+				hook, err := observability.NewObservabilityHook(p)
+				if err != nil {
+					t.Fatalf("NewObservabilityHook: %v", err)
+				}
+				tc := schema.ToolCall{ID: "tc1", Name: "bash", Arguments: json.RawMessage(args)}
+				ctx, _, err := hook.BeforeExecute(context.Background(), tc)
+				if err != nil {
+					t.Fatalf("BeforeExecute: %v", err)
+				}
+				hook.AfterExecute(ctx, tc, schema.ToolResult{ToolCallID: "tc1", Output: "out", IsError: tt.isError})
+			} else {
+				obs, err := observability.NewOTELEngineObserver(p)
+				if err != nil {
+					t.Fatalf("NewOTELEngineObserver: %v", err)
+				}
+				ctx := obs.OnToolStart(context.Background(), "bash")
+				obs.OnToolEnd(ctx, "bash", tt.isError)
+			}
+
+			want := []map[string]any{tt.want}
+			if got := spanAttrs(sr.Ended(), observability.SpanToolExecution); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanToolExecution, got, want)
+			}
+		})
+	}
+}
+
+// TestGenAIAttributes_AppserviceWiring 按 internal/appservice 的装配方式
+// （TracingProvider + ObservabilityHook + NewOTELEngineObserver 接到 engine.NewAgentEngine）跑一次完整循环，
+// 验证每次模型调用恰好一个带 chat 的 llm_request Span、每次工具调用恰好一个带 execute_tool 的 tool Span，
+// 且都直接挂在 turn Span 下。
+func TestGenAIAttributes_AppserviceWiring(t *testing.T) {
+	tests := []struct {
+		name   string
+		stream bool
+	}{
+		{name: "run"},
+		{name: "run_stream", stream: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, sr := newRecordedProviders()
+			llm, err := observability.NewTracingProvider(providertest.NewMock(), p, "gpt-4o")
+			if err != nil {
+				t.Fatalf("NewTracingProvider: %v", err)
+			}
+			hook, err := observability.NewObservabilityHook(p)
+			if err != nil {
+				t.Fatalf("NewObservabilityHook: %v", err)
+			}
+			obs, err := observability.NewOTELEngineObserver(p)
+			if err != nil {
+				t.Fatalf("NewOTELEngineObserver: %v", err)
+			}
+			dir := t.TempDir()
+			reg := tools.NewRegistry()
+			if err := reg.Register(tools.NewBashTool(dir)); err != nil {
+				t.Fatalf("Register: %v", err)
+			}
+			eng := engine.NewAgentEngine(llm, hooks.NewHookRegistry(reg, hook), dir, engine.WithEngineObserver(obs))
+			if tt.stream {
+				ch, err := eng.RunStream(context.Background(), "hi")
+				if err != nil {
+					t.Fatalf("RunStream: %v", err)
+				}
+				for range ch {
+				}
+			} else if err := eng.Run(context.Background(), "hi"); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			spans := sr.Ended()
+			names := map[string]string{}
+			for _, s := range spans {
+				names[s.SpanContext().SpanID().String()] = s.Name()
+			}
+			// providertest.NewMock：两次模型调用（工具调用 + 最终回复）、一次 bash 工具调用。
+			wantCount := map[string]int{observability.SpanLLMRequest: 2, observability.SpanToolExecution: 1}
+			wantOp := map[string]string{observability.SpanLLMRequest: "chat", observability.SpanToolExecution: "execute_tool"}
+			gotCount := map[string]int{}
+			for _, s := range spans {
+				op, ok := wantOp[s.Name()]
+				if !ok {
+					continue
+				}
+				gotCount[s.Name()]++
+				if parent := names[s.Parent().SpanID().String()]; parent != observability.SpanTurn {
+					t.Errorf("%s parent = %q, want %q", s.Name(), parent, observability.SpanTurn)
+				}
+				attrs := map[string]any{}
+				for _, kv := range s.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.AsInterface()
+				}
+				if attrs["gen_ai.operation.name"] != op {
+					t.Errorf("%s gen_ai.operation.name = %v, want %q", s.Name(), attrs["gen_ai.operation.name"], op)
+				}
+				if s.Name() == observability.SpanToolExecution && attrs["gen_ai.tool.name"] != "bash" {
+					t.Errorf("%s gen_ai.tool.name = %v, want %q", s.Name(), attrs["gen_ai.tool.name"], "bash")
+				}
+			}
+			if !reflect.DeepEqual(gotCount, wantCount) {
+				t.Errorf("span counts = %v, want %v", gotCount, wantCount)
+			}
+		})
+	}
+}

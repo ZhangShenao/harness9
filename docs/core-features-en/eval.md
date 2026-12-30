@@ -303,24 +303,49 @@ harness9.interaction   [session.id="abc123",  langfuse.trace.input="user prompt"
 ├── harness9.turn   [agent.turn=1]
 │   │   duration: 3.2s
 │   │
-│   ├── harness9.llm_request   [gen_ai.request.model="anthropic/claude-sonnet-4.6"]
+│   ├── harness9.llm_request   [gen_ai.operation.name="chat", gen_ai.request.model="anthropic/claude-sonnet-4.6"]
 │   │       langfuse.observation.input  = [{"role":"system",...},{"role":"user",...}]
 │   │       langfuse.observation.output = "LLM reply text or tool call JSON"
 │   │       gen_ai.usage.input_tokens=4821, gen_ai.usage.output_tokens=312
 │   │       duration: 2.1s
 │   │
-│   ├── harness9.tool   [tool.name="bash", tool.success=true]
+│   ├── harness9.tool   [tool.name="bash", tool.success=true, gen_ai.operation.name="execute_tool", gen_ai.tool.name="bash"]
 │   │       langfuse.observation.input  = {"command":"ls -la"}
 │   │       langfuse.observation.output = "total 24\n..."
 │   │       duration: 0.8s
 │   │
-│   └── harness9.tool   [tool.name="read_file", tool.success=true]
+│   └── harness9.tool   [tool.name="read_file", tool.success=true, gen_ai.operation.name="execute_tool", gen_ai.tool.name="read_file"]
 │           duration: 0.1s
 │
 └── harness9.turn   [agent.turn=2, turn.has_tool_calls=false]
     └── harness9.llm_request   [...]
             duration: 2.6s
 ```
+
+#### Span and Attribute Reference
+
+Span names are unchanged. The `gen_ai.*` attributes follow the OpenTelemetry GenAI semantic conventions (`open-telemetry/semantic-conventions-genai` v0.1.0, status Development) and are emitted next to the older harness9 attributes, which keep their names and values.
+
+| Span | Emitted by | Attributes |
+|------|------|------|
+| `harness9.interaction` | `OTELEngineObserver` | `session.id`, `langfuse.trace.input`, `agent.turn` (total turns, set when the run ends) |
+| `harness9.turn` | `OTELEngineObserver` | `agent.turn`, `turn.has_tool_calls` |
+| `harness9.llm_request` | `TracingProvider` (desktop app) | `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `chat`, `gen_ai.request.model` (when a model name is configured), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `llm.tokens.input`, `llm.tokens.output`, `error.message` (when a blocking call fails) |
+| `harness9.llm_request` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `gen_ai.operation.name` = `chat`, `llm.model` and `gen_ai.request.model` (when a model name is set) |
+| `harness9.tool` | `ObservabilityHook` (desktop app) | `tool.name`, `tool.success`, `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name` |
+| `harness9.tool` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `tool.name`, `tool.success`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name` |
+
+The desktop app and the public Go SDK option `WithTelemetry` emit spans; `harness9-server` does not.
+
+Not emitted: the provider name (`gen_ai.system` / `gen_ai.provider.name`), and token usage on the `WithTelemetry` model span.
+
+**Langfuse observation types**: harness9 does not set `langfuse.observation.type`, so Langfuse infers the type from the attributes above. Since the `gen_ai.*` attributes were added:
+
+- `harness9.tool` is shown as a TOOL observation (it was a SPAN before), and its observation name is the tool name, for example `bash` (it was `harness9.tool` before). The OTEL span name is unchanged.
+- Each traced model call is shown as one GENERATION: the `TracingProvider` span in the desktop app (already a GENERATION when a model name is configured), and the `OTELEngineObserver` span with `WithTelemetry` (it was a SPAN before, and now also shows the model name).
+- Input, output and token usage are read from the same attributes as before.
+
+Dashboards and filters that select observations by type, or tool observations by the name `harness9.tool`, need to be updated accordingly.
 
 ### 5.2 Implementation Principles of the Three Components
 
@@ -392,6 +417,8 @@ func (h *ObservabilityHook) AfterExecute(ctx context.Context, tc schema.ToolCall
 | `harness9.tool.calls.total` | Counter | Tool call count (by name + status) |
 | `harness9.tool.execution.duration` | Histogram | Tool execution duration |
 | `harness9.agent.turns.total` | Counter | Total Agent Turn count |
+
+The two tool metrics carry the `tool.name` and `tool.status` (`ok` / `error`) attributes; the other metrics carry none. These six are all the metrics harness9 emits, and only the desktop app emits them: the public Go SDK option `WithTelemetry` produces spans only.
 
 ### 5.4 OTEL SDK Initialization and Configuration
 
@@ -465,7 +492,7 @@ Trace: harness9.interaction
 │       Output = "LLM reply"
 │       25,269 prompt → 1,027 completion  ← automatic cost estimation
 │       anthropic/claude-sonnet-4.6
-└── Span: harness9.tool  (bash)
+└── Tool: bash
         Input  = {"command":"ls -la"}
         Output = "total 24\n..."
 ```
