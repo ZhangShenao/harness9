@@ -10,21 +10,24 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
-// LocalEnvironment 在本地进程中执行工具调用，不提供容器级隔离。
-// 当 SandboxConfig.Enabled = false 时使用，行为与引入 Sandbox 前完全一致。
+// LocalEnvironment runs tool calls in the local host process without
+// container isolation. It is used when SandboxConfig.Enabled is false.
 type LocalEnvironment struct{}
 
-// NewLocalEnvironment 创建本地进程执行环境。
+// NewLocalEnvironment creates a local process execution environment.
 func NewLocalEnvironment() *LocalEnvironment { return &LocalEnvironment{} }
 
+// ID returns "local".
 func (e *LocalEnvironment) ID() string { return "local" }
 
+// Close is a no-op because LocalEnvironment holds no external resources.
 func (e *LocalEnvironment) Close(_ context.Context) error { return nil }
 
-// RunBash 在本地以子进程方式执行 bash 命令。
-// 使用 exec.CommandContext 绑定 ctx：超时或取消时终止命令。
-// Unix 上将命令放入独立进程组并在取消时杀掉整组，避免后台子进程成为孤儿；
-// Windows 回退为只终止直接 bash 进程。正常完成不会误杀后台进程。
+// RunBash executes a bash command in a local child process bound to ctx.
+// On Unix, the command runs in its own process group so cancellation or
+// timeout terminates the whole group without leaving orphaned children;
+// on Windows it terminates the direct bash process. Normal completion does
+// not kill detached background processes.
 func (e *LocalEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	c := exec.CommandContext(ctx, "bash", "-c", cmd)
 	proc.ConfigureCommand(c)
@@ -36,12 +39,13 @@ func (e *LocalEnvironment) RunBash(ctx context.Context, cmd, workDir string) (st
 	return string(out), nil
 }
 
-// ReadFile 从本地文件系统读取文件内容。
+// ReadFile reads a file from the local filesystem.
 func (e *LocalEnvironment) ReadFile(_ context.Context, path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// WriteFile 向本地文件系统写入文件，自动创建父目录。
+// WriteFile writes data to the local filesystem, creating parent directories
+// as needed.
 func (e *LocalEnvironment) WriteFile(_ context.Context, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err

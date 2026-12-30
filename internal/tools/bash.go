@@ -1,10 +1,3 @@
-// 内置工具：Bash（Shell 命令执行工具）。
-//
-// 让 Agent 具备完整的命令行操作能力，是 harness9 "YOLO 哲学"（Trust-the-LLM）的核心：
-// 不限制可执行命令的种类，把所有判断与决策权完全交给大模型。
-//
-// 注入 sandbox.Environment 后，命令通过 docker exec 在容器内执行（OS 级隔离）；
-// 未注入时（env=nil）走原有本地进程路径，行为与引入 Sandbox 前完全一致。
 package tools
 
 import (
@@ -23,34 +16,33 @@ import (
 
 const maxOutputLen = 16000
 
-// defaultBashTimeout 是单条 bash 命令的默认超时。
-// 之前硬编码为 30s，对 SWE-bench 等场景过短：pip install / 项目测试套件
-// 普遍超过 30s 而被强杀，使 Agent 无法真正验证修复。提高到 120s 作为更合理的默认值，
-// 并允许通过 WithBashTimeout 覆盖、或由 LLM 在单次调用中通过 timeout_secs 临时放宽。
+// defaultBashTimeout is the default per-command timeout for bash execution.
+// It can be overridden via WithBashTimeout or per call via timeout_secs.
 const defaultBashTimeout = 120 * time.Second
 
-// maxBashTimeout 是单次调用 timeout_secs 可请求的上限，防止 Agent 设置过长超时拖死整体预算。
+// maxBashTimeout is the upper bound for per-call timeout_secs requests.
 const maxBashTimeout = 600 * time.Second
 
-// BashTool 实现 BaseTool 接口，在 workDir 下执行任意 bash 命令。
+// BashTool implements BaseTool to execute bash commands in workDir.
+// When a sandbox.Environment is configured via WithEnvironment, commands run
+// inside that environment; otherwise they execute in a local child process.
 type BashTool struct {
 	workDir string
-	env     sandbox.Environment // nil = 本地执行；非 nil = 路由进 Sandbox 容器
-	timeout time.Duration       // 单条命令超时；0 时使用 defaultBashTimeout
+	env     sandbox.Environment // nil = local execution; non-nil = sandboxed execution
+	timeout time.Duration       // per-command timeout; 0 uses defaultBashTimeout
 }
 
-// BashOption 是 BashTool 的功能选项函数。
+// BashOption configures a BashTool.
 type BashOption func(*BashTool)
 
-// WithEnvironment 注入 sandbox.Environment，命令将路由到容器内执行。
-// env 为 nil 时无效（等同于不注入）。
+// WithEnvironment sets the sandbox.Environment used to execute bash commands.
+// Passing nil leaves local execution enabled.
 func WithEnvironment(env sandbox.Environment) BashOption {
 	return func(t *BashTool) { t.env = env }
 }
 
-// WithBashTimeout 设置单条 bash 命令的默认超时（覆盖 defaultBashTimeout）。
-// 用于 SWE-bench 等需要运行较慢测试套件/安装命令的场景（如 300s）。
-// d <= 0 时忽略，沿用默认值。
+// WithBashTimeout sets the default timeout for bash commands, overriding
+// defaultBashTimeout. Non-positive durations are ignored.
 func WithBashTimeout(d time.Duration) BashOption {
 	return func(t *BashTool) {
 		if d > 0 {
@@ -59,7 +51,7 @@ func WithBashTimeout(d time.Duration) BashOption {
 	}
 }
 
-// NewBashTool 创建绑定到指定工作目录的 Bash 工具实例。
+// NewBashTool creates a BashTool bound to workDir with optional settings.
 func NewBashTool(workDir string, opts ...BashOption) *BashTool {
 	t := &BashTool{workDir: workDir}
 	for _, opt := range opts {
@@ -68,8 +60,9 @@ func NewBashTool(workDir string, opts ...BashOption) *BashTool {
 	return t
 }
 
-// effectiveTimeout 返回本次执行采用的超时：单次 timeout_secs（钳制到 maxBashTimeout）优先，
-// 否则用工具配置的 timeout，最后回退到 defaultBashTimeout。
+// effectiveTimeout resolves the timeout for a single invocation: perCallSecs
+// (clamped to maxBashTimeout) takes precedence, then t.timeout, then
+// defaultBashTimeout.
 func (t *BashTool) effectiveTimeout(perCallSecs int) time.Duration {
 	if perCallSecs > 0 {
 		d := time.Duration(perCallSecs) * time.Second
@@ -84,8 +77,10 @@ func (t *BashTool) effectiveTimeout(perCallSecs int) time.Duration {
 	return defaultBashTimeout
 }
 
+// Name returns the tool identifier "bash".
 func (t *BashTool) Name() string { return "bash" }
 
+// Definition returns the tool metadata and JSON Schema parameters for bash.
 func (t *BashTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name:        t.Name(),
@@ -112,6 +107,8 @@ type bashArgs struct {
 	TimeoutSecs int    `json:"timeout_secs,omitempty"`
 }
 
+// Execute runs the requested bash command in the configured sandbox or local
+// process and returns its truncated combined output.
 func (t *BashTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var input bashArgs
 	if err := json.Unmarshal(args, &input); err != nil {
@@ -131,12 +128,9 @@ func (t *BashTool) Execute(ctx context.Context, args json.RawMessage) (string, e
 	return t.runLocal(timeoutCtx, input.Command, timeout)
 }
 
-// runInSandbox 通过注入的 Environment 在容器内执行命令。
-//
-// 超时处理说明：DockerEnvironment.RunBash 内部将 docker exec 的失败（含 ctx 取消/超时）
-// 转换为错误字符串返回（err==nil）。这里显式检查 ctx 是否因超时取消，
-// 追加一条明确的超时横幅，使 LLM 能区分"命令本身报错"与"被 harness 因超时强杀"，
-// 从而采取不同策略（运行单个测试 / 不要据此误改源码）。
+// runInSandbox executes cmd through the configured sandbox.Environment.
+// Because Environment.RunBash folds non-zero exits into the returned output,
+// this method checks ctx.Err() explicitly and appends timeoutBanner on timeout.
 func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Duration) (string, error) {
 	out, err := t.env.RunBash(ctx, cmd, t.workDir)
 	if ctx.Err() == context.DeadlineExceeded {
@@ -151,22 +145,11 @@ func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Du
 	return truncateOutput(out), nil
 }
 
-// runLocal 在本地进程中执行命令（Sandbox 关闭时的原有路径）。
-//
-// 不用 CombinedOutput()：其内部经 pipe + 拷贝 goroutine 承接输出，Wait() 会等待所有
-// fd 持有者关闭——当 cmd 是 "A && B &" 这类复合后台任务，bash 为整个 "&&" 链表 fork 的
-// 子 shell 继承了该 pipe 的写端，只要后台进程还活着就永久阻塞，直到外层超时才被打断
-// （详见 docs/技术调研/terminal-bench-轨迹分析-v1.md §1）。改用临时文件承接输出：
-// Go 对 *os.File 类型的 Stdout/Stderr 走原始 fd 直传，不经 pipe/拷贝 goroutine，
-// Wait() 只等待直接子进程（bash -c 本身）退出，不受后台化进程影响，也不会误杀它
-// （已实测验证：返回时间从挂起 20s 降到 ~5ms，且后台进程验证仍在运行）。
-//
-// Unix 上将命令放入独立进程组：ctx 取消或超时只在此时终止整组，正常完成仍保留
-// 后台子进程。Windows 无 POSIX 进程组，取消时仍只杀直接 bash 进程。
-//
-// 注意：本调用返回后临时文件即被删除，任何在此之后才写入继承 fd 的内容都无法再被
-// 读取——因此被后台化的命令应该自行重定向输出（如 nohup cmd > file 2>&1 &），
-// 不要依赖继承自 bash -c 的 stdout/stderr。
+// runLocal executes cmd in a local child process. Output is redirected to a
+// temporary file rather than a pipe so detached background child processes
+// cannot keep the pipe open and block Wait after bash exits. On Unix, the
+// command runs in its own process group so cancellation or timeout terminates
+// the whole group without killing background processes on normal completion.
 func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Duration) (string, error) {
 	tmp, err := os.CreateTemp("", "harness9-bash-*.log")
 	if err != nil {
@@ -189,7 +172,7 @@ func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Durati
 	outputStr := string(out)
 
 	if ctx.Err() == context.DeadlineExceeded {
-		// 先截断，再追加警告，避免警告被截断掉
+		// Truncate first so the timeout banner is never cut off.
 		return truncateOutput(outputStr) + timeoutBanner(timeout), nil
 	}
 	if runErr != nil {
@@ -201,23 +184,20 @@ func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Durati
 	return truncateOutput(outputStr), nil
 }
 
-// timeoutBanner 返回一条清晰、机器可读的超时提示，供 LLM 调整策略。
+// timeoutBanner returns a machine-readable notice indicating the command timed out.
 func timeoutBanner(timeout time.Duration) string {
 	return fmt.Sprintf("\n\n[TIMEOUT %s: 命令超时被强制终止，这不是代码错误。"+
 		"如在跑测试/安装：尝试只跑单个测试、或用 timeout_secs 调大超时。]", timeout)
 }
 
-// truncateOutput 在输出超过 maxOutputLen 时同时保留头部与尾部（UTF-8 安全）。
-//
-// 关键设计：测试运行器（pytest / go test 等）的 verbose 进度在前、而最关键的
-// FAILED/AssertionError/traceback 与 "=== N failed ===" 汇总行在最后。
-// 旧实现只保留头部、丢弃尾部，恰好把诊断信息切掉。这里保留 head + tail，
-// 中间用标记省略，并在 rune 边界回退，避免切碎多字节字符破坏 JSON/OTLP 序列化。
+// truncateOutput trims s to maxOutputLen while preserving both the head (1/3)
+// and tail (2/3) on valid UTF-8 rune boundaries so trailing diagnostics such as
+// test failure summaries remain visible.
 func truncateOutput(s string) string {
 	if len(s) <= maxOutputLen {
 		return s
 	}
-	// 头部约 1/3、尾部约 2/3（尾部信息更关键）。
+	// Keep 1/3 head and 2/3 tail because trailing error summaries are more useful.
 	headLen := maxOutputLen / 3
 	tailLen := maxOutputLen - headLen
 	head := trimToValidUTF8Suffix(s[:headLen])
@@ -226,7 +206,7 @@ func truncateOutput(s string) string {
 	return fmt.Sprintf("%s\n\n...[输出过长，中间 %d 字节已截断，保留首尾；如需完整内容请缩小命令范围]...\n\n%s", head, elided, tail)
 }
 
-// trimToValidUTF8Suffix 去掉字符串末尾可能被切碎的不完整 UTF-8 字节。
+// trimToValidUTF8Suffix strips trailing incomplete UTF-8 bytes from s.
 func trimToValidUTF8Suffix(s string) string {
 	for len(s) > 0 && !utf8.ValidString(s) {
 		s = s[:len(s)-1]
@@ -234,7 +214,7 @@ func trimToValidUTF8Suffix(s string) string {
 	return s
 }
 
-// trimToValidUTF8Prefix 去掉字符串开头可能被切碎的不完整 UTF-8 字节。
+// trimToValidUTF8Prefix strips leading incomplete UTF-8 bytes from s.
 func trimToValidUTF8Prefix(s string) string {
 	for len(s) > 0 && !utf8.ValidString(s) {
 		s = s[1:]

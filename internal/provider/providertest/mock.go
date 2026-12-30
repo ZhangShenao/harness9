@@ -1,9 +1,7 @@
-// Package providertest 提供 LLMProvider 的测试基础设施（test infrastructure）。
+// Package providertest provides test doubles and stub implementations of
+// provider.LLMProvider for unit and integration tests.
 //
-// 本包对生产二进制不可见 — 仅在测试编译单元中被引用 — 因此可以放心承载
-// 仅用于集成测试和早期开发的桩实现（Stub），不会污染发行版本。
-//
-// 典型使用：
+// Typical usage:
 //
 //	import "github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
 //
@@ -20,28 +18,28 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// mockProvider 是 LLMProvider 的确定性桩实现，模拟启用 Two-Stage ReAct 的完整对话：
+// mockProvider is a deterministic LLMProvider stub simulating a two-stage
+// ReAct conversation:
 //
-//	Thinking 调用 (tools=nil)        → 模型进行深度思考
-//	Action 调用 1 (tools=[bash])    → 模型发出 bash 工具调用
-//	Action 调用 2 (tools=[bash])    → 模型返回最终文本回复，agent loop 终止
+//	Thinking call (tools=nil)    -> reasoning response
+//	Action call 1 (tools=[bash]) -> bash tool call
+//	Action call 2 (tools=[bash]) -> final text response, terminating the loop
 //
-// 线程安全：使用 atomic.Int32 管理内部状态，支持并发调用。
-// 每个测试用例应通过 NewMock 创建独立实例，避免 turn 计数器在测试间泄漏。
+// It is safe for concurrent use via atomic.Int32. Each test should create its
+// own instance with NewMock so turn counters do not leak across tests.
 type mockProvider struct {
-	// turn 记录非 Thinking 模式下的调用次数。
-	// Thinking 阶段的调用（tools=nil）不计入 turn。
+	// turn counts non-thinking calls (calls with tools=nil do not increment it).
 	turn atomic.Int32
 }
 
-// Generate 实现 LLMProvider 接口的阻塞式调用，委托给 simulateResponse。
-// 测试桩不模拟真实 API 调用，Usage 返回 nil。
+// Generate implements provider.LLMProvider by delegating to simulateResponse.
+// Usage is always nil for this test stub.
 func (m *mockProvider) Generate(_ context.Context, _ []schema.Message, tools []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
 	return m.simulateResponse(tools), nil, nil
 }
 
-// GenerateStream 实现 LLMProvider 接口的流式调用。
-// 文本内容以单次 StreamChunkTextDelta 发送，结束时发送含完整 Message 的 StreamChunkDone。
+// GenerateStream implements provider.LLMProvider by emitting the simulated
+// text in a single StreamChunkTextDelta followed by StreamChunkDone.
 func (m *mockProvider) GenerateStream(ctx context.Context, _ []schema.Message, tools []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
 	msg := m.simulateResponse(tools)
 
@@ -49,7 +47,7 @@ func (m *mockProvider) GenerateStream(ctx context.Context, _ []schema.Message, t
 	go func() {
 		defer close(ch)
 
-		// send 内联了 ctx 感知的发送逻辑，避免对 provider 内部 helper 的依赖。
+		// Inline context-aware send to avoid depending on unexported provider helpers.
 		send := func(chunk schema.StreamChunk) bool {
 			select {
 			case <-ctx.Done():
@@ -69,11 +67,10 @@ func (m *mockProvider) GenerateStream(ctx context.Context, _ []schema.Message, t
 	return ch, nil
 }
 
-// simulateResponse 根据 tools 参数和内部 turn 计数器生成确定性响应。
-// 行为：
-//   - tools 为空（Thinking 阶段）：返回深度思考文本
-//   - tools 非空，turn==1：返回 bash 工具调用请求
-//   - tools 非空，turn>1：返回纯文本最终回复（触发 loop 终止）
+// simulateResponse returns a deterministic response based on tools and turn:
+//   - empty tools (thinking phase): returns reasoning text
+//   - non-empty tools, turn == 1: returns a bash tool call
+//   - non-empty tools, turn > 1: returns a final plain-text answer
 func (m *mockProvider) simulateResponse(tools []schema.ToolDefinition) *schema.Message {
 	if len(tools) == 0 {
 		return &schema.Message{
@@ -99,29 +96,33 @@ func (m *mockProvider) simulateResponse(tools []schema.ToolDefinition) *schema.M
 	}
 }
 
-// NewMock 构造并返回一个新的 mockProvider 实例。
-// turn 计数器从 0 开始，确保首次 Action 阶段调用触发 ToolCall 响应。
-// 每个测试用例都应独立创建实例，避免状态污染。
+// NewMock constructs a new deterministic mockProvider with its turn counter
+// initialized to zero. Create a fresh instance per test to avoid shared state.
 func NewMock() provider.LLMProvider {
 	return &mockProvider{}
 }
 
-// MockWithCallback 是可自定义回调的 Mock Provider，用于测试中捕获传入的消息。
+// MockWithCallback is a configurable test provider that delegates each model
+// call to a user-supplied callback function.
 type MockWithCallback struct {
 	fn func(msgs []schema.Message, tools []schema.ToolDefinition) schema.Message
 }
 
-// NewMockWithCallback 创建每次 Generate 调用都执行 fn 的 Mock Provider。
+// NewMockWithCallback creates a MockWithCallback that invokes fn on every
+// Generate or GenerateStream call.
 func NewMockWithCallback(fn func([]schema.Message, []schema.ToolDefinition) schema.Message) *MockWithCallback {
 	return &MockWithCallback{fn: fn}
 }
 
-// Generate 实现 LLMProvider 接口，执行回调并返回结果。Usage 返回 nil（测试桩）。
+// Generate implements provider.LLMProvider by invoking the configured callback.
+// Usage is always nil for this test stub.
 func (m *MockWithCallback) Generate(_ context.Context, msgs []schema.Message, tools []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
 	result := m.fn(msgs, tools)
 	return &result, nil, nil
 }
 
+// GenerateStream implements provider.LLMProvider by streaming the callback's
+// response as a single text delta followed by StreamChunkDone.
 func (m *MockWithCallback) GenerateStream(ctx context.Context, msgs []schema.Message, tools []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
 	result := m.fn(msgs, tools)
 	ch := make(chan schema.StreamChunk)

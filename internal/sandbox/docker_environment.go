@@ -7,17 +7,19 @@ import (
 	"path/filepath"
 )
 
-// DockerEnvironment 通过 docker exec 在 Docker 容器内执行 bash 命令，
-// 提供 OS 级进程隔离（独立 namespace、capability 限制）。
-// 文件读写通过 bind mount 共享 workDir 与宿主机，保持文件系统视图一致。
+// DockerEnvironment executes bash commands inside a Docker container via
+// docker exec, providing OS-level process isolation (separate namespaces and
+// capability restrictions). File reads and writes share workDir with the host
+// through a bind mount so both sides see the same filesystem view.
 type DockerEnvironment struct {
-	containerID string // Docker container ID（完整 ID）
+	containerID string // Full Docker container ID
 	id          string // Sandbox UUID
 	run         cmdRunner
 }
 
 func newDockerEnvironment(containerID, id, _ string, run cmdRunner) *DockerEnvironment {
-	// workDir 参数不存储：文件读写通过 bind mount 在宿主机侧执行，无需 DockerEnvironment 持有路径。
+	// workDir is not stored because file reads and writes operate on the
+	// bind-mounted host path directly.
 	return &DockerEnvironment{
 		containerID: containerID,
 		id:          id,
@@ -25,13 +27,15 @@ func newDockerEnvironment(containerID, id, _ string, run cmdRunner) *DockerEnvir
 	}
 }
 
+// ID returns the sandbox UUID for this environment.
 func (e *DockerEnvironment) ID() string { return e.id }
 
-// Close 是空操作：DockerEnvironment 不负责容器生命周期，由 Manager/Container 管理。
+// Close is a no-op because container lifecycle is owned by Manager and Container.
 func (e *DockerEnvironment) Close(_ context.Context) error { return nil }
 
-// RunBash 通过 docker exec 在容器内执行 bash 命令。
-// 命令失败（非零退出）时返回 (errorString, nil)，保持 Self-Correction Loopback 语义。
+// RunBash executes a bash command inside the container via docker exec.
+// A non-zero exit returns (errorString, nil) to preserve self-correction
+// loopback semantics.
 func (e *DockerEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	out, err := e.run(ctx,
 		"exec", "-w", workDir, e.containerID,
@@ -43,12 +47,14 @@ func (e *DockerEnvironment) RunBash(ctx context.Context, cmd, workDir string) (s
 	return out, nil
 }
 
-// ReadFile 从 bind mount 的宿主机文件系统读取文件，与容器内视图一致。
+// ReadFile reads a file from the bind-mounted host filesystem, matching the
+// view inside the container.
 func (e *DockerEnvironment) ReadFile(_ context.Context, path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// WriteFile 向 bind mount 的宿主机文件系统写入文件，自动创建父目录。
+// WriteFile writes data to the bind-mounted host filesystem, creating parent
+// directories as needed.
 func (e *DockerEnvironment) WriteFile(_ context.Context, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err

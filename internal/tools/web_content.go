@@ -1,7 +1,3 @@
-// HTML 内容提取与 Markdown 转换工具。
-//
-// 管线：go-readability（提取主内容）→ html-to-markdown（转换格式）→ 截断保护。
-// fallback：readability 失败时，用 golang.org/x/net/html tokenizer 提取纯文本。
 package tools
 
 import (
@@ -22,7 +18,9 @@ const (
 	maxHTMLBodySize = 1 << 20 // 1MB
 )
 
-// extractContent 从 HTML 流中提取主内容，返回 Markdown 格式字符串，截断至 maxChars。
+// extractContent extracts the primary content from an HTML stream using
+// go-readability, converts it to Markdown (falling back to plain text), and
+// truncates the result to maxChars.
 func extractContent(body io.Reader, rawURL string, maxChars int) (string, error) {
 	if maxChars <= 0 {
 		maxChars = defaultMaxChars
@@ -61,9 +59,8 @@ func extractContent(body io.Reader, rawURL string, maxChars int) (string, error)
 	return assemblePage(rawURL, title, content, maxChars), nil
 }
 
-// assemblePage 组装最终输出字符串，超出 maxChars 时追加截断标记。
-// 截断点优先对齐到最后一个换行符（保证段落完整），并在 UTF-8 rune 边界处截断，
-// 避免切断多字节字符（如中文、emoji）产生无效 UTF-8。
+// assemblePage formats the extracted title, source URL, and body, truncating
+// on a newline and UTF-8 rune boundary when the result exceeds maxChars.
 func assemblePage(rawURL, title, content string, maxChars int) string {
 	var sb strings.Builder
 	if title != "" {
@@ -81,21 +78,20 @@ func assemblePage(rawURL, title, content string, maxChars int) string {
 		return result
 	}
 
-	// 优先在 maxChars 前的最后一个换行处截断（保证段落完整），
-	// 若无合适换行位置则直接在 maxChars 处截断。
+	// Prefer truncating at the last newline in the second half to keep paragraphs intact.
 	cut := maxChars
 	if idx := strings.LastIndex(result[:maxChars], "\n"); idx > maxChars/2 {
 		cut = idx
 	}
-	// 从 cut 向前回退到 UTF-8 rune 边界，防止截断多字节字符产生无效 UTF-8。
+	// Back up to a valid UTF-8 rune boundary before slicing.
 	for cut > 0 && result[cut]&0xC0 == 0x80 {
 		cut--
 	}
 	return result[:cut] + fmt.Sprintf("\n\n[内容已截断，已显示前 %d 字符]", maxChars)
 }
 
-// extractPlainText 是 go-readability 失败时的兜底实现。
-// 使用 golang.org/x/net/html tokenizer 跳过 script/style，提取可见文本。
+// extractPlainText is the fallback used when go-readability fails; it skips
+// script and style tags and extracts visible text tokens.
 func extractPlainText(r io.Reader) string {
 	tokenizer := html.NewTokenizer(r)
 	var sb strings.Builder

@@ -1,7 +1,3 @@
-// 内置工具：WebSearch（网页搜索工具）。
-//
-// 使用 DuckDuckGo HTML 端点（html.duckduckgo.com/html/）执行搜索，
-// 无需 API Key，零外部平台依赖。
 package tools
 
 import (
@@ -26,8 +22,8 @@ const (
 	ddgSearchURL      = "https://html.duckduckgo.com/html/"
 )
 
-// searchClient 是专用于 web_search 的 HTTP 客户端，配置了 dial 超时以避免
-// 底层 TCP 握手阶段因 context cancel 响应不及时而长时间阻塞。
+// searchClient is the HTTP client used by web_search, configured with a dial
+// timeout to avoid stalling during TCP handshakes.
 var searchClient = &http.Client{
 	Transport: &http.Transport{
 		DialContext: (&net.Dialer{
@@ -36,20 +32,22 @@ var searchClient = &http.Client{
 	},
 }
 
-// WebSearchTool 实现 BaseTool 接口，通过 DuckDuckGo 搜索互联网内容。
+// WebSearchTool implements BaseTool to search the web via DuckDuckGo's HTML
+// endpoint without requiring an API key.
 type WebSearchTool struct {
-	// backendURL 默认为 ddgSearchURL，测试中可替换为 httptest 服务器地址。
+	// backendURL defaults to ddgSearchURL and may be overridden in tests.
 	backendURL string
 }
 
-// NewWebSearchTool 创建默认使用 DuckDuckGo 的搜索工具实例。
+// NewWebSearchTool creates a WebSearchTool backed by DuckDuckGo.
 func NewWebSearchTool() *WebSearchTool {
 	return &WebSearchTool{backendURL: ddgSearchURL}
 }
 
+// Name returns the tool identifier "web_search".
 func (t *WebSearchTool) Name() string { return "web_search" }
 
-// Definition 返回 web_search 工具的 schema 定义。
+// Definition returns the tool metadata and JSON Schema parameters for web_search.
 func (t *WebSearchTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: t.Name(),
@@ -84,7 +82,7 @@ type searchResult struct {
 	Snippet string
 }
 
-// Execute 解析参数、执行搜索并格式化输出。
+// Execute parses the search query, queries DuckDuckGo, and formats the results.
 func (t *WebSearchTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var input webSearchArgs
 	if err := json.Unmarshal(args, &input); err != nil {
@@ -124,7 +122,8 @@ func (t *WebSearchTool) Execute(ctx context.Context, args json.RawMessage) (stri
 	return sb.String(), nil
 }
 
-// duckDuckGoSearch 向 DDG HTML 端点发送 POST 请求并解析结果。
+// duckDuckGoSearch posts the query to the DuckDuckGo HTML endpoint and parses
+// up to maxResults results.
 func (t *WebSearchTool) duckDuckGoSearch(ctx context.Context, query string, maxResults int) ([]searchResult, error) {
 	formData := url.Values{"q": {query}}
 
@@ -157,7 +156,7 @@ func (t *WebSearchTool) duckDuckGoSearch(ctx context.Context, query string, maxR
 	return parseDDGResults(string(body), maxResults), nil
 }
 
-// parseDDGResults 解析 DuckDuckGo HTML 响应，提取搜索结果列表。
+// parseDDGResults parses DuckDuckGo's HTML response into searchResult entries.
 func parseDDGResults(htmlBody string, maxResults int) []searchResult {
 	doc, err := html.Parse(strings.NewReader(htmlBody))
 	if err != nil {
@@ -186,7 +185,7 @@ func parseDDGResults(htmlBody string, maxResults int) []searchResult {
 	return results
 }
 
-// extractDDGResult 从单个 result div 节点中提取标题、URL 和摘要。
+// extractDDGResult extracts the title, URL, and snippet from a result div node.
 func extractDDGResult(resultNode *html.Node) searchResult {
 	var r searchResult
 	var walk func(*html.Node)
@@ -212,8 +211,8 @@ func extractDDGResult(resultNode *html.Node) searchResult {
 	return r
 }
 
-// decodeUDDG 从 DuckDuckGo 重定向 href 中提取真实目标 URL。
-// DDG 的链接格式：/l/?uddg=ENCODED_URL&rut=...
+// decodeUDDG extracts the target URL from a DuckDuckGo redirect href
+// (format: /l/?uddg=ENCODED_URL&rut=...).
 func decodeUDDG(href string) string {
 	u, err := url.Parse(href)
 	if err != nil {
@@ -228,7 +227,7 @@ func decodeUDDG(href string) string {
 	return href
 }
 
-// hasHTMLClass 检查节点是否包含指定 CSS 类名。
+// hasHTMLClass reports whether n has the given CSS class.
 func hasHTMLClass(n *html.Node, class string) bool {
 	for _, a := range n.Attr {
 		if a.Key == "class" {
@@ -242,7 +241,7 @@ func hasHTMLClass(n *html.Node, class string) bool {
 	return false
 }
 
-// textContent 递归提取节点下所有文本内容。
+// textContent recursively concatenates all text nodes under n.
 func textContent(n *html.Node) string {
 	var sb strings.Builder
 	var walk func(*html.Node)

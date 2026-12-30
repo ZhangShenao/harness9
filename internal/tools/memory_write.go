@@ -1,11 +1,3 @@
-// Package tools — memory_write 工具（长期记忆写入）。
-//
-// 三种动作：
-//   - add：新增一条记忆（内容签名去重）
-//   - update：按 id 部分更新既有记忆（仅覆盖调用方显式提供的字段）
-//   - remove：按 id 软删除记忆
-//
-// 每次成功写入后重建 MEMORY.md 物化视图（若注入了 Precis）。
 package tools
 
 import (
@@ -19,21 +11,23 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
-// MemoryWriteTool 实现 BaseTool，向长期记忆 Store 写入条目。
+// MemoryWriteTool implements BaseTool to add, partially update, or soft-delete
+// entries in the long-term memory store and optionally regenerate the MEMORY.md
+// precis view.
 type MemoryWriteTool struct {
 	store  *ltm.Store
-	precis *ltm.Precis // 可选，nil 时跳过精华重建
+	precis *ltm.Precis // optional; nil skips precis regeneration
 }
 
-// NewMemoryWriteTool 创建写入工具。precis 可为 nil。
+// NewMemoryWriteTool creates a MemoryWriteTool backed by store. precis may be nil.
 func NewMemoryWriteTool(store *ltm.Store, precis *ltm.Precis) *MemoryWriteTool {
 	return &MemoryWriteTool{store: store, precis: precis}
 }
 
-// Name 返回工具标识符 "memory_write"。
+// Name returns the tool identifier "memory_write".
 func (t *MemoryWriteTool) Name() string { return "memory_write" }
 
-// Definition 返回工具元信息。
+// Definition returns the tool metadata and JSON Schema parameters for memory_write.
 func (t *MemoryWriteTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: "memory_write",
@@ -60,7 +54,7 @@ func (t *MemoryWriteTool) Definition() schema.ToolDefinition {
 	}
 }
 
-// memoryWriteArgs 定义 memory_write 工具的 JSON 参数结构。
+// memoryWriteArgs defines the JSON input payload for memory_write.
 type memoryWriteArgs struct {
 	Action     string   `json:"action"`
 	ID         string   `json:"id"`
@@ -72,7 +66,8 @@ type memoryWriteArgs struct {
 	Tags       []string `json:"tags"`
 }
 
-// Execute 处理 memory_write 调用，返回写入后条目的 JSON（remove 返回状态消息）。
+// Execute handles add, update, and remove operations on long-term memory and
+// returns the resulting entry JSON (or removal status JSON).
 func (t *MemoryWriteTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var in memoryWriteArgs
 	if err := json.Unmarshal(args, &in); err != nil {
@@ -97,11 +92,8 @@ func (t *MemoryWriteTool) Execute(ctx context.Context, args json.RawMessage) (st
 		if in.ID == "" {
 			return "", fmt.Errorf("update 需要 id")
 		}
-		// 部分更新（merge）：先取出现有条目，仅覆盖调用方显式提供的字段，
-		// 未提供的字段保留原值，避免 LLM 仅想改某一字段却误清空 content。
-		// 已知限制：importance 与 ttl_days 为整数类型，JSON 零值（0）与「未提供」无法区分。
-		// 因此无法通过 update 将 importance 或 ttl_days 显式设回 0；
-		// 如需设为 0，需先 remove 再 add。这是简化设计的权衡，LLM 极少需要将重要度降为 0。
+		// Partial update: merge only non-zero fields provided by the caller so
+		// omitted fields keep their existing values.
 		existing, err := t.store.Get(ctx, in.ID)
 		if err != nil {
 			return "", fmt.Errorf("查询待更新记忆失败：%w", err)
@@ -140,7 +132,7 @@ func (t *MemoryWriteTool) Execute(ctx context.Context, args json.RawMessage) (st
 		return "", fmt.Errorf("未知 action: %q（应为 add/update/remove）", in.Action)
 	}
 
-	// 重建 MEMORY.md 物化视图（fail-soft：失败仅记日志）。
+	// Regenerate the materialized MEMORY.md precis (fail-soft: log errors only).
 	if t.precis != nil {
 		if err := t.precis.Regenerate(ctx); err != nil {
 			log.Print(logfmt.FormatMsg("memory_write", fmt.Sprintf("重建精华失败: %v", err)))
@@ -149,7 +141,7 @@ func (t *MemoryWriteTool) Execute(ctx context.Context, args json.RawMessage) (st
 	return result, nil
 }
 
-// mustJSON 将值序列化为 JSON 字符串，失败时返回空对象。
+// mustJSON marshals v to JSON, returning "{}" on error.
 func mustJSON(v interface{}) string {
 	b, err := json.Marshal(v)
 	if err != nil {

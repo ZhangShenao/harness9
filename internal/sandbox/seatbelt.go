@@ -11,43 +11,44 @@ import (
 	"github.com/ZhangShenao/harness9/v2/internal/proc"
 )
 
-// SeatbeltPolicy 是 Seatbelt 沙箱的访问策略档位（对标 Codex 的 sandbox mode）。
+// SeatbeltPolicy selects the access policy level for a Seatbelt sandbox.
 //
-// 两档策略覆盖桌面端的核心场景：
-//   - SeatbeltReadOnly：只读探索——可读全盘、可执行进程，禁止写入与网络；
-//   - SeatbeltWorkspaceWrite：工作区写——在只读基础上开放 workDir/TMPDIR/~/.harness9
-//     的写入与网络访问，适配常规编码任务。
+// Two policy levels are supported:
+//   - SeatbeltReadOnly: read-only exploration; allows reading the filesystem
+//     and executing processes, but denies writes and network access.
+//   - SeatbeltWorkspaceWrite: extends read-only with write access to workDir,
+//     TMPDIR, and ~/.harness9 plus network access for normal coding tasks.
 //
-// 定位是行为护栏而非硬边界（与 NetworkBlockedHosts 一致的非对抗性威胁模型）：
-// sandbox-exec 已被 Apple 标记 deprecated 但仍随 macOS 出货，OpenAI Codex 亦采用
-// 同机制。真正的硬边界场景（对抗性代码执行）应使用 Docker 后端。
+// Seatbelt is intended as a behavioral guardrail rather than a hard security
+// boundary. Use the Docker backend for adversarial code execution.
 type SeatbeltPolicy string
 
 const (
-	// SeatbeltReadOnly 只读探索档：禁写、禁网。
+	// SeatbeltReadOnly disallows filesystem writes and network access.
 	SeatbeltReadOnly SeatbeltPolicy = "read-only"
-	// SeatbeltWorkspaceWrite 工作区写档：workDir/TMPDIR/~/.harness9 可写，允许网络。
+	// SeatbeltWorkspaceWrite allows writes under workDir, TMPDIR, and
+	// ~/.harness9, and permits network access.
 	SeatbeltWorkspaceWrite SeatbeltPolicy = "workspace-write"
 )
 
-// SeatbeltEnvironment 是 macOS sandbox-exec 原生沙箱环境。
-// 每次 RunBash 都以 deny-by-default 的 Seatbelt profile 拉起子进程；
-// 文件读写与 LocalEnvironment 一致走宿主 IO（profile 约束的是子进程，
-// Go 侧的 ReadFile/WriteFile 仍由 safePath 沙箱负责路径校验）。
+// SeatbeltEnvironment is a macOS native sandbox environment backed by
+// sandbox-exec. Each RunBash call spawns a child process under a
+// deny-by-default Seatbelt profile. ReadFile and WriteFile use host I/O
+// directly (path validation is enforced by the tools layer).
 //
-// 与 Docker 后端的差异：无容器生命周期（不经过 Manager，无 Create/Destroy），
-// 启动零等待、零守护进程依赖，适合桌面产品的一等默认后端。
+// Unlike DockerEnvironment, SeatbeltEnvironment has no container lifecycle,
+// requires no daemon, and is instantiated directly without Manager.
 type SeatbeltEnvironment struct {
 	id      string
 	policy  SeatbeltPolicy
 	workDir string
-	// extraWritableRoots 是策略之外追加的可写根（如用户自定义目录），可为空。
+	// extraWritableRoots lists optional writable roots added beyond the default
+	// workspace-write paths.
 	extraWritableRoots []string
 }
 
-// NewSeatbeltEnvironment 构造 Seatbelt 沙箱环境。
-// workDir 是可写根与默认执行目录；homeDir 用于放行 ~/.harness9 状态目录，
-// 传空时自动从 os.UserHomeDir() 取。
+// NewSeatbeltEnvironment constructs a SeatbeltEnvironment for workDir using
+// the given policy. Unrecognized policy values default to SeatbeltWorkspaceWrite.
 func NewSeatbeltEnvironment(workDir string, policy SeatbeltPolicy) *SeatbeltEnvironment {
 	if policy != SeatbeltReadOnly && policy != SeatbeltWorkspaceWrite {
 		policy = SeatbeltWorkspaceWrite
@@ -59,30 +60,25 @@ func NewSeatbeltEnvironment(workDir string, policy SeatbeltPolicy) *SeatbeltEnvi
 	}
 }
 
-// WithExtraWritableRoots 追加可写根目录。
+// WithExtraWritableRoots appends additional writable root directories.
 func (e *SeatbeltEnvironment) WithExtraWritableRoots(roots ...string) *SeatbeltEnvironment {
 	e.extraWritableRoots = append(e.extraWritableRoots, roots...)
 	return e
 }
 
-// ID 返回环境唯一标识（seatbelt 前缀）。
+// ID returns the environment's unique identifier (prefixed with "seatbelt-").
 func (e *SeatbeltEnvironment) ID() string { return e.id }
 
-// Policy 返回当前策略档位。
+// Policy returns the active SeatbeltPolicy.
 func (e *SeatbeltEnvironment) Policy() SeatbeltPolicy { return e.policy }
 
-// Close 释放资源（Seatbelt 无持外部资源，no-op）。
+// Close is a no-op because SeatbeltEnvironment holds no external resources.
 func (e *SeatbeltEnvironment) Close(_ context.Context) error { return nil }
 
-// RunBash 在 Seatbelt profile 约束下执行 bash 命令。
-// 语义与 LocalEnvironment 一致：非零退出返回 (错误文本，nil)，
-// 保持工具层的 Self-Correction Loopback。
-//
-// 输出经临时文件而非 CombinedOutput 的管道承接：`sleep 300 &` 这类后台化
-// 子进程会继承管道写端，Wait() 在其存活期间永久阻塞且默认不受 ctx 取消
-// 约束（WaitDelay=0），工具超时与 Interrupt 都会失效；*os.File 走原始 fd
-// 直传，Wait 只等 bash -c 本身退出（与 BashTool.runLocal 同款方案）。
-// Unix 上命令运行在独立进程组，ctx 取消或超时时终止整组；正常完成不误杀后台进程。
+// RunBash executes a bash command under the generated Seatbelt profile.
+// A non-zero exit returns (errorString, nil) to preserve self-correction
+// loopback semantics. Output is captured via a temporary file rather than a
+// pipe so backgrounded child processes cannot block Wait after bash exits.
 func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
 	profile := e.buildProfile()
 	tmp, err := os.CreateTemp("", "harness9-seatbelt-*.log")
@@ -109,12 +105,14 @@ func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) 
 	return string(out), nil
 }
 
-// ReadFile 从宿主文件系统读取文件（由工具层 safePath 负责路径校验）。
+// ReadFile reads a file from the host filesystem (path validation is enforced
+// by the tools layer).
 func (e *SeatbeltEnvironment) ReadFile(_ context.Context, path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// WriteFile 向宿主文件系统写入文件，自动创建父目录。
+// WriteFile writes data to the host filesystem, creating parent directories
+// as needed.
 func (e *SeatbeltEnvironment) WriteFile(_ context.Context, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -122,20 +120,20 @@ func (e *SeatbeltEnvironment) WriteFile(_ context.Context, path string, data []b
 	return os.WriteFile(path, data, 0o644)
 }
 
-// buildProfile 生成 Seatbelt profile 文本（sandbox-exec -p 的内联 profile）。
+// buildProfile generates the inline Seatbelt profile passed to sandbox-exec -p.
 //
-// 结构（deny-by-default）：
+// Structure (deny-by-default):
 //
 //	(version 1)
 //	(deny default)
-//	(import "system.sb")      —— 放行 macOS 系统基础设施（mach service 等）
-//	(allow process-exec*)     —— 允许执行任意可读二进制（bash 及其子进程）
+//	(import "system.sb")   // allow core macOS system services
+//	(allow process-exec*)  // allow executing readable binaries
 //	(allow process-fork)
-//	(allow file-read*)        —— 全盘可读（含 /usr/bin、SDK、包管理器缓存）
-//	(allow sysctl-read)       —— uname/argv 等系统信息查询
-//	(allow mach-lookup)       —— mDNSResponder(DNS)、日志等用户态服务
-//	[workspace-write 追加]
-//	(allow file-write* 可写根…)
+//	(allow file-read*)     // allow reading host files and toolchains
+//	(allow sysctl-read)    // allow basic system info queries
+//	(allow mach-lookup)    // allow DNS and logging user-space services
+//	[workspace-write additions]
+//	(allow file-write* <writable roots>...)
 //	(allow network*)
 func (e *SeatbeltEnvironment) buildProfile() string {
 	var b strings.Builder
@@ -159,10 +157,9 @@ func (e *SeatbeltEnvironment) buildProfile() string {
 	return b.String()
 }
 
-// writableRoots 返回去重、符号链接解析后的可写根列表。
-//
-// 路径解析是必须的：macOS 的 /tmp、/var 是指向 /private 下的符号链接，
-// Seatbelt 按 resolve 后的真实路径匹配，未解析的路径会导致可写根静默失效。
+// writableRoots returns the deduplicated, symlink-resolved list of writable
+// roots. Resolving symlinks is required on macOS because /tmp and /var point
+// into /private and Seatbelt matches resolved real paths.
 func (e *SeatbeltEnvironment) writableRoots() []string {
 	candidates := []string{"/dev", e.workDir}
 	if tmp := os.TempDir(); tmp != "" {
@@ -189,13 +186,13 @@ func (e *SeatbeltEnvironment) writableRoots() []string {
 	return roots
 }
 
-// resolveSubpath 尽力解析符号链接；失败时回退原路径（EvalSymlinks 对不存在的
-// 路径返回错误，但可写根本身允许尚不存在的目录）。
+// resolveSubpath resolves symlinks on a best-effort basis, falling back to
+// resolving the parent directory when the target path does not yet exist.
 func resolveSubpath(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return resolved
 	}
-	// 逐级解析已存在的祖先目录，再拼接剩余部分
+	// Resolve the existing parent directory and re-join the base name.
 	parent := filepath.Dir(path)
 	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
 		return filepath.Join(resolvedParent, filepath.Base(path))

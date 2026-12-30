@@ -1,13 +1,3 @@
-// 内置工具：ListTree（只读目录树工具）。
-//
-// 以树形列出 workDir 内的某个目录，让 Agent 一次调用就能了解仓库结构，而不必反复执行 ls/find：
-//  1. path 经 safePath 校验，再解析符号链接确认仍在 workDir 内；遍历时符号链接只作为条目列出，从不进入
-//  2. 条目按名称排序，展开层数受 max_depth 限制，条目数受 max_entries 限制，达到上限时输出截断提示
-//  3. 始终跳过 .git 与 skippedTreeDirs 中的常见构建/依赖目录
-//  4. 被 .gitignore 忽略的条目由 `git ls-files --others --ignored --exclude-standard --directory` 查出并隐藏，
-//     经 runGitOutput 执行，与 git_status 相同的只读加固，注入沙箱时在沙箱内执行；
-//     查询失败（如不是 git 仓库、没有 git 或仓库不在工作区内）、超过 gitIgnoredTimeout 或输出超过
-//     gitIgnoredMaxOutput 时只跳过固定目录，并在输出中注明
 package tools
 
 import (
@@ -31,34 +21,37 @@ const (
 	maxTreeEntries     = 500
 )
 
-// gitIgnoredTimeout 与 gitIgnoredMaxOutput 限制 .gitignore 查询的耗时与输出字节数，超出时按查询失败处理；测试可调小时限。
+// gitIgnoredTimeout and gitIgnoredMaxOutput cap the duration and output size
+// of the .gitignore lookup; tests may lower gitIgnoredTimeout.
 var gitIgnoredTimeout = 10 * time.Second
 
 const gitIgnoredMaxOutput = 4 << 20
 
-// skippedTreeDirs 是 list_tree 不列出的常见构建/依赖目录（.git 无论是文件还是目录都不列出）。
+// skippedTreeDirs lists common build and dependency directories omitted by list_tree.
 var skippedTreeDirs = map[string]bool{
 	"node_modules": true, "vendor": true, "dist": true, "build": true, "target": true, "__pycache__": true, ".venv": true,
 }
 
-// listTreeNoGitNote 是未能按 .gitignore 过滤时附加在输出末尾的说明。
+// listTreeNoGitNote is appended when .gitignore filtering could not be applied.
 const listTreeNoGitNote = "[未按 .gitignore 过滤：git 查询失败、超时或输出过大（如不是 git 仓库或 git 不可用），仅跳过 .git 与常见构建/依赖目录]"
 
-// ListTreeTool 实现 BaseTool 接口，只读列出 workDir 内的目录树。
+// ListTreeTool implements BaseTool to render a read-only directory tree within
+// workDir while respecting .gitignore and skipping common build directories.
 type ListTreeTool struct {
 	workDir string
-	env     sandbox.Environment // nil = 宿主机执行 git；非 nil = 在沙箱内执行 git
+	env     sandbox.Environment // nil = run git on host; non-nil = run git in sandbox
 }
 
-// ListTreeOption 是 ListTreeTool 的功能选项函数。
+// ListTreeOption configures a ListTreeTool.
 type ListTreeOption func(*ListTreeTool)
 
-// ListTreeWithEnvironment 注入执行环境，.gitignore 查询的 git 将在沙箱内执行；目录遍历与文件工具一样在宿主机侧进行。
+// ListTreeWithEnvironment sets the sandbox.Environment used when running git
+// to resolve .gitignore exclusions.
 func ListTreeWithEnvironment(env sandbox.Environment) ListTreeOption {
 	return func(t *ListTreeTool) { t.env = env }
 }
 
-// NewListTreeTool 创建绑定到指定工作区的目录树工具。
+// NewListTreeTool creates a ListTreeTool restricted to the cleaned workDir.
 func NewListTreeTool(workDir string, opts ...ListTreeOption) *ListTreeTool {
 	t := &ListTreeTool{workDir: filepath.Clean(workDir)}
 	for _, opt := range opts {
@@ -67,10 +60,10 @@ func NewListTreeTool(workDir string, opts ...ListTreeOption) *ListTreeTool {
 	return t
 }
 
-// Name 返回工具标识符 "list_tree"。
+// Name returns the tool identifier "list_tree".
 func (t *ListTreeTool) Name() string { return "list_tree" }
 
-// Definition 返回工具元信息，包含描述和 JSON Schema 参数定义。
+// Definition returns the tool metadata and JSON Schema parameters for list_tree.
 func (t *ListTreeTool) Definition() schema.ToolDefinition {
 	return schema.ToolDefinition{
 		Name: t.Name(),
@@ -104,7 +97,7 @@ type listTreeArgs struct {
 	MaxEntries int    `json:"max_entries,omitempty"`
 }
 
-// treeLimit 与 web_search、web_fetch 处理数值参数的方式一致：未设置或非正数用默认值，超过上限按上限处理。
+// treeLimit returns def when v <= 0 and clamps positive values to limit.
 func treeLimit(v, def, limit int) int {
 	if v <= 0 {
 		return def
@@ -112,7 +105,8 @@ func treeLimit(v, def, limit int) int {
 	return min(v, limit)
 }
 
-// Execute 列出目录树，被跳过与被忽略的条目不计入 max_entries。
+// Execute renders the directory tree up to max_depth and max_entries,
+// excluding skipped and gitignored entries from the entry count.
 func (t *ListTreeTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
 	var input listTreeArgs
 	if err := json.Unmarshal(args, &input); err != nil {
@@ -207,8 +201,9 @@ func (t *ListTreeTool) Execute(ctx context.Context, args json.RawMessage) (strin
 	return truncateOutput(sb.String()), nil
 }
 
-// gitIgnored 查询 rel（相对 workDir）下被 .gitignore 忽略且未被跟踪的路径，返回相对 workDir 的路径集合；
-// 整个被忽略的目录只返回该目录本身。
+// gitIgnored queries untracked, gitignored paths under rel (relative to
+// workDir), returning a set of paths with ignored directories collapsed to the
+// directory itself.
 func (t *ListTreeTool) gitIgnored(ctx context.Context, rel string) (map[string]bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, gitIgnoredTimeout)
 	defer cancel()
