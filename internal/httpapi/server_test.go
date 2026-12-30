@@ -425,6 +425,18 @@ func TestCORS(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("非法 Origin 状态 = %d, want 403", resp.StatusCode)
 	}
+
+	req, _ = http.NewRequest(http.MethodPost, ts.http.URL+"/runs", strings.NewReader(`{"prompt":"hi"}`))
+	req.Header.Set("Origin", "http://evil.example")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = ts.client.Do(req)
+	if err != nil {
+		t.Fatalf("非法 Origin POST: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("非法 Origin POST 状态 = %d, want 403", resp.StatusCode)
+	}
 }
 
 func TestInfoAndHealth(t *testing.T) {

@@ -18,14 +18,14 @@ go run ./examples/tool-failure
 
 ### 试用 Web 控制台
 
-在仓库根目录执行以下命令，用 Node.js 22 构建客户端。打开[本地控制台](http://127.0.0.1:8787/) 发送一条消息。
+在仓库根目录执行以下命令，用 Node.js 22 构建客户端。打开启动日志里打印的控制台 URL（带 `?token=`）发送一条消息。
 
 ```bash
 (cd web && npm ci && npm run build)
 go run ./cmd/harness9-server --mock --addr 127.0.0.1:8787 --static web/dist
 ```
 
-模拟模型也会在本地执行 `pwd && ls -la`。用 Ctrl+C 停止服务。要接入真实模型，请按第 2 节配置，然后去掉 `--mock`。服务端在宿主机执行命令，没有桌面端的审批面板。请使用可信工作区并只监听回环地址。
+模拟模型也会在本地执行 `pwd && ls -la`。用 Ctrl+C 停止服务。要接入真实模型，请按第 2 节配置，然后去掉 `--mock`。服务端在宿主机执行命令，没有桌面端的审批面板。请使用可信工作区并只监听回环地址。`/runs` 与 `/api` 需要启动时打印的 API token；命令行调用请发送 `Authorization: Bearer <token>`。
 
 ### 嵌入 Go 应用
 

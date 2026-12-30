@@ -42,4 +42,12 @@
 - **路径穿越防护**：文件工具会对照配置的工作区根目录校验并解析符号链接。
 - **SSRF 防护**：`web_search` 与 `web_fetch` 强制校验 scheme、解析 DNS、拦截私有 / 回环 / 链路本地的 IPv4 与 IPv6，并在每一跳重定向时复检。
 
-SDK 调用方需要自行选择开放的工具。HTTP 服务注册内置工具时不经过桌面端的审批钩子，请只监听回环地址。提示词和工具结果可能发送到配置的模型服务。
+SDK 调用方需要自行选择开放的工具。HTTP 服务注册内置工具时不经过桌面端的审批钩子，请只监听回环地址。
+
+`harness9-server` 还会：
+
+- 默认只接受回环 `Host`（`localhost`、`127.0.0.1`、`::1`），以及 `HARNESS9_ALLOWED_HOSTS` 中的名称或非回环监听主机。
+- 对所有 HTTP 方法拒绝既不是当前 Host、也不在 CORS 白名单中的浏览器 `Origin`。
+- 对 `/runs` 与 `/api` 要求 API token。token 来自 `--token`、`HARNESS9_API_TOKEN`，或启动时随机生成。请打开日志里打印的控制台 URL，以便 Web UI 保存 token。命令行客户端应发送 `Authorization: Bearer <token>`。`/healthz` 保持匿名，供进程探活。
+
+提示词和工具结果可能发送到配置的模型服务。

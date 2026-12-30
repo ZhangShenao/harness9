@@ -40,6 +40,10 @@ type Config struct {
 	StaticDir string
 	// AllowedOrigins 是 CORS 白名单；为空时仅允许 localhost / 127.0.0.1。
 	AllowedOrigins []string
+	// AllowedHosts 是额外允许的 Host 名（不含端口）。loopback 始终允许。
+	AllowedHosts []string
+	// APIToken 非空时，/runs 与 /api 需要 Authorization: Bearer 或 ?token=。
+	APIToken string
 	// Heartbeat 是 SSE 心跳间隔；<=0 时默认 15s。
 	Heartbeat time.Duration
 }
@@ -49,6 +53,7 @@ type Server struct {
 	cfg       Config
 	mux       *http.ServeMux
 	origins   map[string]bool
+	hosts     map[string]bool
 	heartbeat time.Duration
 }
 
@@ -73,6 +78,7 @@ func New(cfg Config) (*Server, error) {
 		cfg:       cfg,
 		mux:       http.NewServeMux(),
 		origins:   make(map[string]bool),
+		hosts:     make(map[string]bool),
 		heartbeat: cfg.Heartbeat,
 	}
 	if len(cfg.AllowedOrigins) == 0 {
@@ -85,6 +91,12 @@ func New(cfg Config) (*Server, error) {
 			if origin != "" {
 				s.origins[origin] = true
 			}
+		}
+	}
+	for _, host := range cfg.AllowedHosts {
+		host = normalizeHostName(host)
+		if host != "" {
+			s.hosts[host] = true
 		}
 	}
 	s.routes()
@@ -107,40 +119,39 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /", s.handleStatic)
 }
 
-// withMiddleware 统一处理 CORS、预检与安全响应头。
+// withMiddleware 统一处理 Host 校验、CORS、预检、鉴权与安全响应头。
 func (s *Server) withMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if !s.hostAllowed(r.Host) {
+			writeError(w, http.StatusForbidden, "host_not_allowed", "Host 不在允许列表中")
+			return
+		}
 		origin := r.Header.Get("Origin")
-		allowed := s.originAllowed(origin)
+		allowed := s.originAllowed(origin, r.Host)
+		if origin != "" && !allowed {
+			writeError(w, http.StatusForbidden, "origin_not_allowed", "该 Origin 不在 CORS 白名单中")
+			return
+		}
 		if origin != "" && allowed {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Last-Event-ID")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID")
 			w.Header().Set("Access-Control-Expose-Headers", "Last-Event-ID, Retry-After")
 			w.Header().Set("Access-Control-Max-Age", "600")
 		}
 		if r.Method == http.MethodOptions {
-			if origin != "" && !allowed {
-				writeError(w, http.StatusForbidden, "origin_not_allowed", "该 Origin 不在 CORS 白名单中")
-				return
-			}
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if !s.authorize(r) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="harness9"`)
+			writeError(w, http.StatusUnauthorized, "unauthorized", "缺少或无效的 API token")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func (s *Server) originAllowed(origin string) bool {
-	if origin == "" {
-		return true // 非浏览器请求（curl / 同源）没有 Origin
-	}
-	if s.origins["*"] || s.origins[origin] {
-		return true
-	}
-	return false
 }
 
 // createRunResponse 是 POST /runs 的响应。

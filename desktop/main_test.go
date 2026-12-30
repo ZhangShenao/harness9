@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseDesktopFlags(t *testing.T) {
 	cases := []struct {
@@ -38,5 +41,17 @@ func TestParseDesktopFlags(t *testing.T) {
 					tc.args, auto, mock, work, tc.wantAuto, tc.wantMock, tc.wantWork)
 			}
 		})
+	}
+}
+
+func TestSSEConsoleURLAndEnv(t *testing.T) {
+	got := sseConsoleURL("127.0.0.1:8787", "abc+def")
+	if got != "http://127.0.0.1:8787/?token=abc%2Bdef" {
+		t.Fatalf("sseConsoleURL = %q", got)
+	}
+	env := upsertEnv([]string{"PATH=/bin", "HARNESS9_API_TOKEN=old", "HOME=/tmp"}, "HARNESS9_API_TOKEN", "new")
+	joined := strings.Join(env, "\n")
+	if !strings.Contains(joined, "HARNESS9_API_TOKEN=new") || strings.Contains(joined, "HARNESS9_API_TOKEN=old") {
+		t.Fatalf("upsertEnv = %#v", env)
 	}
 }

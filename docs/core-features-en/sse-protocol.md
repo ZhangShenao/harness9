@@ -170,6 +170,7 @@ idle → connecting → open ⇄ reconnecting → closed
 
 ```http
 POST /runs
+Authorization: Bearer <token>
 Content-Type: application/json
 
 {"prompt":"Inspect the repository","history":[{"role":"user","content":"..."}]}
@@ -192,6 +193,7 @@ Semantics:
 
 - The handler returns immediately; the agent runs asynchronously.
 - Requests must use `Content-Type: application/json`; non-JSON returns 415 (shared guard with the cancel endpoint, blocking cross-site form POSTs).
+- `/runs` and `/api` require an API token: `Authorization: Bearer <token>`, or `?token=` for `EventSource` clients that cannot set headers.
 - The request context is detached with `context.WithoutCancel`; an HTTP handler returning must not kill the run.
 - Runs are cancelled by `POST /runs/{id}/cancel` or `Manager.Close` only.
 - `history` accepts `user` / `assistant` text only; tool results do not cross runs.
@@ -254,6 +256,7 @@ Content-Type: application/json
 - Finished: `200 OK`, idempotent snapshot.
 - Missing: `404`.
 - Non-JSON Content-Type: `415`. Both write endpoints (`/runs` and `/cancel`) require JSON, blocking cross-site simple form POSTs.
+- `/runs` and `/api` require the API token.
 
 Cancellation is asynchronous: the endpoint signals context cancellation; the final `run.cancelled` arrives on the SSE stream.
 
@@ -284,6 +287,8 @@ The `provider` and `model` fields in `GET /api/info` show the startup configurat
 | 400 | `invalid_role` | role is not user/assistant |
 | 400 | `model_mismatch` | request model differs from server |
 | 400 | `invalid_last_event_id` | non-integer Last-Event-ID |
+| 401 | `unauthorized` | missing or invalid API token on `/runs` or `/api` |
+| 403 | `host_not_allowed` / `origin_not_allowed` | Host or Origin is not allowlisted |
 | 404 | `run_not_found` | missing or evicted run |
 | 415 | `invalid_content_type` | `/runs` or `/cancel` without JSON |
 | 500 | `create_failed` / `cancel_failed` | internal error |
@@ -294,8 +299,10 @@ The `provider` and `model` fields in `GET /api/info` show the startup configurat
 - Binds to `127.0.0.1` by default.
 - Default origins: `localhost:5173`, `127.0.0.1:5173`, `localhost:4173`, `127.0.0.1:4173`.
 - Additional origins via `CORS_ORIGINS`.
-- Same-origin requests have no `Origin` and are allowed.
-- Invalid origins fail preflight with 403.
+- Every request checks `Host`. Loopback names are accepted by default; extra names come from `HARNESS9_ALLOWED_HOSTS` or a non-loopback listen host.
+- A request with `Origin` must be same-origin with the current Host or present in the CORS allowlist. Disallowed origins return 403 on every method, including GET and POST.
+- Non-browser clients may omit `Origin`.
+- Startup prints a console URL with `?token=`. The web UI stores the token in `sessionStorage` and removes it from the address bar.
 
 > The service can execute `bash` and write files. Do not expose it to untrusted networks.
 
@@ -557,13 +564,14 @@ Backoff: 1s → 2s → 4s → 8s → 15s, with 0–250ms jitter. The next URL in
 ## 9. Security
 
 1. Loopback bind by default.
-2. CORS allowlist (Vite 5173/4173 by default).
-3. Both write endpoints (`/runs` and `/cancel`) require JSON Content-Type to block cross-site form POSTs.
-4. Body/history/message limits.
-5. Static hosting path-traversal checks.
-6. No built-in auth; use a reverse proxy with auth/TLS for remote access.
-7. File tools keep their workspace sandbox; `bash` follows harness9's YOLO model — do not expose the service.
-8. API keys are read from `.env` / environment and never logged.
+2. Host allowlist: loopback names by default, extra names via `HARNESS9_ALLOWED_HOSTS`.
+3. CORS / Origin allowlist (Vite 5173/4173 by default). Disallowed origins are rejected on every method.
+4. API token from `--token`, `HARNESS9_API_TOKEN`, or a value generated at startup. `/runs` and `/api` require a Bearer token or `?token=`.
+5. Both write endpoints (`/runs` and `/cancel`) require JSON Content-Type to block cross-site form POSTs.
+6. Body/history/message limits.
+7. Static hosting path-traversal checks.
+8. File tools keep their workspace sandbox; `bash` follows harness9's YOLO model — do not expose the service.
+9. Provider API keys are read from `.env` / environment and never logged. Startup logs print the current API token so the local console can be opened.
 
 ---
 
@@ -633,14 +641,18 @@ Flags: `--sse-console`, `--sse-mock`, `--sse-workdir`. Without `--sse-mock`, the
 ### 12.2 curl examples
 
 ```bash
+# Replace TOKEN with the API token printed at server startup.
 curl -sS -X POST http://127.0.0.1:8787/runs \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"run pwd and reply with the path only"}'
 
 curl -N http://127.0.0.1:8787/runs/<run_id>/events \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Last-Event-ID: 10'
 
 curl -X POST http://127.0.0.1:8787/runs/<run_id>/cancel \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json'
 ```
 

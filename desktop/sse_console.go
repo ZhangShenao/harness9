@@ -5,14 +5,17 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/ZhangShenao/harness9/v2/internal/appservice"
+	"github.com/ZhangShenao/harness9/v2/internal/httpapi"
 	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -93,7 +96,11 @@ func (a *App) startSSEConsole() (string, error) {
 		return "", fmt.Errorf("分配 SSE 端口失败：%w", err)
 	}
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	url := "http://" + addr + "/"
+	token, err := httpapi.NewAPIToken()
+	if err != nil {
+		return "", fmt.Errorf("生成 SSE API token 失败：%w", err)
+	}
+	consoleURL := sseConsoleURL(addr, token)
 
 	logDir := filepath.Join(a.homeDir, ".harness9", "desktop", "logs")
 	if err := os.MkdirAll(logDir, 0o700); err != nil {
@@ -113,7 +120,7 @@ func (a *App) startSSEConsole() (string, error) {
 	}
 	cmd := exec.Command(serverBin, args...)
 	cmd.Dir = workDir
-	cmd.Env = os.Environ()
+	cmd.Env = upsertEnv(os.Environ(), "HARNESS9_API_TOKEN", token)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	if err := cmd.Start(); err != nil {
@@ -125,7 +132,7 @@ func (a *App) startSSEConsole() (string, error) {
 	a.sse.cmd = cmd
 	a.sse.done = done
 	a.sse.logFile = logFile
-	a.sse.url = url
+	a.sse.url = consoleURL
 
 	go func() {
 		waitErr := cmd.Wait()
@@ -144,7 +151,7 @@ func (a *App) startSSEConsole() (string, error) {
 		log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 服务退出 │ err=%v log=%s", waitErr, logPath)))
 	}()
 
-	if err := waitForHealth(url, 10*time.Second); err != nil {
+	if err := waitForHealth("http://"+addr+"/", 10*time.Second); err != nil {
 		a.stopSSEConsoleLocked(cmd, done)
 		a.sse.cmd = nil
 		a.sse.done = nil
@@ -157,9 +164,33 @@ func (a *App) startSSEConsole() (string, error) {
 	}
 
 	// 写一个 URL 文件，便于用户/脚本在浏览器里直接打开控制台。
-	_ = os.WriteFile(filepath.Join(logDir, "sse-console.url"), []byte(url+"\n"), 0o600)
-	log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 控制台已启动 │ %s", url)))
-	return url, nil
+	_ = os.WriteFile(filepath.Join(logDir, "sse-console.url"), []byte(consoleURL+"\n"), 0o600)
+	log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 控制台已启动 │ %s", consoleURL)))
+	return consoleURL, nil
+}
+
+func sseConsoleURL(addr, token string) string {
+	return "http://" + addr + "/?token=" + url.QueryEscape(token)
+}
+
+func upsertEnv(env []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	replaced := false
+	for _, item := range env {
+		if strings.HasPrefix(item, prefix) {
+			if !replaced {
+				out = append(out, prefix+value)
+				replaced = true
+			}
+			continue
+		}
+		out = append(out, item)
+	}
+	if !replaced {
+		out = append(out, prefix+value)
+	}
+	return out
 }
 
 // stopSSEConsole 终止内置 SSE 子进程。

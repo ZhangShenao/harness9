@@ -48,6 +48,7 @@ func main() {
 	maxConcurrent := flag.Int("max-concurrent-tools", 4, "同一 Turn 内最大并发工具数")
 	systemPromptFile := flag.String("system-prompt-file", "", "覆盖 system prompt 的文本文件")
 	mockMode := flag.Bool("mock", false, "使用确定性 Mock Provider 启动（无需 API Key，仅供前端联调）")
+	tokenFlag := flag.String("token", "", "API token（默认 HARNESS9_API_TOKEN；为空时启动时随机生成）")
 	versionFlag := flag.Bool("version", false, "打印版本号并退出")
 	flag.Parse()
 
@@ -144,6 +145,10 @@ func main() {
 	if *mockMode {
 		providerName = "mock"
 	}
+	apiToken, generatedToken, err := resolveAPIToken(*tokenFlag)
+	if err != nil {
+		log.Fatal(logfmt.FormatMsg("server", fmt.Sprintf("生成 API token 失败：%v", err)))
+	}
 	api, err := httpapi.New(httpapi.Config{
 		Manager:        manager,
 		Version:        version,
@@ -151,7 +156,9 @@ func main() {
 		WorkDir:        absWorkDir,
 		Provider:       providerName,
 		StaticDir:      resolvedStatic,
-		AllowedOrigins: parseOrigins(os.Getenv("CORS_ORIGINS")),
+		AllowedOrigins: parseCSV(os.Getenv("CORS_ORIGINS")),
+		AllowedHosts:   allowedHostsForListen(*addr, parseCSV(os.Getenv("HARNESS9_ALLOWED_HOSTS"))),
+		APIToken:       apiToken,
 		Heartbeat:      15 * time.Second,
 	})
 	if err != nil {
@@ -172,6 +179,7 @@ func main() {
 		"harness9-server 启动 │ addr=http://%s model=%s provider=%s workdir=%s static=%s",
 		*addr, *model, providerName, absWorkDir, displayOrDash(resolvedStatic),
 	)))
+	logAPIAccess(*addr, apiToken, generatedToken)
 	if resolvedStatic == "" {
 		log.Print(logfmt.FormatMsg("server", "未找到 web/dist；开发模式请运行 cd web && npm run dev，生产模式请先 npm run build"))
 	}
@@ -217,9 +225,8 @@ func resolveStaticDir(explicit, workDir string) string {
 	return ""
 }
 
-// parseOrigins 解析 CORS_ORIGINS（逗号分隔）。空值时返回 nil，
-// 由 httpapi 使用 localhost 默认白名单。
-func parseOrigins(raw string) []string {
+// parseCSV 解析逗号分隔配置。空值时返回 nil。
+func parseCSV(raw string) []string {
 	if strings.TrimSpace(raw) == "" {
 		return nil
 	}
@@ -230,6 +237,62 @@ func parseOrigins(raw string) []string {
 		}
 	}
 	return out
+}
+
+func resolveAPIToken(explicit string) (string, bool, error) {
+	if value := strings.TrimSpace(explicit); value != "" {
+		return value, false, nil
+	}
+	if value := strings.TrimSpace(os.Getenv("HARNESS9_API_TOKEN")); value != "" {
+		return value, false, nil
+	}
+	token, err := httpapi.NewAPIToken()
+	if err != nil {
+		return "", false, err
+	}
+	return token, true, nil
+}
+
+func allowedHostsForListen(addr string, extra []string) []string {
+	hosts := append([]string{}, extra...)
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return hosts
+	}
+	host = strings.TrimSpace(host)
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		return hosts
+	}
+	if host == "localhost" {
+		return hosts
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return hosts
+	}
+	return append(hosts, host)
+}
+
+func consoleBaseURL(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "http://" + addr
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
+}
+
+func logAPIAccess(addr, token string, generated bool) {
+	source := "已配置"
+	if generated {
+		source = "已随机生成"
+	}
+	base := consoleBaseURL(addr)
+	log.Print(logfmt.FormatMsg("server", fmt.Sprintf("API token %s；请求 /runs 与 /api 时携带 Authorization: Bearer <token>", source)))
+	log.Print(logfmt.FormatMsg("server", "API token: "+token))
+	log.Print(logfmt.FormatMsg("server", "Web 控制台: "+base+"/?token="+token))
+	log.Print(logfmt.FormatMsg("server", "Vite 开发控制台: http://localhost:5173/?token="+token))
 }
 
 // providerLabel 推断当前 Provider 名称，仅用于 /api/info 展示。
@@ -280,7 +343,7 @@ func displayOrDash(value string) string {
 }
 
 // warnNonLoopbackAddr 对非 loopback 监听地址发出显式告警。
-// 本服务无内置鉴权且可执行工具，绑定到公网/局域网地址属于高风险配置。
+// 即便启用了 token，本服务仍可执行工具，绑定到公网/局域网地址属于高风险配置。
 func warnNonLoopbackAddr(addr string) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -288,7 +351,7 @@ func warnNonLoopbackAddr(addr string) {
 		return
 	}
 	if host == "" {
-		log.Print(logfmt.FormatMsg("server", "警告：监听地址未指定主机，将绑定所有网卡；该服务可执行工具且无鉴权，请勿暴露到不可信网络"))
+		log.Print(logfmt.FormatMsg("server", "警告：监听地址未指定主机，将绑定所有网卡；该服务可执行工具，请勿暴露到不可信网络"))
 		return
 	}
 	if host == "localhost" {
@@ -297,5 +360,5 @@ func warnNonLoopbackAddr(addr string) {
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return
 	}
-	log.Print(logfmt.FormatMsg("server", fmt.Sprintf("警告：监听地址 %q 不是 loopback；该服务可执行工具且无鉴权，请勿暴露到不可信网络", addr)))
+	log.Print(logfmt.FormatMsg("server", fmt.Sprintf("警告：监听地址 %q 不是 loopback；该服务可执行工具，请勿暴露到不可信网络", addr)))
 }

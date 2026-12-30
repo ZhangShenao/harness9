@@ -48,6 +48,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 // 目的：跨站表单 POST 只能发送 text/plain / form-urlencoded 等“简单请求”，
 // 不会触发 CORS 预检；强制 JSON Content-Type 会让浏览器先发预检，
 // 从而被 CORS 白名单拦截。curl 等非浏览器客户端仍可正常使用。
+// 该检查不能单独作为本地服务的安全边界，Host / Origin / token 校验见 security.go。
 func requireJSON(w http.ResponseWriter, r *http.Request) bool {
 	if contentType := r.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "application/json") {
 		writeError(w, http.StatusUnsupportedMediaType, "invalid_content_type", "接口要求 Content-Type: application/json")
