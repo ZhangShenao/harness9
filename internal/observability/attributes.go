@@ -29,7 +29,12 @@ const (
 	AttrToolSuccess  = "tool.success"      // 工具执行是否成功（与 ToolResult.IsError 反义）
 	AttrAgentType    = "agent.type"        // 代理类型："main"（主代理）或 "sub"（子代理）
 	AttrErrorMsg     = "error.message"     // 错误消息文本（当 LLM 调用或工具执行失败时设置）
+	AttrErrorType    = "error.type"        // 低基数错误类型（如错误类型名或 "_OTHER"）
 )
+
+// ErrorTypeOther 是 OpenTelemetry 语义约定定义的 error.type 兜底值，
+// 当无法提取更具体的低基数错误类型时使用。
+const ErrorTypeOther = "_OTHER"
 
 // Metric 名称常量（OTEL Metrics 仪器名称，符合 OpenTelemetry 语义规范的命名格式）。
 // 格式：{项目前缀}.{子系统}.{指标名称}，单位附在描述中。

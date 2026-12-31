@@ -1,7 +1,10 @@
 package observability
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 
@@ -92,4 +95,38 @@ func serializeOutput(msg *schema.Message) string {
 		return truncateAttr(string(b))
 	}
 	return truncateAttr(msg.Content)
+}
+
+// errorType 返回稳定、低基数的 error.type 属性值。
+// 优先识别标准 context 错误并解包 fmt.Errorf("%w") 包装，
+// 对具体错误类型返回去除指针前缀后的类型名，
+// 对无具体类型的 errors.New / fmt.Errorf 等回退为 ErrorTypeOther ("_OTHER")。
+func errorType(err error) string {
+	for i := 0; i < 8; i++ {
+		if err == nil {
+			return ErrorTypeOther
+		}
+		if err == context.DeadlineExceeded {
+			return "context.DeadlineExceeded"
+		}
+		if err == context.Canceled {
+			return "context.Canceled"
+		}
+		t := reflect.TypeOf(err)
+		if t == nil {
+			return ErrorTypeOther
+		}
+		for t.Kind() == reflect.Ptr {
+			t = t.Elem()
+		}
+		if t.PkgPath() == "fmt" && t.Name() == "wrapError" {
+			err = errors.Unwrap(err)
+			continue
+		}
+		if t.Name() == "" || (t.PkgPath() == "errors" && t.Name() == "errorString") {
+			return ErrorTypeOther
+		}
+		return t.String()
+	}
+	return ErrorTypeOther
 }

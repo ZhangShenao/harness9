@@ -168,6 +168,7 @@ func (o *OTELEngineObserver) OnModelEnd(ctx context.Context, err error) {
 	}
 	if err != nil {
 		span.RecordError(err)
+		span.SetAttributes(attribute.String(AttrErrorType, errorType(err)))
 	}
 	span.End()
 }
@@ -200,6 +201,7 @@ func (o *OTELEngineObserver) OnToolEnd(ctx context.Context, toolName string, isE
 	)
 	if isError {
 		span.RecordError(fmt.Errorf("tool %s failed", toolName))
+		span.SetAttributes(attribute.String(AttrErrorType, ErrorTypeOther))
 	}
 	span.End()
 }

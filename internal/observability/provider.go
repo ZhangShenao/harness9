@@ -107,6 +107,7 @@ func (p *TracingProvider) GenerateStream(ctx context.Context, messages []schema.
 	ch, err := p.inner.GenerateStream(ctx, messages, tools)
 	if err != nil {
 		span.RecordError(err)
+		span.SetAttributes(attribute.String(AttrErrorType, errorType(err)))
 		span.End()
 		return nil, err
 	}
@@ -152,7 +153,10 @@ func (p *TracingProvider) setInputAttrs(span trace.Span, messages []schema.Messa
 func (p *TracingProvider) recordMetrics(ctx context.Context, span trace.Span, usage *schema.Usage, dur float64, err error) {
 	if err != nil {
 		span.RecordError(err)
-		span.SetAttributes(attribute.String(AttrErrorMsg, err.Error()))
+		span.SetAttributes(
+			attribute.String(AttrErrorMsg, err.Error()),
+			attribute.String(AttrErrorType, errorType(err)),
+		)
 	}
 	p.llmDuration.Record(ctx, dur)
 	if usage != nil {

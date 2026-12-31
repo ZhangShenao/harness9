@@ -329,10 +329,12 @@ Span 名称保持不变。`gen_ai.*` 属性遵循 OpenTelemetry GenAI 语义约�
 |------|------|------|
 | `harness9.interaction` | `OTELEngineObserver` | `session.id`、`langfuse.trace.input`、`agent.turn`（运行结束时写入总 Turn 数）|
 | `harness9.turn` | `OTELEngineObserver` | `agent.turn`、`turn.has_tool_calls` |
-| `harness9.llm_request` | `TracingProvider`（桌面端）| `langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `chat`、`gen_ai.request.model`（配置了模型名时）、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`llm.tokens.input`、`llm.tokens.output`、`error.message`（阻塞式调用失败时）|
-| `harness9.llm_request` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `gen_ai.operation.name` = `chat`、`llm.model` 与 `gen_ai.request.model`（设置了模型名时）|
-| `harness9.tool` | `ObservabilityHook`（桌面端）| `tool.name`、`tool.success`、`langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name` |
-| `harness9.tool` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `tool.name`、`tool.success`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name` |
+| `harness9.llm_request` | `TracingProvider`（桌面端）| `langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `chat`、`gen_ai.request.model`（配置了模型名时）、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`、`llm.tokens.input`、`llm.tokens.output`、`error.message`（阻塞式调用失败时）、`error.type`（调用失败时）|
+| `harness9.llm_request` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `gen_ai.operation.name` = `chat`、`llm.model` 与 `gen_ai.request.model`（设置了模型名时）、`error.type`（调用失败时）|
+| `harness9.tool` | `ObservabilityHook`（桌面端）| `tool.name`、`tool.success`、`langfuse.observation.input`、`langfuse.observation.output`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name`、`error.type`（工具失败时）|
+| `harness9.tool` | 公共 Go SDK（`WithTelemetry`）的 `OTELEngineObserver` | `tool.name`、`tool.success`、`gen_ai.operation.name` = `execute_tool`、`gen_ai.tool.name`、`error.type`（工具失败时）|
+
+在失败的模型与工具 Span 上，除了原有错误记录外，还会写入稳定、低基数的 `error.type`：标准 context 错误为 `context.DeadlineExceeded` / `context.Canceled`，具名错误类型为去除指针前缀后的类型名（会解包 `fmt.Errorf` 的 `%w` 包装），无法提取更具体类型时回退为 `_OTHER`。成功的 Span 不会设置 `error.type`。
 
 桌面端与公共 Go SDK 的 `WithTelemetry` 会输出 Span；`harness9-server` 不输出。
 
