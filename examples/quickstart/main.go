@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"time"
@@ -24,7 +25,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("create provider: %v", err)
 	}
+	if err := run(context.Background(), os.Stdout, os.Stderr, p, model); err != nil {
+		log.Fatal(err)
+	}
+}
 
+func run(ctx context.Context, stdout, stderr io.Writer, p harness9.Provider, model string) error {
 	timeTool := harness9.NewFuncTool(
 		"current_time",
 		"Returns the current UTC timestamp in RFC3339 format.",
@@ -41,24 +47,25 @@ func main() {
 		harness9.WithMaxTurns(10),
 	)
 	if err != nil {
-		log.Fatalf("create agent: %v", err)
+		return fmt.Errorf("create agent: %w", err)
 	}
 
-	err = agent.RunStream(context.Background(), "What time is it in UTC right now?", func(ev harness9.Event) {
+	err = agent.RunStream(ctx, "What time is it in UTC right now?", func(ev harness9.Event) {
 		switch ev.Type {
 		case harness9.EventTextDelta:
 			if d, ok := ev.Data.(harness9.TextDeltaData); ok && d.Kind == harness9.TextKindContent {
-				fmt.Print(d.Text)
+				fmt.Fprint(stdout, d.Text)
 			}
 		case harness9.EventToolStarted:
 			if d, ok := ev.Data.(harness9.ToolStartedData); ok {
-				fmt.Fprintf(os.Stderr, "\n[tool] running %s...\n", d.Name)
+				fmt.Fprintf(stderr, "\n[tool] running %s...\n", d.Name)
 			}
 		case harness9.EventRunCompleted:
-			fmt.Println()
+			fmt.Fprintln(stdout)
 		}
 	})
 	if err != nil {
-		log.Fatalf("agent run: %v", err)
+		return fmt.Errorf("agent run: %w", err)
 	}
+	return nil
 }
