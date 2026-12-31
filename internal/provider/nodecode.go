@@ -50,6 +50,8 @@ func DefaultModelFromEnv() string {
 			return DefaultTrustedRouterModel
 		case "martllm":
 			return DefaultMartLLMModel
+		case "aiapi-network":
+			return DefaultAIAPINetworkModel
 		case "ollama":
 			return DefaultOllamaModel
 		case "bedrock":

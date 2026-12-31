@@ -110,3 +110,18 @@ func TestKunavoBenchmarkSetup(t *testing.T) {
 		t.Fatalf("expected dataset check, got %v", err)
 	}
 }
+
+func TestAIAPINetworkBenchmarkSetup(t *testing.T) {
+	for _, key := range []string{"LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("AI_API_KEY", "fixture")
+	// AI_API_KEY 只在显式选择 aiapi-network 时才通过密钥检查。
+	for provider, want := range map[string]string{"": "OPENAI_API_KEY", "aiapi-network": "dataset"} {
+		t.Setenv("LLM_PROVIDER", provider)
+		err := preflight(Config{Parallel: 1, SampleN: 1})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("LLM_PROVIDER=%q: expected an error mentioning %s, got %v", provider, want, err)
+		}
+	}
+}

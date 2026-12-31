@@ -202,6 +202,20 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 With only `MARTLLM_API_KEY` set, MartLLM is selected automatically; set `LLM_PROVIDER=martllm` explicitly if you also have other keys. Requests carry an `X-Title: harness9` header that names the app.
 
+### Using AI API (aiapi.network)
+
+[AI API (aiapi.network)](https://docs.aiapi.network) is a hosted OpenAI-compatible API that serves models from several labs. Create a key on the [keys page](https://aiapi.network/keys):
+
+```bash
+export LLM_PROVIDER=aiapi-network
+export AI_API_KEY="your-ai-api-key"
+export LLM_MODEL=deepseek-v4.1-flash
+```
+
+`LLM_MODEL` accepts any text model ID from the [model list](https://aiapi.network/models), without a vendor prefix, for example `glm-5.3-flash` or `gpt-6.1-terra`. The model defaults to `deepseek-v4.1-flash` when AI API is active, and the endpoint to `https://api.aiapi.network/v1`; override the endpoint with `AI_API_BASE_URL` if routing through a proxy.
+
+`AI_API_KEY` is a generic name that another tool may already use, so AI API is never selected automatically: set `LLM_PROVIDER=aiapi-network` explicitly.
+
 ### Using Ollama
 
 [Ollama](https://ollama.com) runs open models locally and exposes an OpenAI-compatible endpoint under `/v1`, so no API key is needed:

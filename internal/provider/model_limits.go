@@ -63,6 +63,8 @@ var knownModels = map[string]ModelLimits{
 	// Atlara (checked against https://api.atlara.ai/v1/model-catalogue in 2026-12: context 1,000,000;
 	// the catalogue gives no maximum output, so OutputTokens uses a conservative 64K, the same as kimi-k3)
 	"DeepSeek-V4.1-Flash": {ContextTokens: 1_000_000, OutputTokens: 65_536},
+	// AI API (checked against https://aiapi.network/models/deepseek-v4.1-flash.md in 2026-12: context 1,048,576 / output 384,000)
+	"deepseek-v4.1-flash": {ContextTokens: 1_048_576, OutputTokens: 384_000},
 	// Common local Ollama models (names carry a :tag, matched by the tag fallback in GetModelLimits).
 	// The qwen2.5-coder family officially has a 32K context; llama3.3 has a 128K context and 8K output.
 	"qwen2.5-coder": {ContextTokens: 32_768, OutputTokens: 8_192},

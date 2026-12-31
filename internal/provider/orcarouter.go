@@ -73,6 +73,8 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 		return NewTrustedRouterProvider(model, opts...)
 	case "martllm":
 		return NewMartLLMProvider(model, opts...)
+	case "aiapi-network":
+		return NewAIAPINetworkProvider(model, opts...)
 	case "ollama":
 		return NewOllamaProvider(model, opts...)
 	case "bedrock":
@@ -83,6 +85,6 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、trustedrouter、martllm、ollama、bedrock 或 gemini", name)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、trustedrouter、martllm、aiapi-network、ollama、bedrock 或 gemini", name)
 	}
 }
