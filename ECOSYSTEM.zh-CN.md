@@ -73,5 +73,6 @@ GitHub 代码搜索 `github.com/ZhangShenao/harness9` 与 `github.com/ZhangShena
 
 - [ADOPTERS.md](ADOPTERS.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
+- [GOVERNANCE.zh-CN.md](GOVERNANCE.zh-CN.md)
 - [ROADMAP.md](ROADMAP.md)
 - [SECURITY.md](SECURITY.md)

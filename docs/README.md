@@ -43,6 +43,6 @@ Start with the [SDK examples](../examples/README.md) for embedding or the [web c
 
 ## Further reading
 
-[Technical blog](https://zhangshenao.github.io/harness9/blog/) · [Research notes in Chinese](技术调研/) · [Design and license notes](apache-readiness/) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md)
+[Technical blog](https://zhangshenao.github.io/harness9/blog/) · [Research notes in Chinese](技术调研/) · [Design and license notes](apache-readiness/) · [Contributing](../CONTRIBUTING.md) · [Governance](../GOVERNANCE.md) · [Security](../SECURITY.md)
 
 Research and design notes describe proposals and historical decisions. For the current public API, see [Go reference](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2).

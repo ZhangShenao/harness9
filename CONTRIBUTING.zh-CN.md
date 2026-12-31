@@ -17,6 +17,7 @@
 ## 目录
 
 - [行为准则](#行为准则)
+- [治理](#治理)
 - [开发环境](#开发环境)
 - [文档地图](#文档地图)
 - [寻找可做的事项](#寻找可做的事项)
@@ -29,6 +30,10 @@
 ## 行为准则
 
 所有贡献者和社区成员都应遵守[行为准则](CODE_OF_CONDUCT.zh-CN.md)。
+
+## 治理
+
+项目角色、任人唯贤的晋升路径、懒惰共识、投票以及 `[HIP]` 流程见 [GOVERNANCE.zh-CN.md](GOVERNANCE.zh-CN.md)。
 
 ## 开发环境
 
@@ -72,6 +77,7 @@ HARNESS9_EVAL_HERMETIC=1 go test ./internal/evals/... ./internal/evals/dataset/.
 | [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md) | Provider 集成、打包与目录收录 |
 | [ADOPTERS.zh-CN.md](ADOPTERS.zh-CN.md) | 生产、内部或评估用途 |
 | [SECURITY.zh-CN.md](SECURITY.zh-CN.md) | 漏洞报告与沙箱边界 |
+| [GOVERNANCE.zh-CN.md](GOVERNANCE.zh-CN.md) | 角色、决策方式与 HIP 流程 |
 | [ROADMAP.zh-CN.md](ROADMAP.zh-CN.md) | 公开里程碑 |
 
 修改 `docs/核心功能/` 时，请同步更新 `docs/core-features-en/` 中的对应文件。`website/docs/` 下的页面由这些源文件生成。
@@ -143,8 +149,8 @@ git commit --amend --no-edit -s
 4. **兼容性与迁移影响**
 5. **安全与许可证考虑**
 
-决策通过公开、透明的社区共识作出。
+决策遵循 [GOVERNANCE.zh-CN.md](GOVERNANCE.zh-CN.md) 中的懒惰共识、投票与 HIP 规则。
 
 ## 社区与认可
 
-所有贡献者都会出现在发行说明和项目历史中。持续提交高质量评审、Issue 和 Pull Request 的贡献者，会被邀请成为模块维护者，这也是项目走向厂商中立、任人唯贤治理的路径。
+所有贡献者都会出现在发行说明和项目历史中。持续提交高质量评审、Issue 和 Pull Request 的贡献者，可按 [GOVERNANCE.zh-CN.md](GOVERNANCE.zh-CN.md) 被提名为 Reviewer 或 Committer / 模块维护者。
