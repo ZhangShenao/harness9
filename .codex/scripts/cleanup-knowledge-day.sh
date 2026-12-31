@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-KNOWLEDGE_ROOT="/Users/zsa/Desktop/workspace/harness9/知识库日报"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+KNOWLEDGE_ROOT="${HARNESS9_KNOWLEDGE_ROOT:-$REPO_ROOT/知识库日报}"
 if [[ "${HARNESS9_CLEANUP_TESTING:-0}" == "1" ]]; then
 	KNOWLEDGE_ROOT=$(python3 - "${HARNESS9_KNOWLEDGE_ROOT:?test root required}" <<'PY'
 import os
