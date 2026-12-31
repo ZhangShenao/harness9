@@ -4,7 +4,10 @@
 package observability
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -119,4 +122,35 @@ func TestSerializeOutput(t *testing.T) {
 			t.Errorf("tool name missing in serialized calls: %q", got)
 		}
 	})
+}
+
+type testCustomError struct{ msg string }
+
+func (e testCustomError) Error() string { return e.msg }
+
+func TestErrorType(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "nil", err: nil, want: ErrorTypeOther},
+		{name: "errors_new", err: errors.New("boom"), want: ErrorTypeOther},
+		{name: "fmt_errorf", err: fmt.Errorf("failed: %s", "x"), want: ErrorTypeOther},
+		{name: "deadline_exceeded", err: context.DeadlineExceeded, want: "context.DeadlineExceeded"},
+		{name: "canceled", err: context.Canceled, want: "context.Canceled"},
+		{name: "wrapped_deadline", err: fmt.Errorf("upstream: %w", context.DeadlineExceeded), want: "context.DeadlineExceeded"},
+		{name: "typed_value", err: testCustomError{msg: "rate limit"}, want: "observability.testCustomError"},
+		{name: "typed_pointer", err: &testCustomError{msg: "rate limit"}, want: "observability.testCustomError"},
+		{name: "wrapped_typed", err: fmt.Errorf("call failed: %w", &testCustomError{msg: "rate limit"}), want: "observability.testCustomError"},
+		{name: "wrapped_generic", err: fmt.Errorf("call failed: %w", errors.New("boom")), want: ErrorTypeOther},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := errorType(tt.err); got != tt.want {
+				t.Errorf("errorType(%v) = %q, want %q", tt.err, got, tt.want)
+			}
+		})
+	}
 }

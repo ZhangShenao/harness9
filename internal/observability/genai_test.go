@@ -3,6 +3,8 @@ package observability_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -230,6 +232,7 @@ func TestGenAIAttributes_ToolSpan(t *testing.T) {
 				"tool.success":          false,
 				"gen_ai.operation.name": "execute_tool",
 				"gen_ai.tool.name":      "bash",
+				"error.type":            "_OTHER",
 			},
 		},
 		{
@@ -255,6 +258,7 @@ func TestGenAIAttributes_ToolSpan(t *testing.T) {
 				"langfuse.observation.output": "out",
 				"gen_ai.operation.name":       "execute_tool",
 				"gen_ai.tool.name":            "bash",
+				"error.type":                  "_OTHER",
 			},
 		},
 	}
@@ -366,6 +370,141 @@ func TestGenAIAttributes_AppserviceWiring(t *testing.T) {
 			}
 			if !reflect.DeepEqual(gotCount, wantCount) {
 				t.Errorf("span counts = %v, want %v", gotCount, wantCount)
+			}
+		})
+	}
+}
+
+type testModelError struct{ msg string }
+
+func (e *testModelError) Error() string { return e.msg }
+
+// TestErrorType_ModelSpan 验证失败的模型调用 Span（TracingProvider 阻塞/流式及 WithTelemetry observer）
+// 记录低基数 error.type 并保留原有属性（含阻塞调用的 error.message），成功 Span 不设置 error.type。
+func TestErrorType_ModelSpan(t *testing.T) {
+	const input = `[{"role":"user","content":"hi"}]`
+	tests := []struct {
+		name      string
+		sdk       bool
+		stream    bool
+		err       error
+		wantAttrs map[string]any
+		wantErr   bool
+	}{
+		{
+			name: "tracing_generate_generic_error",
+			err:  errors.New("api error"),
+			wantAttrs: map[string]any{
+				"langfuse.observation.input": input,
+				"gen_ai.operation.name":      "chat",
+				"gen_ai.request.model":       "gpt-4o",
+				"error.message":              "api error",
+				"error.type":                 "_OTHER",
+			},
+			wantErr: true,
+		},
+		{
+			name: "tracing_generate_typed_error",
+			err:  &testModelError{msg: "rate limit"},
+			wantAttrs: map[string]any{
+				"langfuse.observation.input": input,
+				"gen_ai.operation.name":      "chat",
+				"gen_ai.request.model":       "gpt-4o",
+				"error.message":              "rate limit",
+				"error.type":                 "observability_test.testModelError",
+			},
+			wantErr: true,
+		},
+		{
+			name: "tracing_generate_wrapped_deadline",
+			err:  fmt.Errorf("upstream: %w", context.DeadlineExceeded),
+			wantAttrs: map[string]any{
+				"langfuse.observation.input": input,
+				"gen_ai.operation.name":      "chat",
+				"gen_ai.request.model":       "gpt-4o",
+				"error.message":              "upstream: context deadline exceeded",
+				"error.type":                 "context.DeadlineExceeded",
+			},
+			wantErr: true,
+		},
+		{
+			name:   "tracing_stream_typed_error",
+			stream: true,
+			err:    &testModelError{msg: "stream failed"},
+			wantAttrs: map[string]any{
+				"langfuse.observation.input": input,
+				"gen_ai.operation.name":      "chat",
+				"gen_ai.request.model":       "gpt-4o",
+				"error.type":                 "observability_test.testModelError",
+			},
+			wantErr: true,
+		},
+		{
+			name: "sdk_with_telemetry_error",
+			sdk:  true,
+			err:  &testModelError{msg: "sdk failed"},
+			wantAttrs: map[string]any{
+				"llm.model":             "gpt-4o",
+				"gen_ai.operation.name": "chat",
+				"gen_ai.request.model":  "gpt-4o",
+				"error.type":            "observability_test.testModelError",
+			},
+			wantErr: true,
+		},
+		{
+			name: "sdk_with_telemetry_ok",
+			sdk:  true,
+			wantAttrs: map[string]any{
+				"llm.model":             "gpt-4o",
+				"gen_ai.operation.name": "chat",
+				"gen_ai.request.model":  "gpt-4o",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, sr := newRecordedProviders()
+			messages := []schema.Message{{Role: schema.RoleUser, Content: "hi"}}
+
+			if tt.sdk {
+				obs := observability.NewOTELEngineObserverFromTracer(p.Tracer)
+				ctx := obs.OnModelStart(context.Background(), "gpt-4o")
+				obs.OnModelEnd(ctx, tt.err)
+			} else {
+				tp, err := observability.NewTracingProvider(&errorProvider{err: tt.err}, p, "gpt-4o")
+				if err != nil {
+					t.Fatalf("NewTracingProvider: %v", err)
+				}
+				if tt.stream {
+					if _, err := tp.GenerateStream(context.Background(), messages, nil); err == nil {
+						t.Fatal("expected GenerateStream error, got nil")
+					}
+				} else {
+					if _, _, err := tp.Generate(context.Background(), messages, nil); err == nil {
+						t.Fatal("expected Generate error, got nil")
+					}
+				}
+			}
+
+			spans := sr.Ended()
+			want := []map[string]any{tt.wantAttrs}
+			if got := spanAttrs(spans, observability.SpanLLMRequest); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanLLMRequest, got, want)
+			}
+			var gotErrEvent bool
+			for _, s := range spans {
+				if s.Name() != observability.SpanLLMRequest {
+					continue
+				}
+				for _, ev := range s.Events() {
+					if ev.Name == "exception" {
+						gotErrEvent = true
+					}
+				}
+			}
+			if gotErrEvent != tt.wantErr {
+				t.Errorf("exception event present = %v, want %v", gotErrEvent, tt.wantErr)
 			}
 		})
 	}

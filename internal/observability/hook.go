@@ -104,6 +104,7 @@ func (h *ObservabilityHook) AfterExecute(ctx context.Context, tc schema.ToolCall
 	if result.IsError {
 		status = "error"
 		span.RecordError(fmt.Errorf("tool %s error: %s", tc.Name, result.Output))
+		span.SetAttributes(attribute.String(AttrErrorType, ErrorTypeOther))
 	}
 
 	// 设置 Span 属性并结束

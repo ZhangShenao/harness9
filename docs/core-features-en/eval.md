@@ -330,10 +330,12 @@ Span names are unchanged. The `gen_ai.*` attributes follow the OpenTelemetry Gen
 |------|------|------|
 | `harness9.interaction` | `OTELEngineObserver` | `session.id`, `langfuse.trace.input`, `agent.turn` (total turns, set when the run ends) |
 | `harness9.turn` | `OTELEngineObserver` | `agent.turn`, `turn.has_tool_calls` |
-| `harness9.llm_request` | `TracingProvider` (desktop app) | `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `chat`, `gen_ai.request.model` (when a model name is configured), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `llm.tokens.input`, `llm.tokens.output`, `error.message` (when a blocking call fails) |
-| `harness9.llm_request` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `gen_ai.operation.name` = `chat`, `llm.model` and `gen_ai.request.model` (when a model name is set) |
-| `harness9.tool` | `ObservabilityHook` (desktop app) | `tool.name`, `tool.success`, `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name` |
-| `harness9.tool` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `tool.name`, `tool.success`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name` |
+| `harness9.llm_request` | `TracingProvider` (desktop app) | `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `chat`, `gen_ai.request.model` (when a model name is configured), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `llm.tokens.input`, `llm.tokens.output`, `error.message` (when a blocking call fails), `error.type` (when a call fails) |
+| `harness9.llm_request` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `gen_ai.operation.name` = `chat`, `llm.model` and `gen_ai.request.model` (when a model name is set), `error.type` (when the call fails) |
+| `harness9.tool` | `ObservabilityHook` (desktop app) | `tool.name`, `tool.success`, `langfuse.observation.input`, `langfuse.observation.output`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `error.type` (when the tool fails) |
+| `harness9.tool` | `OTELEngineObserver` in the public Go SDK (`WithTelemetry`) | `tool.name`, `tool.success`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `error.type` (when the tool fails) |
+
+On failed model and tool spans, `error.type` is set alongside the existing error recording to a stable, low-cardinality value: `context.DeadlineExceeded` / `context.Canceled` for standard context errors, the concrete error type name (without pointer indirection, unwrapping `fmt.Errorf` `%w` wrappers), or `_OTHER` when no more specific type is available. Successful spans do not set `error.type`.
 
 The desktop app and the public Go SDK option `WithTelemetry` emit spans; `harness9-server` does not.
 
