@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -258,11 +259,13 @@ func preflight(cfg Config) error {
 	if cfg.SampleN <= 0 {
 		return fmt.Errorf("--sample 必须 >= 1，当前值：%d", cfg.SampleN)
 	}
+	// AI_API_KEY 是通用变量名，仅在显式选择 aiapi-network 时才算作已配置的密钥。
+	explicitAIAPI := strings.EqualFold(strings.TrimSpace(os.Getenv("LLM_PROVIDER")), "aiapi-network")
 	if os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("ORCAROUTER_API_KEY") == "" &&
 		os.Getenv("NODECODE_API_KEY") == "" && os.Getenv("ATLARA_API_KEY") == "" && os.Getenv("KUNAVO_API_KEY") == "" &&
 		os.Getenv("TRUSTEDROUTER_API_KEY") == "" && os.Getenv("MARTLLM_API_KEY") == "" &&
-		os.Getenv("GEMINI_API_KEY") == "" {
-		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY、ATLARA_API_KEY、KUNAVO_API_KEY、TRUSTEDROUTER_API_KEY、MARTLLM_API_KEY 或 GEMINI_API_KEY）")
+		os.Getenv("GEMINI_API_KEY") == "" && (os.Getenv("AI_API_KEY") == "" || !explicitAIAPI) {
+		return fmt.Errorf("OPENAI_API_KEY 未配置（也可配置 ORCAROUTER_API_KEY、NODECODE_API_KEY、ATLARA_API_KEY、KUNAVO_API_KEY、TRUSTEDROUTER_API_KEY、MARTLLM_API_KEY 或 GEMINI_API_KEY，或在 LLM_PROVIDER=aiapi-network 时配置 AI_API_KEY）")
 	}
 	if _, err := os.Stat(cfg.DatasetPath); err != nil {
 		return fmt.Errorf("dataset 文件不可读：%w", err)

@@ -202,6 +202,20 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 仅配置 `MARTLLM_API_KEY` 时自动走 MartLLM；如果还有其他密钥，请显式设置 `LLM_PROVIDER=martllm`。请求会携带标明应用名称的 `X-Title: harness9` 请求头。
 
+### 使用 AI API（aiapi.network）
+
+[AI API（aiapi.network）](https://docs.aiapi.network)是托管的 OpenAI 兼容 API，提供多家厂商的模型。在[密钥页面](https://aiapi.network/keys)创建 Key：
+
+```bash
+export LLM_PROVIDER=aiapi-network
+export AI_API_KEY="your-ai-api-key"
+export LLM_MODEL=deepseek-v4.1-flash
+```
+
+`LLM_MODEL` 可填写[模型列表](https://aiapi.network/models)中的任意文本模型 ID，不带 vendor 前缀，例如 `glm-5.3-flash` 或 `gpt-6.1-terra`。使用 AI API 且未设置 `LLM_MODEL` 时默认 `deepseek-v4.1-flash`；接口地址默认 `https://api.aiapi.network/v1`，需要代理地址时可用 `AI_API_BASE_URL` 覆盖。
+
+`AI_API_KEY` 是通用变量名，可能已被其他工具使用，因此 AI API 不会被自动选择：请显式设置 `LLM_PROVIDER=aiapi-network`。
+
 ### 使用 Ollama
 
 [Ollama](https://ollama.com) 在本机运行开源模型，并在 `/v1` 下提供兼容 OpenAI 的接口，因此不需要 API Key：
