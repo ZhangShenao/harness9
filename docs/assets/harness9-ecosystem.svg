@@ -20,7 +20,7 @@
   <rect x="0" y="0" width="10" height="980" fill="url(#accent)"/>
 
 <text x="48" y="58" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="32" font-weight="700" fill="#0F172A">harness9 ecosystem</text>
-<text x="48" y="90" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="400" fill="#475569">Documented relationships only  ·  provider integrations, packaging, and self-evaluation  ·  not a partner list</text>
+<text x="48" y="90" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="400" fill="#475569">Documented relationships only  ·  provider integrations, packaging, and leaderboard listing  ·  not a partner list</text>
 <rect x="560" y="124" width="560" height="150" rx="18" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2" filter="url(#soft)"/>
 <text x="840" y="176" text-anchor="middle" font-family="Inter, 'Noto Sans', sans-serif" font-size="28" font-weight="700" fill="#0F172A">harness9</text>
 <text x="840" y="210" text-anchor="middle" font-family="Inter, 'Noto Sans', sans-serif" font-size="16" font-weight="400" fill="#475569">github.com/ZhangShenao/harness9/v2</text>
@@ -51,10 +51,10 @@
 <text x="68" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Packages Linux release binaries</text>
 <text x="68" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Packaging is not SDK embedding</text>
 <rect x="456" y="524" width="384" height="168" rx="16" fill="#FFF6E8" stroke="#B45309" stroke-width="1.6"/>
-<text x="476" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#B45309">Self-evaluation</text>
-<text x="476" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">SWE-bench Lite 88.7%</text>
-<text x="476" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">266/300, kimi-k3, strict pass@1</text>
-<text x="476" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Official submission still under review</text>
+<text x="476" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#B45309">Official leaderboard</text>
+<text x="476" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">SWE-bench Lite 88.67%</text>
+<text x="476" y="620" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">266/300, Kimi K3, strict pass@1</text>
+<text x="476" y="648" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="14" font-weight="400" fill="#475569">Listed; tied for the highest score</text>
 <rect x="864" y="524" width="384" height="168" rx="16" fill="#F1EAFE" stroke="#6D28D9" stroke-width="1.6"/>
 <text x="884" y="560" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="18" font-weight="700" fill="#6D28D9">Directory listings</text>
 <text x="884" y="592" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="600" fill="#0F172A">Awesome-list mentions</text>
@@ -70,5 +70,5 @@
 <text x="68" y="800" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">Provider PRs add model adapters to harness9. They are integrations, not production adoption or formal partnerships.</text>
 <text x="68" y="832" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">Nodecode, Atlara, and Kunavo contributions disclosed an affiliation with those providers.</text>
 <text x="68" y="864" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">OrcaRouter support was added by the harness9 maintainer. No separate public partnership evidence was found.</text>
-<text x="68" y="896" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">ADOPTERS.md currently records only the harness9 SWE-bench self-evaluation.</text>
+<text x="68" y="896" text-anchor="start" font-family="Inter, 'Noto Sans', sans-serif" font-size="15" font-weight="400" fill="#475569">ADOPTERS.md currently records only the harness9 SWE-bench evaluation.</text>
 </svg>

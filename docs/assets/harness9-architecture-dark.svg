@@ -121,5 +121,5 @@
 <text x="1140" y="976" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">SANDBOX_ENABLED=false: bash runs locally.</text>
 <text x="1140" y="1000" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="15" fill="#E8EEF7">Seatbelt selected: sandbox-exec.</text>
 <text x="48" y="1070" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">Drawn from current source and README  ·  public module github.com/ZhangShenao/harness9/v2  ·  arrows show call direction</text>
-<text x="48" y="1094" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">SWE-bench Lite 88.7% is a self-evaluation, not an official leaderboard result.</text>
+<text x="48" y="1094" font-family="Inter, 'Noto Sans', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#9AA8BD">SWE-bench Lite: harness9 + Kimi K3 is officially listed at 88.67% (266/300).</text>
 </svg>

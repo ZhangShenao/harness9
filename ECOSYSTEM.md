@@ -1,6 +1,6 @@
 # harness9 Ecosystem
 
-This page records **documented relationships** around harness9: provider integrations merged into this repository, packaging of release binaries, directory listings, and the project's own SWE-bench self-evaluation.
+This page records **documented relationships** around harness9: provider integrations merged into this repository, packaging of release binaries, directory listings, and the project's SWE-bench Lite leaderboard listing.
 
 It is not an adopter list. Production or research use belongs in [ADOPTERS.md](ADOPTERS.md). A listing, a packaging recipe, or a provider adapter is not evidence that an organization runs harness9 in production, and it is not a formal partnership unless a separate public source says so.
 
@@ -8,7 +8,7 @@ It is not an adopter list. Production or research use belongs in [ADOPTERS.md](A
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-ecosystem-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-ecosystem.png">
-    <img alt="harness9 ecosystem: provider integrations, AUR packaging, self-evaluation, and listings" src="docs/assets/harness9-ecosystem.png" width="100%">
+    <img alt="harness9 ecosystem: provider integrations, AUR packaging, SWE-bench Lite leaderboard listing, and directory listings" src="docs/assets/harness9-ecosystem.png" width="100%">
   </picture>
 </p>
 
@@ -20,7 +20,7 @@ Chinese version: [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md)
 |---|---|
 | **Provider integration** | An adapter in `internal/provider/` that lets harness9 call that model API. |
 | **Packaging** | A third-party recipe that installs harness9 release binaries. Packaging is not SDK embedding. |
-| **Self-evaluation** | A benchmark run by the harness9 project itself. |
+| **Leaderboard listing** | An official SWE-bench Lite leaderboard entry for a harness9 run. |
 | **Directory listing** | An awesome-list or catalog mention. Listings are not integrations or partnerships. |
 | **SDK embedding** | An external project that imports `github.com/ZhangShenao/harness9/v2`. |
 
@@ -47,13 +47,13 @@ Setup for these providers is in the [Quick Start Guide](https://zhangshenao.gith
 
 [v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) includes Linux and macOS server archives and an Apple Silicon desktop zip. The AUR recipe still targets the older v2.0.0 CLI binary name. Packaging those binaries is not the same as embedding the Go SDK.
 
-## Self-evaluation
+## Leaderboard listing
 
 | Project | Relationship | Evidence |
 |---|---|---|
-| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | Self-evaluated 88.7% (266/300, kimi-k3, strict pass@1). Artifacts are public in ZhangShenao/swebench-lite-20260913. Official submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) is under review. | [Technical report](https://zhangshenao.github.io/harness9/blog/swebench-lite-887) |
+| [harness9 + Kimi K3 on SWE-bench Lite](https://www.swebench.com/index.html) | Officially listed at 88.67% (266/300, strict pass@1), tied for the highest score and highest among open-source systems. Public trajectories and logs: [SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3). Original artifacts: [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913). Official `submission.yaml` has `checked: false`. | [Technical report](https://zhangshenao.github.io/harness9/blog/swebench-lite-887/) · [experiments commit 87b306a9](https://github.com/SWE-bench/experiments/commit/87b306a9a0322f4da1c345266a759374d60427ef) |
 
-This score belongs to the framework-plus-model pair. It is not an official leaderboard ranking.
+This score belongs to the framework-plus-model pair.
 
 ## External SDK embedding
 

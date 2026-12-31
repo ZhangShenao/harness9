@@ -1,6 +1,6 @@
 # harness9 生态
 
-本页记录与 harness9 有关的**已核实关系**：合并进本仓库的 Provider 集成、发行二进制打包、目录收录，以及项目自己的 SWE-bench 自评。
+本页记录与 harness9 有关的**已核实关系**：合并进本仓库的 Provider 集成、发行二进制打包、目录收录，以及项目的 SWE-bench Lite 官方榜单收录。
 
 这里不是采用者名单。生产或研究用途写在 [ADOPTERS.md](ADOPTERS.md)。目录收录、打包配方或 Provider 适配器，都不能证明某个组织在生产环境运行 harness9；除非另有公开来源，也不构成正式合作关系。
 
@@ -8,7 +8,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/harness9-ecosystem-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/harness9-ecosystem.png">
-    <img alt="harness9 ecosystem: provider integrations, AUR packaging, self-evaluation, and listings" src="docs/assets/harness9-ecosystem.png" width="100%">
+    <img alt="harness9 ecosystem: provider integrations, AUR packaging, SWE-bench Lite leaderboard listing, and directory listings" src="docs/assets/harness9-ecosystem.png" width="100%">
   </picture>
 </p>
 
@@ -20,7 +20,7 @@ English: [ECOSYSTEM.md](ECOSYSTEM.md)
 |---|---|
 | **Provider 集成** | `internal/provider/` 中的适配器，让 harness9 调用对应模型 API。 |
 | **打包** | 第三方配方，安装 harness9 发行二进制。打包不等于嵌入 SDK。 |
-| **自评** | harness9 项目自己跑的基准测试。 |
+| **官方榜单** | harness9 一次运行登上 SWE-bench Lite 官方榜单。 |
 | **目录收录** | awesome-list 或目录站点的提及。收录不是集成，也不是合作。 |
 | **SDK 嵌入** | 外部项目导入 `github.com/ZhangShenao/harness9/v2`。 |
 
@@ -47,13 +47,13 @@ English: [ECOSYSTEM.md](ECOSYSTEM.md)
 
 [v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) 提供 Linux 与 macOS 服务端压缩包，以及 Apple Silicon 桌面应用。AUR 配方仍针对旧的 v2.0.0 CLI 二进制名称。打包这些二进制不等于嵌入 Go SDK。
 
-## 自评
+## 官方榜单
 
 | 项目 | 关系 | 证据 |
 |---|---|---|
-| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | 自评 88.7%（266/300，kimi-k3，严格 pass@1，产物公开在 ZhangShenao/swebench-lite-20260913，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。 | [技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887) |
+| [harness9 + Kimi K3 的 SWE-bench Lite 成绩](https://www.swebench.com/index.html) | 已登上官方榜单，成绩 88.67%（266/300，严格 pass@1），与榜首并列，也是开源系统中的最高分。轨迹与日志公开：[SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3)。原始产物：[ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)。官方 `submission.yaml` 为 `checked: false`。 | [技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887/) · [experiments 提交 87b306a9](https://github.com/SWE-bench/experiments/commit/87b306a9a0322f4da1c345266a759374d60427ef) |
 
-这个分数属于「框架 + 模型」组合，不是官方榜单排名。
+这个分数属于「框架 + 模型」组合。
 
 ## 外部 SDK 嵌入
 

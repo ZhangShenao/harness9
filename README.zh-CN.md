@@ -129,7 +129,7 @@ SDK 和服务端共用 [agentengine](internal/agentengine/)。服务端启动时
 
 ## SWE-bench Lite
 
-harness9 搭配 Kimi K3 自测，在 300 个任务中解决了 **266 个（88.7%，strict pass@1）**。 [技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887/) · [复现方法](docs/核心功能/benchmark.md) · [评测产物](https://github.com/ZhangShenao/swebench-lite-20260913) · [提交记录](https://github.com/SWE-bench/experiments/pull/483)
+harness9 + Kimi K3 已登上 [SWE-bench Lite 官方榜单](https://www.swebench.com/index.html)，成绩为 **88.67%**（**266/300**，严格 pass@1），与榜首并列，也是开源系统中的最高分。轨迹与日志公开。[技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887/) · [复现方法](docs/核心功能/benchmark.md) · [官方产物](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3) · [原始产物](https://github.com/ZhangShenao/swebench-lite-20260913)
 
 ## 文档与社区
 

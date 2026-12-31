@@ -54,5 +54,5 @@ The SDK starts with no tools. The server and the SDK’s optional built-in tools
 ## Explore the runtime
 
 - [How the desktop agent loop works](/docs/agent-loop) · [Where context goes](/docs/context-engineering) · [Tool approvals](/docs/human-in-the-loop)
-- [SWE-bench methodology](/docs/benchmark) · [Kimi K3 self-evaluation, 266 of 300 tasks](/blog/swebench-lite-887/)
+- [SWE-bench methodology](/docs/benchmark) · [Official Lite leaderboard listing: 266 of 300 tasks](/blog/swebench-lite-887/)
 - [Provider integrations](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.md) · [Contributing](https://github.com/ZhangShenao/harness9/blob/master/CONTRIBUTING.md)
