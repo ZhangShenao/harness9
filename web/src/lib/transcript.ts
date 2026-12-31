@@ -1,3 +1,4 @@
+import type { ChatMessage, ToolCard } from "../types";
 import type { AgentState } from "../hooks/useAgentRun";
 
 export interface TranscriptFormatOptions {
@@ -203,6 +204,19 @@ function formatMetadataLines(
 }
 
 /**
+ * Keeps a run's tool calls on its last message. `useAgentRun` clears `tools`
+ * when the next prompt is sent, so they would be missing from the export.
+ */
+export function keepTools(
+  messages: ChatMessage[],
+  tools: ToolCard[],
+): ChatMessage[] {
+  if (messages.length === 0 || tools.length === 0) return messages;
+  const last = messages[messages.length - 1];
+  return [...messages.slice(0, -1), { ...last, tools }];
+}
+
+/**
  * Converts `useAgentRun` state into a standalone Markdown session transcript.
  */
 export function formatTranscriptMarkdown(
@@ -266,14 +280,24 @@ export function formatTranscriptMarkdown(
     sections.push(`## Conversation\n\n${conversationBlocks.join("\n\n")}`);
   }
 
-  if (state.tools.length > 0) {
-    const toolBlocks = state.tools.map((tool, index) => {
+  // Earlier runs keep their tool calls on a message, the latest run's are in `tools`.
+  let run = 0;
+  const earlier: { run: number; tool: ToolCard }[] = [];
+  for (const message of state.messages) {
+    if (message.role === "user") run += 1;
+    for (const tool of message.tools ?? []) earlier.push({ run, tool });
+  }
+  const calls = [...earlier, ...state.tools.map((tool) => ({ run, tool }))];
+
+  if (calls.length > 0) {
+    const toolBlocks = calls.map(({ run: toolRun, tool }, index) => {
       const status = tool.running
         ? "running"
         : tool.isError
           ? "error"
           : "completed";
       const meta = [
+        earlier.length > 0 ? `Run ${toolRun}` : "",
         status,
         typeof tool.turn === "number" ? `Turn ${tool.turn}` : "",
         typeof tool.durationMs === "number" ? `${tool.durationMs}ms` : "",
@@ -305,10 +329,11 @@ export function formatTranscriptMarkdown(
       return parts.join("\n\n");
     });
 
-    const toolHeading = multiTurn
+    const latestOnly = multiTurn && earlier.length === 0;
+    const toolHeading = latestOnly
       ? "## Latest Run Tool Calls"
       : "## Tool Calls";
-    const toolIntro = multiTurn
+    const toolIntro = latestOnly
       ? "_Tool calls below are from the latest run only._\n\n"
       : "";
     sections.push(`${toolHeading}\n\n${toolIntro}${toolBlocks.join("\n\n")}`);

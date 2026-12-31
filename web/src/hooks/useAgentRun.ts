@@ -22,6 +22,7 @@ import { cancelRun, createRun, getInfo } from "../lib/api";
 import { buildHistory } from "../lib/history";
 import { RafDeltaBuffer } from "../lib/rafBuffer";
 import { RunEventStream } from "../lib/sse";
+import { keepTools } from "../lib/transcript";
 
 export interface AgentState {
   messages: ChatMessage[];
@@ -59,7 +60,7 @@ type Action =
   | { type: "info"; info: ApiInfo }
   | { type: "info_error"; message: string };
 
-const initialState: AgentState = {
+export const initialState: AgentState = {
   messages: [],
   streaming: null,
   tools: [],
@@ -136,7 +137,7 @@ function baseReducer(state: AgentState, action: Action): AgentState {
     case "send":
       return {
         ...state,
-        messages: [...state.messages, action.message],
+        messages: [...keepTools(state.messages, state.tools), action.message],
         streaming: null,
         tools: [],
         timeline: [],
@@ -437,7 +438,7 @@ function baseReducer(state: AgentState, action: Action): AgentState {
 
 // reducer 包装：记录本次 run 的首个事件 seq。
 // text.delta 先经过 rAF 缓冲，因此 flush 与 event 两条路径都可能成为首事件。
-function reducer(state: AgentState, action: Action): AgentState {
+export function reducer(state: AgentState, action: Action): AgentState {
   const next = baseReducer(state, action);
   if (
     (action.type === "flush" || action.type === "event") &&
