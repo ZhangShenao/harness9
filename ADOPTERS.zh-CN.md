@@ -22,7 +22,7 @@ Provider 集成、Linux 打包和 awesome-list 收录单独写在 [ECOSYSTEM.zh-
 
 | 组织 / 项目 | 用途 | 参考 |
 | ---------------------- | -------- | --------- |
-| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | 自评 88.7%（266/300，kimi-k3，严格 pass@1，产物公开在 ZhangShenao/swebench-lite-20260913，官方提交 SWE-bench/experiments#483 审核中），使用 `cmd/swebench` 的 Go 运行时与 Docker 沙箱 | [技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887) |
+| [harness9 SWE-bench Evaluation](https://github.com/ZhangShenao/swebench-lite-20260913) | 已登上 SWE-bench Lite 官方榜单，成绩 88.67%（266/300，Kimi K3，严格 pass@1），与榜首并列，也是开源系统中的最高分。轨迹与日志公开：[SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3)。使用 `cmd/swebench` 的 Go 运行时与 Docker 沙箱 | [技术报告](https://zhangshenao.github.io/harness9/zh/blog/swebench-lite-887/) |
 | *你的组织* | *告诉我们你如何运行 harness9* | *提交 PR 添加团队* |
 
 目前还没有已记录的外部生产采用者。GitHub 代码搜索和 [pkg.go.dev](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2?tab=importedby) 没有发现导入该公开 Go 模块的外部项目。Provider 集成与打包见 [ECOSYSTEM.zh-CN.md](ECOSYSTEM.zh-CN.md)。

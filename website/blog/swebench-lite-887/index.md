@@ -7,7 +7,9 @@ summary: "harness9 completed the full SWE-bench Lite 300 instances with the open
 
 # 88.7% on the Full SWE-bench Lite 300: A harness9 Technical Report
 
-> Self-evaluated 88.7% (266/300, kimi-k3, strict pass@1; artifacts public in [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913); official submission [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) under review). This is not an official leaderboard result.
+> **Update (2026-12-31):** harness9 + Kimi K3 is officially listed on the [SWE-bench Lite leaderboard](https://www.swebench.com/index.html) at **88.67%** (266/300, strict pass@1), tied for the highest score and the highest among open-source systems. Public trajectories and logs: [SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3). The original artifacts remain at [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913). The official `submission.yaml` records `checked: false`.
+>
+> The rest of this post is the 2026-09-13 technical report. At publication, the 88.7% score was a self-evaluation submitted as [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483).
 
 ## About harness9
 
@@ -185,8 +187,8 @@ The general conclusion is one sentence: **patch delivery rate ≠ quality**. Any
 The submission follows the public SWE-bench/experiments process:
 
 1. **Eligibility**: confirmed in advance via [SWE-bench/experiments#482](https://github.com/SWE-bench/experiments/issues/482).
-2. **Submission PR**: the experiment is submitted as a PR to SWE-bench/experiments; this post is the technical report cited by that submission: [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483)
-3. **Public artifacts**: all predictions (all_preds.jsonl, 300 entries), per-instance scoring logs, and human-readable trajectories generated during inference (trajs, 300/300) live in a public repository, together with the model_snapshot.json evidence and an EXPORT_MANIFEST that records missing items as-is: [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)
+2. **Submission PR**: the experiment was submitted as a PR to SWE-bench/experiments; this post is the technical report cited by that submission: [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483). On 2026-12-31 the maintainers added the converted entry in [87b306a9](https://github.com/SWE-bench/experiments/commit/87b306a9a0322f4da1c345266a759374d60427ef) and listed it on the official Lite leaderboard.
+3. **Public artifacts**: all predictions (all_preds.jsonl, 300 entries), per-instance scoring logs, and human-readable trajectories generated during inference (trajs, 300/300) live in a public repository, together with the model_snapshot.json evidence and an EXPORT_MANIFEST that records missing items as-is: [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913). The official mirrored artifacts are at [SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3).
 
 The trajectories were generated during inference, not reconstructed afterwards — the official checklist requires this, and it is also what makes the audit possible in the first place.
 

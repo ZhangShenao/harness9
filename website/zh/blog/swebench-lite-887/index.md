@@ -7,7 +7,9 @@ summary: "harness9 搭配开放权重模型 moonshotai/kimi-k3 全量跑完 SWE-
 
 # 全量 300 例 88.7%：harness9 打榜 SWE-bench Lite 技术报告
 
-> 自评 88.7%（266/300，kimi-k3，严格 pass@1，产物公开在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)，官方提交 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483) 审核中）。这不是官方榜单成绩。
+> **更新（2026-12-31）：** harness9 + Kimi K3 已登上 [SWE-bench Lite 官方榜单](https://www.swebench.com/index.html)，成绩为 **88.67%**（266/300，严格 pass@1），与榜首并列，也是开源系统中的最高分。轨迹与日志公开：[SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3)。原始产物仍在 [ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)。官方 `submission.yaml` 记录为 `checked: false`。
+>
+> 下文仍是 2026-09-13 的技术报告。发布当时，88.7% 是自评成绩，官方提交为 [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483)。
 
 ## 关于 harness9
 
@@ -184,8 +186,8 @@ flowchart LR
 提交 SWE-bench 官方榜单走的是 SWE-bench/experiments 的公开流程，这次打得也比较规范：
 
 1. **资格确认**：先在 [SWE-bench/experiments#482](https://github.com/SWE-bench/experiments/issues/482) 确认提交资格与口径。
-2. **提交 PR**：实验结果以 PR 形式提交到 SWE-bench/experiments，本文即该提交所引用的技术报告：[SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483)
-3. **公开 artifacts**：全部预测（all_preds.jsonl，300 条）、per-instance 评分日志、推理时同步生成的人类可读轨迹（trajs，300/300）都在公开仓库，含 `model_snapshot.json` 存证与如实记录缺失项的 EXPORT_MANIFEST：[ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)
+2. **提交 PR**：实验结果以 PR 形式提交到 SWE-bench/experiments，本文即该提交所引用的技术报告：[SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483)。2026-12-31，维护者在 [87b306a9](https://github.com/SWE-bench/experiments/commit/87b306a9a0322f4da1c345266a759374d60427ef) 写入转换后的条目，并登上官方 Lite 榜单。
+3. **公开 artifacts**：全部预测（all_preds.jsonl，300 条）、per-instance 评分日志、推理时同步生成的人类可读轨迹（trajs，300/300）都在公开仓库，含 `model_snapshot.json` 存证与如实记录缺失项的 EXPORT_MANIFEST：[ZhangShenao/swebench-lite-20260913](https://github.com/ZhangShenao/swebench-lite-20260913)。官方镜像产物在 [SWE-bench-submissions/lite_20260913_harness9_kimi-k3](https://github.com/SWE-bench-submissions/lite_20260913_harness9_kimi-k3)。
 
 轨迹是推理时同步生成的，不是事后补写——这一点官方 checklist 明确要求，也是审计能成立的物理基础。
 

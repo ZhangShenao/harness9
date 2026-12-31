@@ -54,5 +54,5 @@ SDK 默认不注册工具。服务端和开启内置工具的 SDK 都会在宿�
 ## 深入了解运行机制
 
 - [桌面端的 Agent 循环](/zh/docs/agent-loop) · [上下文管理](/zh/docs/context-engineering) · [工具审批](/zh/docs/human-in-the-loop)
-- [SWE-bench 评测方法](/zh/docs/benchmark) · [搭配 Kimi K3 的自测报告，通过 266/300 个任务](/zh/blog/swebench-lite-887/)
+- [SWE-bench 评测方法](/zh/docs/benchmark) · [已登官方 Lite 榜单：266/300](/zh/blog/swebench-lite-887/)
 - [模型服务集成](https://github.com/ZhangShenao/harness9/blob/master/ECOSYSTEM.zh-CN.md) · [参与贡献](https://github.com/ZhangShenao/harness9/blob/master/CONTRIBUTING.zh-CN.md)
