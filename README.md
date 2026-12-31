@@ -135,4 +135,4 @@ In a self-evaluation with Kimi K3, harness9 solved **266 of 300 tasks (88.7%, st
 
 - [Documentation map](docs/README.md) · [SSE protocol](docs/core-features-en/sse-protocol.md) · [Technical blog](https://zhangshenao.github.io/harness9/blog/)
 - [Ecosystem](ECOSYSTEM.md) · [Adopters](ADOPTERS.md) · [Roadmap](ROADMAP.md) · [Star History](star-history.svg)
-- [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/ZhangShenao/harness9/labels/good%20first%20issue) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT](LICENSE)
+- [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Good first issues](https://github.com/ZhangShenao/harness9/labels/good%20first%20issue) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT](LICENSE)

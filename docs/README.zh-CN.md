@@ -43,6 +43,6 @@
 
 ## 延伸阅读
 
-[技术博客](https://zhangshenao.github.io/harness9/zh/blog/) · [调研资料](技术调研/) · [设计与许可记录](apache-readiness/) · [贡献指南](../CONTRIBUTING.zh-CN.md) · [安全政策](../SECURITY.zh-CN.md)
+[技术博客](https://zhangshenao.github.io/harness9/zh/blog/) · [调研资料](技术调研/) · [设计与许可记录](apache-readiness/) · [贡献指南](../CONTRIBUTING.zh-CN.md) · [治理](../GOVERNANCE.zh-CN.md) · [安全政策](../SECURITY.zh-CN.md)
 
 调研和设计记录包含提案及历史决策。当前公开接口请以 [Go API 参考](https://pkg.go.dev/github.com/ZhangShenao/harness9/v2) 为准。

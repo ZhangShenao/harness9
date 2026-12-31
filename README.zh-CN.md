@@ -135,4 +135,4 @@ harness9 搭配 Kimi K3 自测，在 300 个任务中解决了 **266 个（88.7%
 
 - [文档地图](docs/README.zh-CN.md) · [SSE 协议](docs/核心功能/sse-protocol.md) · [技术博客](https://zhangshenao.github.io/harness9/zh/blog/)
 - [生态](ECOSYSTEM.zh-CN.md) · [使用案例](ADOPTERS.zh-CN.md) · [路线图](ROADMAP.zh-CN.md) · [Star History](star-history.svg)
-- [参与贡献](CONTRIBUTING.zh-CN.md) · [适合新贡献者的议题](https://github.com/ZhangShenao/harness9/labels/good%20first%20issue) · [行为准则](CODE_OF_CONDUCT.zh-CN.md) · [MIT](LICENSE)
+- [参与贡献](CONTRIBUTING.zh-CN.md) · [治理](GOVERNANCE.zh-CN.md) · [适合新贡献者的议题](https://github.com/ZhangShenao/harness9/labels/good%20first%20issue) · [行为准则](CODE_OF_CONDUCT.zh-CN.md) · [MIT](LICENSE)

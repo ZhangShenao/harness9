@@ -73,5 +73,6 @@ These pages mention harness9. They are listings, not adopters, integrations, or 
 
 - [ADOPTERS.md](ADOPTERS.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
+- [GOVERNANCE.md](GOVERNANCE.md)
 - [ROADMAP.md](ROADMAP.md)
 - [SECURITY.md](SECURITY.md)

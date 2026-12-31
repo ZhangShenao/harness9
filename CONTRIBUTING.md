@@ -17,6 +17,7 @@ Start from the public Go SDK (`go get github.com/ZhangShenao/harness9/v2`), then
 ## Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
+- [Governance](#governance)
 - [Development Setup](#development-setup)
 - [Documentation Map](#documentation-map)
 - [Finding Something to Work On](#finding-something-to-work-on)
@@ -29,6 +30,10 @@ Start from the public Go SDK (`go get github.com/ZhangShenao/harness9/v2`), then
 ## Code of Conduct
 
 All contributors and community members are expected to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Governance
+
+Project roles, meritocratic progression, lazy consensus, voting, and the `[HIP]` process are defined in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Development Setup
 
@@ -72,6 +77,7 @@ Browse the [documentation map](docs/README.md). Edit both source languages and p
 | [ECOSYSTEM.md](ECOSYSTEM.md) | Provider integrations, packaging, and listings |
 | [ADOPTERS.md](ADOPTERS.md) | Production, internal, or evaluation use |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting and sandbox boundaries |
+| [GOVERNANCE.md](GOVERNANCE.md) | Roles, decision-making, and HIP process |
 | [ROADMAP.md](ROADMAP.md) | Public milestones |
 
 When you change `docs/核心功能/`, also update the matching file in `docs/core-features-en/`. Website pages under `website/docs/` are generated from those sources.
@@ -143,8 +149,8 @@ For major changes—such as new public SDK interfaces, protocol extensions, or b
 4. **Compatibility & Migration Impact**
 5. **Security & Licensing Considerations**
 
-Decisions are made through open, transparent community consensus.
+Decisions follow the lazy-consensus, voting, and HIP rules in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Community & Recognition
 
-All contributors are acknowledged in release notes and project history. Contributors who consistently deliver high-quality reviews, issues, and pull requests across modules are invited to become module maintainers as part of our path toward vendor-neutral, meritocratic governance.
+All contributors are acknowledged in release notes and project history. Contributors who consistently deliver high-quality reviews, issues, and pull requests may be nominated as Reviewers or Committers / Module Maintainers as described in [GOVERNANCE.md](GOVERNANCE.md).
