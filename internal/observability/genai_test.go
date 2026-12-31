@@ -531,7 +531,7 @@ func (m *midStreamProvider) GenerateStream(_ context.Context, _ []schema.Message
 func TestTracingProvider_GenerateStreamMidStreamError(t *testing.T) {
 	p, sr := newRecordedProviders()
 	messages := []schema.Message{{Role: schema.RoleUser, Content: "hi"}}
-	input := `[{"content":"hi","role":"user"}]`
+	input := `[{"role":"user","content":"hi"}]`
 
 	tp, err := observability.NewTracingProvider(&midStreamProvider{
 		chunks: []schema.StreamChunk{
