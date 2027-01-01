@@ -509,10 +509,11 @@ go run ./cmd/swebench --help
 | `KUNAVO_API_KEY` | Kunavo API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `TRUSTEDROUTER_API_KEY` | TrustedRouter API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `MARTLLM_API_KEY` | MartLLM API Key（可选，可替代 `OPENAI_API_KEY`）| - |
+| `ATLASCLOUD_API_KEY` | Atlas Cloud API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `AI_API_KEY` | AI API（aiapi.network）Key（可选，可替代 `OPENAI_API_KEY`；需设置 `LLM_PROVIDER=aiapi-network`）| - |
 | `GEMINI_API_KEY` | Google Gemini API Key（可选，可替代 `OPENAI_API_KEY`）| - |
 | `GEMINI_BASE_URL` | Gemini API 根地址（可选）| `https://generativelanguage.googleapis.com/v1beta` |
-| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` / `trustedrouter` / `martllm` / `aiapi-network` / `gemini` |
+| `LLM_PROVIDER` | 显式指定 Provider（可选）| `openai` / `orcarouter` / `nodecode` / `atlara` / `kunavo` / `trustedrouter` / `martllm` / `atlascloud` / `aiapi-network` / `gemini` |
 | `LLM_MODEL` | 模型名称 | `openai/gpt-4o` |
 | `LLM_REQUEST_TIMEOUT_SECS` | 单次 LLM 请求超时（秒）| `600`（默认）|
 | `LLM_MAX_RETRIES` | SDK 内置重试次数（429/5xx）| `5`（默认）|

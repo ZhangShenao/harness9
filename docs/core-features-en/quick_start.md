@@ -202,6 +202,19 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 With only `MARTLLM_API_KEY` set, MartLLM is selected automatically; set `LLM_PROVIDER=martllm` explicitly if you also have other keys. Requests carry an `X-Title: harness9` header that names the app.
 
+### Using Atlas Cloud
+
+[Atlas Cloud](https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=harness9) is an OpenAI-compatible model gateway: one key reaches chat models from many vendors. Create a key in the [console](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=harness9):
+
+```bash
+export ATLASCLOUD_API_KEY="your-atlascloud-key"
+export LLM_MODEL="deepseek-ai/deepseek-v4.1-flash"
+```
+
+`LLM_MODEL` accepts any chat model ID from the [model list](https://api.atlascloud.ai/v1/models) (a key is required; entries whose `tools` parameter is `true` take tool calls), for example `zai-org/glm-5.3`, `deepseek-ai/deepseek-v4-pro` or `moonshotai/kimi-k2.5`. The model defaults to `deepseek-ai/deepseek-v4.1-flash` when Atlas Cloud is active, and the endpoint to `https://api.atlascloud.ai/v1`; override the endpoint with `ATLASCLOUD_BASE_URL` if routing through a proxy.
+
+With only `ATLASCLOUD_API_KEY` set, Atlas Cloud is selected automatically; set `LLM_PROVIDER=atlascloud` explicitly if you also have other keys.
+
 ### Using AI API (aiapi.network)
 
 [AI API (aiapi.network)](https://docs.aiapi.network) is a hosted OpenAI-compatible API that serves models from several labs. Create a key on the [keys page](https://aiapi.network/keys):
