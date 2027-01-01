@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -507,5 +508,113 @@ func TestErrorType_ModelSpan(t *testing.T) {
 				t.Errorf("exception event present = %v, want %v", gotErrEvent, tt.wantErr)
 			}
 		})
+	}
+}
+
+type midStreamProvider struct {
+	chunks []schema.StreamChunk
+}
+
+func (m *midStreamProvider) Generate(_ context.Context, _ []schema.Message, _ []schema.ToolDefinition) (*schema.Message, *schema.Usage, error) {
+	return nil, nil, nil
+}
+
+func (m *midStreamProvider) GenerateStream(_ context.Context, _ []schema.Message, _ []schema.ToolDefinition) (<-chan schema.StreamChunk, error) {
+	ch := make(chan schema.StreamChunk, len(m.chunks))
+	for _, c := range m.chunks {
+		ch <- c
+	}
+	close(ch)
+	return ch, nil
+}
+
+func TestTracingProvider_GenerateStreamMidStreamError(t *testing.T) {
+	p, sr := newRecordedProviders()
+	messages := []schema.Message{{Role: schema.RoleUser, Content: "hi"}}
+	input := `[{"role":"user","content":"hi"}]`
+
+	tp, err := observability.NewTracingProvider(&midStreamProvider{
+		chunks: []schema.StreamChunk{
+			{Type: schema.StreamChunkTextDelta, Delta: "partial"},
+			{Type: schema.StreamChunkError, Error: "stream broke"},
+		},
+	}, p, "gpt-4o")
+	if err != nil {
+		t.Fatalf("NewTracingProvider: %v", err)
+	}
+
+	ch, err := tp.GenerateStream(context.Background(), messages, nil)
+	if err != nil {
+		t.Fatalf("GenerateStream: %v", err)
+	}
+	var gotTypes []schema.StreamChunkType
+	for c := range ch {
+		gotTypes = append(gotTypes, c.Type)
+	}
+	wantTypes := []schema.StreamChunkType{schema.StreamChunkTextDelta, schema.StreamChunkError}
+	if !reflect.DeepEqual(gotTypes, wantTypes) {
+		t.Fatalf("chunk types = %v, want %v", gotTypes, wantTypes)
+	}
+
+	spans := sr.Ended()
+	wantAttrs := []map[string]any{{
+		"langfuse.observation.input": input,
+		"gen_ai.operation.name":      "chat",
+		"gen_ai.request.model":       "gpt-4o",
+		"error.message":              "stream broke",
+		"error.type":                 "_OTHER",
+	}}
+	if got := spanAttrs(spans, observability.SpanLLMRequest); !reflect.DeepEqual(got, wantAttrs) {
+		t.Errorf("%s attributes mismatch:\n got  %v\n want %v", observability.SpanLLMRequest, got, wantAttrs)
+	}
+	var found bool
+	for _, s := range spans {
+		if s.Name() != observability.SpanLLMRequest {
+			continue
+		}
+		found = true
+		if s.Status().Code != codes.Error {
+			t.Errorf("span status code = %v, want %v", s.Status().Code, codes.Error)
+		}
+		var gotErrEvent bool
+		for _, ev := range s.Events() {
+			if ev.Name == "exception" {
+				gotErrEvent = true
+			}
+		}
+		if !gotErrEvent {
+			t.Errorf("expected exception event on %s span", observability.SpanLLMRequest)
+		}
+	}
+	if !found {
+		t.Fatalf("missing %s span", observability.SpanLLMRequest)
+	}
+}
+
+func TestTracingProvider_GenerateStreamSuccessLeavesErrorTypeUnset(t *testing.T) {
+	p, sr := newRecordedProviders()
+	messages := []schema.Message{{Role: schema.RoleUser, Content: "hi"}}
+
+	tp, err := observability.NewTracingProvider(&midStreamProvider{
+		chunks: []schema.StreamChunk{
+			{Type: schema.StreamChunkTextDelta, Delta: "ok"},
+			{Type: schema.StreamChunkDone, Message: &schema.Message{Role: schema.RoleAssistant, Content: "ok"}},
+		},
+	}, p, "gpt-4o")
+	if err != nil {
+		t.Fatalf("NewTracingProvider: %v", err)
+	}
+
+	ch, err := tp.GenerateStream(context.Background(), messages, nil)
+	if err != nil {
+		t.Fatalf("GenerateStream: %v", err)
+	}
+	for range ch {
+	}
+
+	for _, attrs := range spanAttrs(sr.Ended(), observability.SpanLLMRequest) {
+		if _, ok := attrs["error.type"]; ok {
+			t.Errorf("unexpected error.type on successful stream: %v", attrs)
+		}
 	}
 }

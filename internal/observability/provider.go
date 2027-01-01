@@ -13,10 +13,12 @@ package observability
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
@@ -119,19 +121,25 @@ func (p *TracingProvider) GenerateStream(ctx context.Context, messages []schema.
 
 		var lastUsage *schema.Usage
 		var lastMsg *schema.Message
+		var streamErr error
 		for chunk := range ch {
 			if chunk.Type == schema.StreamChunkDone {
 				lastMsg = chunk.Message
 				if chunk.Usage != nil {
 					lastUsage = chunk.Usage
 				}
+			} else if chunk.Type == schema.StreamChunkError && streamErr == nil {
+				streamErr = errors.New(chunk.Error)
 			}
 			wrapped <- chunk
 		}
-		if lastMsg != nil {
+		if lastMsg != nil && streamErr == nil {
 			span.SetAttributes(attribute.String(AttrLangfuseObsOutput, serializeOutput(lastMsg)))
 		}
-		p.recordMetrics(ctx, span, lastUsage, time.Since(start).Seconds(), nil)
+		if streamErr != nil {
+			span.SetStatus(codes.Error, streamErr.Error())
+		}
+		p.recordMetrics(ctx, span, lastUsage, time.Since(start).Seconds(), streamErr)
 	}()
 	return wrapped, nil
 }
