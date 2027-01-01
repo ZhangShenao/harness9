@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sort"
 
 	"github.com/ZhangShenao/harness9/v2"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 // echoProvider makes these examples runnable without credentials or a network.
@@ -67,4 +70,94 @@ func ExampleAgent_RunStream() {
 		log.Fatal(err)
 	}
 	// Output: Hello, stream!
+}
+
+type denyDeleteHook struct{}
+
+func (denyDeleteHook) BeforeTool(_ context.Context, call harness9.ToolCall) (harness9.ToolDecision, error) {
+	if call.Name == "delete_file" {
+		return harness9.DenyTool("delete_file is blocked by policy"), nil
+	}
+	return harness9.AllowTool(), nil
+}
+
+func (denyDeleteHook) AfterTool(_ context.Context, _ harness9.ToolCall, result harness9.ToolResult) harness9.ToolResult {
+	return result
+}
+
+type hookExampleProvider struct{ turn int }
+
+func (p *hookExampleProvider) Generate(
+	_ context.Context,
+	_ []harness9.Message,
+	_ []harness9.ToolDefinition,
+) (*harness9.Message, *harness9.Usage, error) {
+	p.turn++
+	if p.turn == 1 {
+		return &harness9.Message{
+			Role: harness9.RoleAssistant,
+			ToolCalls: []harness9.ToolCall{{
+				ID:        "delete",
+				Name:      "delete_file",
+				Arguments: json.RawMessage(`{"path":"notes.txt"}`),
+			}},
+		}, nil, nil
+	}
+	return &harness9.Message{Role: harness9.RoleAssistant, Content: "delete denied"}, nil, nil
+}
+
+func ExampleWithHooks() {
+	executed := false
+	deleteTool := harness9.NewFuncTool(
+		"delete_file",
+		"Deletes a file.",
+		nil,
+		func(_ context.Context, _ json.RawMessage) (string, error) {
+			executed = true
+			return "deleted", nil
+		},
+	)
+	agent, err := harness9.New(
+		&hookExampleProvider{},
+		harness9.WithTools(deleteTool),
+		harness9.WithHooks(denyDeleteHook{}),
+		harness9.WithMaxTurns(3),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	result, err := agent.Run(context.Background(), "Delete notes.txt.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("tool executed: %v\nanswer: %s\n", executed, result.Output)
+	// Output:
+	// tool executed: false
+	// answer: delete denied
+}
+
+func ExampleWithTelemetry() {
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	agent, err := harness9.New(
+		echoProvider{},
+		harness9.WithTelemetry(tp),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := agent.Run(context.Background(), "telemetry"); err != nil {
+		log.Fatal(err)
+	}
+	if err := tp.Shutdown(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+	spans := recorder.Ended()
+	names := make([]string, 0, len(spans))
+	for _, span := range spans {
+		names = append(names, span.Name())
+	}
+	sort.Strings(names)
+	fmt.Println(names)
+	// Output: [harness9.interaction harness9.llm_request harness9.turn]
 }
