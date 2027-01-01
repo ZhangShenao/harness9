@@ -1,11 +1,17 @@
+import { useEffect, useRef, useState } from "react";
 import type { AgentState } from "../hooks/useAgentRun";
 import {
   buildTranscriptFilename,
+  copyMarkdownToClipboard,
   downloadMarkdownFile,
   formatTranscriptMarkdown,
   hasExportableTranscript,
 } from "../lib/transcript";
 import type { StreamStatus } from "../types";
+
+type CopyStatus = "idle" | "copied" | "failed";
+
+const COPY_FEEDBACK_MS = 2000;
 
 interface Props {
   state: AgentState;
@@ -30,6 +36,20 @@ const RUN_LABEL: Record<string, string> = {
 
 export function Header({ state, onReset }: Props) {
   const canExport = hasExportableTranscript(state);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleExport = () => {
     if (!canExport) return;
@@ -38,6 +58,31 @@ export function Header({ state, onReset }: Props) {
     const filename = buildTranscriptFilename(state, now);
     downloadMarkdownFile(filename, markdown);
   };
+
+  const handleCopy = async () => {
+    if (!canExport) return;
+    const markdown = formatTranscriptMarkdown(state, {
+      exportedAt: new Date(),
+    });
+    const ok = await copyMarkdownToClipboard(markdown);
+    if (!mountedRef.current) return;
+    setCopyStatus(ok ? "copied" : "failed");
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopyStatus("idle");
+    }, COPY_FEEDBACK_MS);
+  };
+
+  const copyLabel = !canExport
+    ? "Copy Markdown"
+    : copyStatus === "copied"
+      ? "Copied"
+      : copyStatus === "failed"
+        ? "Copy failed"
+        : "Copy Markdown";
 
   const seqText =
     state.firstSeq > 0
@@ -115,6 +160,19 @@ export function Header({ state, onReset }: Props) {
           }
         >
           Export Markdown
+        </button>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={() => void handleCopy()}
+          disabled={!canExport}
+          title={
+            canExport
+              ? "Copy session transcript as Markdown"
+              : "No transcript data to copy yet"
+          }
+        >
+          {copyLabel}
         </button>
         <button
           type="button"

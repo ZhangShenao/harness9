@@ -30,14 +30,15 @@ function createState(overrides: Partial<AgentState> = {}): AgentState {
 }
 
 describe("Header", () => {
-  it("renders Export Markdown disabled when no transcript data exists", () => {
+  it("renders Export Markdown and Copy Markdown disabled when no transcript data exists", () => {
     const html = renderToStaticMarkup(
       <Header state={createState()} onReset={() => {}} />,
     );
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Export Markdown<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Copy Markdown<\/button>/);
   });
 
-  it("enables Export Markdown when session messages exist", () => {
+  it("enables Export Markdown and Copy Markdown when session messages exist", () => {
     const html = renderToStaticMarkup(
       <Header
         state={createState({
@@ -49,8 +50,37 @@ describe("Header", () => {
       />,
     );
     expect(html).toContain(">Export Markdown</button>");
+    expect(html).toContain(">Copy Markdown</button>");
     expect(html).not.toMatch(
       /<button[^>]*disabled=""[^>]*>Export Markdown<\/button>/,
     );
+    expect(html).not.toMatch(
+      /<button[^>]*disabled=""[^>]*>Copy Markdown<\/button>/,
+    );
+    expect(html).toMatch(
+      />Export Markdown<\/button><button[^>]*>Copy Markdown<\/button>/,
+    );
+  });
+
+  it("keeps Copy Markdown disabled when only backend info is loaded", () => {
+    const html = renderToStaticMarkup(
+      <Header
+        state={createState({
+          info: {
+            name: "harness9",
+            version: "0.1.0",
+            model: "claude-sonnet",
+            work_dir: "/workspace",
+            provider: "anthropic",
+            event_types: [],
+            endpoints: [],
+            heartbeat_seconds: 15,
+          },
+        })}
+        onReset={() => {}}
+      />,
+    );
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Export Markdown<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Copy Markdown<\/button>/);
   });
 });

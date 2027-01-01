@@ -373,3 +373,24 @@ export function downloadMarkdownFile(filename: string, content: string): void {
     }
   }
 }
+
+/**
+ * Copies Markdown text to the system clipboard via the Clipboard API.
+ * Returns `true` on success and `false` when the API is unavailable or the
+ * write rejects. Never throws.
+ */
+export async function copyMarkdownToClipboard(
+  content: string,
+): Promise<boolean> {
+  const clipboard = globalThis.navigator?.clipboard;
+  const writeText = clipboard?.writeText;
+  if (typeof writeText !== "function") {
+    return false;
+  }
+  try {
+    await writeText.call(clipboard, content);
+    return true;
+  } catch {
+    return false;
+  }
+}

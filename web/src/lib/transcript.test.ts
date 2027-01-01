@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentState } from "../hooks/useAgentRun";
 import {
   buildTranscriptFilename,
+  copyMarkdownToClipboard,
   downloadMarkdownFile,
   formatFencedBlock,
   formatInlineCode,
@@ -404,6 +405,99 @@ describe("downloadMarkdownFile", () => {
     );
     expect(remove).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:fail-url");
+  });
+});
+
+describe("copyMarkdownToClipboard", () => {
+  const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "navigator",
+  );
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalNavigatorDescriptor) {
+      Object.defineProperty(globalThis, "navigator", originalNavigatorDescriptor);
+    } else {
+      Reflect.deleteProperty(globalThis, "navigator");
+    }
+  });
+
+  it("calls navigator.clipboard.writeText with the formatted transcript and preserves receiver binding", async () => {
+    let receivedThis: unknown;
+    const writeText = vi.fn(function (this: unknown, _text: string) {
+      receivedThis = this;
+      return Promise.resolve();
+    });
+    const fakeClipboard = { writeText };
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: fakeClipboard },
+      configurable: true,
+    });
+
+    const markdown = formatTranscriptMarkdown(
+      createBaseState({
+        runID: "run_copy",
+        messages: [{ id: "u1", role: "user", content: "Copy me" }],
+      }),
+      { exportedAt: new Date("2026-04-01T12:00:00.000Z") },
+    );
+
+    const ok = await copyMarkdownToClipboard(markdown);
+
+    expect(ok).toBe(true);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(markdown);
+    expect(receivedThis).toBe(fakeClipboard);
+  });
+
+  it("returns false without throwing when writeText rejects", async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error("permission denied")));
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: { writeText } },
+      configurable: true,
+    });
+
+    await expect(copyMarkdownToClipboard("# Title\n")).resolves.toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns false without throwing when writeText throws synchronously", async () => {
+    const writeText = vi.fn(() => {
+      throw new Error("sync failure");
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: { writeText } },
+      configurable: true,
+    });
+
+    await expect(copyMarkdownToClipboard("# Title\n")).resolves.toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns false without throwing when navigator.clipboard is unavailable", async () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: {},
+      configurable: true,
+    });
+
+    await expect(copyMarkdownToClipboard("# Title\n")).resolves.toBe(false);
+
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: {} },
+      configurable: true,
+    });
+
+    await expect(copyMarkdownToClipboard("# Title\n")).resolves.toBe(false);
+  });
+
+  it("returns false without throwing when navigator is undefined", async () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: undefined,
+      configurable: true,
+    });
+
+    await expect(copyMarkdownToClipboard("# Title\n")).resolves.toBe(false);
   });
 });
 
