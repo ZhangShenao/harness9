@@ -50,6 +50,8 @@ func DefaultModelFromEnv() string {
 			return DefaultTrustedRouterModel
 		case "martllm":
 			return DefaultMartLLMModel
+		case "atlascloud":
+			return DefaultAtlasCloudModel
 		case "aiapi-network":
 			return DefaultAIAPINetworkModel
 		case "ollama":

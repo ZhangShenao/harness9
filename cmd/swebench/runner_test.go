@@ -97,7 +97,7 @@ func TestPlanWriteToolRegisteredForMetrics(t *testing.T) {
 }
 
 func TestKunavoBenchmarkSetup(t *testing.T) {
-	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "ATLASCLOUD_API_KEY", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("KUNAVO_API_KEY", "fixture")
@@ -112,7 +112,7 @@ func TestKunavoBenchmarkSetup(t *testing.T) {
 }
 
 func TestAIAPINetworkBenchmarkSetup(t *testing.T) {
-	for _, key := range []string{"LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+	for _, key := range []string{"LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "ATLASCLOUD_API_KEY", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("AI_API_KEY", "fixture")
@@ -123,5 +123,20 @@ func TestAIAPINetworkBenchmarkSetup(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("LLM_PROVIDER=%q: expected an error mentioning %s, got %v", provider, want, err)
 		}
+	}
+}
+
+func TestAtlasCloudBenchmarkSetup(t *testing.T) {
+	for _, key := range []string{"LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("ATLASCLOUD_API_KEY", "fixture")
+	if got := resolveModelName(""); got != "deepseek-ai/deepseek-v4.1-flash" {
+		t.Fatalf("model = %q, want deepseek-ai/deepseek-v4.1-flash", got)
+	}
+	// 数据集留空，应在密钥检查之后、访问 Docker 之前终止。
+	err := preflight(Config{Parallel: 1, SampleN: 1})
+	if err == nil || !strings.Contains(err.Error(), "dataset") {
+		t.Fatalf("expected dataset check, got %v", err)
 	}
 }

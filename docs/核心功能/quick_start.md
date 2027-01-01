@@ -202,6 +202,19 @@ export LLM_MODEL="deepseek/deepseek-v4-flash"
 
 仅配置 `MARTLLM_API_KEY` 时自动走 MartLLM；如果还有其他密钥，请显式设置 `LLM_PROVIDER=martllm`。请求会携带标明应用名称的 `X-Title: harness9` 请求头。
 
+### 使用 Atlas Cloud
+
+[Atlas Cloud](https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=harness9) 是 OpenAI 兼容的模型网关：一个 Key 即可调用多家厂商的对话模型。在[控制台](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=harness9)创建 Key：
+
+```bash
+export ATLASCLOUD_API_KEY="your-atlascloud-key"
+export LLM_MODEL="deepseek-ai/deepseek-v4.1-flash"
+```
+
+`LLM_MODEL` 可填写[模型列表](https://api.atlascloud.ai/v1/models)（需要 Key；`tools` 参数为 `true` 的模型支持工具调用）中的任意对话模型 ID，例如 `zai-org/glm-5.3`、`deepseek-ai/deepseek-v4-pro` 或 `moonshotai/kimi-k2.5`。使用 Atlas Cloud 且未设置 `LLM_MODEL` 时默认 `deepseek-ai/deepseek-v4.1-flash`；接口地址默认 `https://api.atlascloud.ai/v1`，需要代理地址时可用 `ATLASCLOUD_BASE_URL` 覆盖。
+
+仅配置 `ATLASCLOUD_API_KEY` 时自动走 Atlas Cloud；如果还有其他密钥，请显式设置 `LLM_PROVIDER=atlascloud`。
+
 ### 使用 AI API（aiapi.network）
 
 [AI API（aiapi.network）](https://docs.aiapi.network)是托管的 OpenAI 兼容 API，提供多家厂商的模型。在[密钥页面](https://aiapi.network/keys)创建 Key：

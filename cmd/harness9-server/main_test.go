@@ -58,11 +58,21 @@ func TestAllowedHostsForListen(t *testing.T) {
 }
 
 func TestProviderLabelKunavo(t *testing.T) {
-	for _, key := range []string{"LLM_PROVIDER", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+	for _, key := range []string{"LLM_PROVIDER", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "ATLASCLOUD_API_KEY", "GEMINI_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("KUNAVO_API_KEY", "fixture")
 	if got := providerLabel(); got != "kunavo" {
 		t.Fatalf("provider = %q, want kunavo", got)
+	}
+}
+
+func TestProviderLabelAtlasCloud(t *testing.T) {
+	for _, key := range []string{"LLM_PROVIDER", "OPENAI_API_KEY", "ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("ATLASCLOUD_API_KEY", "fixture")
+	if got := providerLabel(); got != "atlascloud" {
+		t.Fatalf("provider = %q, want atlascloud", got)
 	}
 }

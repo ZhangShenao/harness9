@@ -39,7 +39,7 @@ func providerFromEnv() (string, error) {
 		return "openai", nil
 	}
 	var keys []string
-	for _, key := range []string{"ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "GEMINI_API_KEY"} {
+	for _, key := range []string{"ORCAROUTER_API_KEY", "NODECODE_API_KEY", "ATLARA_API_KEY", "KUNAVO_API_KEY", "TRUSTEDROUTER_API_KEY", "MARTLLM_API_KEY", "ATLASCLOUD_API_KEY", "GEMINI_API_KEY"} {
 		if os.Getenv(key) != "" {
 			keys = append(keys, key)
 		}
@@ -73,6 +73,8 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 		return NewTrustedRouterProvider(model, opts...)
 	case "martllm":
 		return NewMartLLMProvider(model, opts...)
+	case "atlascloud":
+		return NewAtlasCloudProvider(model, opts...)
 	case "aiapi-network":
 		return NewAIAPINetworkProvider(model, opts...)
 	case "ollama":
@@ -85,6 +87,6 @@ func NewFromEnv(model string, opts ...OpenAIOption) (LLMProvider, error) {
 	case "openai":
 		return NewOpenAIProvider(model, opts...)
 	default:
-		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、trustedrouter、martllm、aiapi-network、ollama、bedrock 或 gemini", name)
+		return nil, fmt.Errorf("未知 LLM_PROVIDER %q：仅支持 openai、orcarouter、nodecode、atlara、kunavo、trustedrouter、martllm、atlascloud、aiapi-network、ollama、bedrock 或 gemini", name)
 	}
 }
