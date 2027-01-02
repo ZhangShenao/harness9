@@ -18,7 +18,7 @@ export function QuitConfirmModal() {
           <span className="approval-icon">🚪</span>
           <div>
             <div className="approval-title">退出 harness9？</div>
-            <div className="dim small">Agent 任务尚未结束，退出将中断当前任务（未完成的轨迹不会持久化）。</div>
+            <div className="dim small">退出将停止任务、评测和本地控制台。未完成的记录可能丢失。</div>
           </div>
         </div>
         <div className="approval-actions">

@@ -7,18 +7,6 @@ summary: "harness9 的上下文工程：DefaultPromptBuilder 多段组装、双�
 
 # Context Engineering — 一个 Agent 如何在有限的 Token 窗口里保持清醒
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
-
 ## TL;DR
 
 - **Context Engineering = 四层管道**：System Prompt 组装 → 上下文压缩 → 大输出外置 → 长期记忆有界注入，每层独立可拆卸

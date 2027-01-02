@@ -22,6 +22,30 @@ import (
 // 只有在进程环境中完全未定义的变量才会被设置；已存在的变量（包括值为空字符串的变量）不会被覆盖。
 // 如果文件不存在，返回 nil（非错误），使程序可以在没有 .env 文件时仍正常运行。
 func Load(filePath string) error {
+	_, err := LoadScoped(filePath)
+	return err
+}
+
+// LoadScoped tracks only the keys added by this file. The desktop serializes
+// workspace changes and releases the previous scope before loading the next.
+func LoadScoped(filePath string) (func(), error) {
+	added := map[string]string{}
+	release := func() {
+		for k, v := range added {
+			if current, ok := os.LookupEnv(k); ok && current == v {
+				_ = os.Unsetenv(k)
+			}
+			delete(added, k)
+		}
+	}
+	if err := load(filePath, added); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
+}
+
+func load(filePath string, added map[string]string) error {
 	f, err := os.Open(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -50,6 +74,7 @@ func Load(filePath string) error {
 			if err := os.Setenv(key, value); err != nil {
 				return fmt.Errorf("set env %s at line %d: %w", key, lineNum, err)
 			}
+			added[key] = value
 		}
 	}
 

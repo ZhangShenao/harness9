@@ -2,6 +2,8 @@
 
 先确认各入口在哪里运行 bash，再为 macOS 桌面端选择 Docker、Seatbelt 或本地执行。
 
+内嵌 SSE 控制台使用独立的服务端进程。工作台的沙箱和只读工具限制仅适用于工作台会话。
+
 | 入口 | 内置 bash |
 |---|---|
 | 公开 Go SDK（`WithDefaultTools`） | 本地进程。SDK 没有沙箱选项。 |

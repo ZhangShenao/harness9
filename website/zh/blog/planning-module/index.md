@@ -7,17 +7,6 @@ summary: "harness9 的 Planning 模块如何用工具层硬约束替代 prompt �
 
 # Planning 模块：工具层权限门禁、TodoStore 状态机与执行自动化
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 harness9 的 Planning 模块把"LLM 能做什么"的控制权从 prompt 下沉到工具 schema，把"LLM 有没有真正在干活"的校验从运行时观察变成前置拒绝，把"执行卡住了"的判断从人工干预变成停滞计数器。三件事各找最合适的层来做，没有上移也没有下移。

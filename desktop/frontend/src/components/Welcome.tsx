@@ -1,68 +1,71 @@
-// Welcome.tsx — 工作目录选择页（首次启动 / 切换项目）。
 import { useState } from "react";
 import { useStore } from "../store";
+import orbit from "../../../../docs/assets/harness9-orbit.webp";
 
-export function Welcome() {
-  const recentDirs = useStore((s) => s.recentDirs);
-  const initialize = useStore((s) => s.initialize);
+interface Props {
+  checks: () => void;
+  guide: () => void;
+  demo: () => void;
+  consoleActive: boolean;
+}
+
+export function Welcome({ checks, guide, demo, consoleActive }: Props) {
+  const recent = useStore((s) => s.recentDirs);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const pick = async () => {
+  async function open(dir?: string) {
     setBusy(true);
     setError("");
     try {
-      const dir = await window.go.main.App.PickWorkDir();
-      if (dir) await initialize(dir);
+      const path = dir ?? await window.go.main.App.PickWorkDir();
+      if (path) await useStore.getState().initialize(path);
     } catch (e) {
       setError(String(e));
     } finally {
       setBusy(false);
     }
-  };
-
-  const use = async (dir: string) => {
-    setBusy(true);
-    setError("");
-    try {
-      await initialize(dir);
-    } catch (e) {
-      setError(String(e));
-      setBusy(false);
-    }
-  };
+  }
 
   return (
-    <div className="center-screen">
-      <div className="welcome-card">
-        <h1 className="welcome-title">
-          <span className="logo-dot big" /> harness9 <span className="dim">Desktop</span>
-        </h1>
-        <p className="dim">选择一个工作目录开始——Agent 将以它为沙箱根目录读写文件、执行命令。</p>
-
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy} onClick={pick}>
-          {busy ? "初始化中…" : "选择工作目录…"}
-        </button>
-
-        {recentDirs.length > 0 && (
-          <>
-            <div className="dim small recent-label">最近使用</div>
-            <div className="recent-list">
-              {recentDirs.map((d) => (
-                <button key={d} className="recent-item" disabled={busy} onClick={() => use(d)}>
-                  📁 {d}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-
-        {error && <div className="error-text">{error}</div>}
-        <div className="dim small tip">
-          提示：目录中的 .env 提供 API Key（OPENAI_API_KEY / ORCAROUTER_API_KEY 等），
-          AGENTS.md 与 skills/ 会被自动加载。
+    <main className="center-screen landing">
+      <section className="start-grid">
+        <div className="start-intro">
+          <img src={orbit} alt="harness9" />
+          <h1>打开工作区</h1>
+          <p className="dim">在本地项目里发起任务，审批工具调用，逐项检查文件变更。</p>
+          <button className="btn btn-primary btn-lg" disabled={busy || consoleActive} onClick={() => open()}>
+            {busy ? "正在准备工作区…" : "选择项目文件夹…"}
+          </button>
+          <div className="start-links">
+            <button className="btn btn-ghost" disabled={busy} onClick={demo}>{consoleActive ? "返回 SSE 控制台" : "免密钥体验 SSE"}</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => useStore.getState().setSettingsOpen(true)}>设置</button>
+            <button className="btn btn-ghost" onClick={guide}>离线指南</button>
+          </div>
         </div>
-      </div>
-    </div>
+        <div className="start-recent">
+          <div className="start-links">
+            <h2>{recent.length ? "最近打开" : "第一次使用"}</h2>
+            <div className="spacer" />
+            <button className="btn" disabled={busy} onClick={checks}>开发与评测</button>
+          </div>
+          {recent.length > 0 && <div className="recent-list">
+            {recent.map((path) => <button className="recent-item" key={path} title={path}
+              disabled={busy || consoleActive} onClick={() => open(path)}>
+              <strong>{path.split("/").pop() || "/"}</strong>
+              <span className="dim">{path}</span>
+            </button>)}
+          </div>}
+          {recent.length > 0 && <p className="dim small workspace-tip">仅打开信任的项目。工作台会加载目录中的 .env、项目指令和 MCP 服务。切换项目后请确认执行环境。</p>}
+          {!recent.length && <ol>
+            <li>在项目的 <code>.env</code> 或启动环境里配置模型和 API Key。</li>
+            <li>仅打开信任的目录。工作台会读取项目指令、技能和 MCP 配置。</li>
+            <li>发送前检查沙箱和权限状态。默认使用 Docker，启动失败时可能降级为本机执行。</li>
+          </ol>}
+          {consoleActive && <p className="dim">请先停止 SSE 服务，再打开工作区。</p>}
+          {error && <div role="alert" className="error-text">{error}</div>}
+        </div>
+      </section>
+    </main>
   );
 }

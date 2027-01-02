@@ -142,3 +142,28 @@ func TestLoad_DoesNotOverrideEmptyString(t *testing.T) {
 		t.Errorf("expected empty string (system value), got %q", got)
 	}
 }
+
+func TestScopedWorkspaceRelease(t *testing.T) {
+	t.Setenv("H9_INHERITED", "keep")
+	t.Setenv("H9_PROJECT", "")
+	if err := os.Unsetenv("H9_PROJECT"); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), ".env")
+	for _, value := range []string{"one", "two"} {
+		if err := os.WriteFile(file, []byte("H9_INHERITED=override\nH9_PROJECT="+value), 0600); err != nil {
+			t.Fatal(err)
+		}
+		release, err := LoadScoped(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if os.Getenv("H9_PROJECT") != value {
+			t.Fatal("stale workspace")
+		}
+		release()
+		if _, ok := os.LookupEnv("H9_PROJECT"); ok || os.Getenv("H9_INHERITED") != "keep" {
+			t.Fatal("incorrect restore")
+		}
+	}
+}

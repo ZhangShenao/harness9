@@ -8,17 +8,6 @@ cover: /blog/benchmark-driven-iteration/images/cover.png
 
 # Benchmark 不只测分数 — harness9 如何用轨迹驱动迭代
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - SWE-bench 测的是“根据 Issue 产出补丁能否通过隐藏测试”，不是 Agent 是否写出了看似合理的解释。

@@ -2,6 +2,8 @@
 
 Run a local example without credentials, then choose the SDK, HTTP server or desktop app.
 
+On a Mac, start with the [desktop workspace](desktop-app.md) and try the no-key SSE demo before choosing a project.
+
 ## 1. Run without an API key
 
 Use Go 1.25.3 or later. The first build downloads Go modules. The example itself uses an in-process provider.
@@ -100,7 +102,10 @@ cd desktop
 version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
 wails build
-open build/bin/harness9.app
+cd ..
+(cd web && npm ci)
+./scripts/package-sse-console.sh
+open desktop/build/bin/harness9.app
 ```
 
 ## 2. Connect a model

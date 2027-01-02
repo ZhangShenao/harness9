@@ -48,6 +48,7 @@ func main() {
 	}
 
 	cfg := Config{}
+	skipReap := flag.Bool("skip-reap", false, "保留其他工作区的运行中容器")
 	mode := flag.String("mode", "run", "运行模式：run（执行评测）或 export（导出官方提交物）")
 	fromDir := flag.String("from", "", "export 模式：runner run 目录（含 predictions.jsonl 与 logs/）")
 	submissionOut := flag.String("out", "", "export 模式：导出目录（官方 artifacts 仓库结构）")
@@ -89,7 +90,7 @@ func main() {
 	// 清理上次崩溃遗留的孤儿容器（包括 Running 状态）
 	// 孤儿容器持有已删除 tmpDir 的 bind mount，在 macOS Docker Desktop 上
 	// 会导致 VirtioFS 混乱，使新容器启动超时。
-	{
+	if !*skipReap {
 		reapCtx, reapCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		mgr := sandbox.NewManager(sandbox.DefaultConfig())
 		if err := mgr.ReapOrphans(reapCtx); err != nil {

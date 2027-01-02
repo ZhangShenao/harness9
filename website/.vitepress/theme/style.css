@@ -23,7 +23,8 @@
 
 .VPHome .VPHero {
   margin-top: 0;
-  padding-block: 48px;
+  padding-block: 68px;
+  background: radial-gradient(ellipse at 78% 50%, var(--vp-c-brand-soft), transparent 63%);
 }
 
 .VPHome .VPHero .container {
@@ -53,14 +54,16 @@
 .VPHome .VPHero .image {
   margin: 0;
   width: 100%;
-  max-width: 540px;
+  max-width: 640px;
 }
 
-/* The heading already includes the wordmark. Frame the orbit on the right. */
+/* Keep the entire workspace visible, including the toolbar and composer. */
 .VPHome .VPHero .image-container {
   width: 100%;
   height: auto;
-  aspect-ratio: 1.5;
+  aspect-ratio: 1120 / 708;
+  padding-bottom: 26px;
+  box-sizing: content-box;
   transform: none;
 }
 
@@ -68,12 +71,10 @@
   position: static;
   transform: none;
   width: 100%;
-  height: 100%;
+  height: auto;
   max-width: none;
   max-height: none;
-  object-fit: cover;
-  object-position: right;
-  border-radius: 20px;
+  object-fit: contain;
 }
 
 .VPHome .VPFeature .title {
@@ -99,7 +100,8 @@
 
 @media (min-width: 960px) {
   .VPHome .VPHero .main {
-    width: 50%;
+    width: 42%;
+    flex: none;
   }
 }
 
@@ -108,10 +110,48 @@
     padding-block: 24px 36px;
   }
   .VPHome .VPHero .image {
-    max-width: 360px;
+    max-width: 600px;
+    order: 2;
   }
+  .VPHome .VPHero .main { order: 1; }
   .VPHome .VPHero .tagline {
     margin-inline: auto;
     font-size: 16px;
   }
+}
+
+.VPHome .VPHero .text { font-size: clamp(36px, 4.1vw, 56px); }
+.VPHome .VPFeature { border-top: 2px solid var(--vp-c-divider); transition: border-color .15s; }
+.VPHome .VPFeature:hover { border-color: var(--vp-c-brand-1); }
+.VPHome .vp-doc { max-width: 900px; margin: 0 auto; }
+.VPHome .vp-doc h2 { font-size: 28px; line-height: 1.3; }
+.VPHome .vp-doc p { margin-block: 24px; }
+.doc-trail, .doc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+  margin-bottom: 16px;
+}
+.doc-trail a:first-child { font: 600 14px var(--vp-font-family-mono); }
+.doc-links { margin-top: 32px; gap: 8px 20px; }
+.doc-links a, .doc-trail a:hover, .missing a { color: var(--vp-c-brand-1); }
+.doc-links a:hover, .doc-trail a:hover { text-decoration: underline; }
+.vp-doc h1 { letter-spacing: -.035em; }
+.vp-doc :is(td, th) { min-width: 7em; vertical-align: top; }
+.vp-doc :is(h2, h3) { line-height: 1.45; }
+.vp-doc :not(pre) > code { overflow-wrap: anywhere; }
+.missing { text-align: center; padding: 18vh 24px; }
+.missing strong { font-size: 54px; }
+.missing h1 { font-size: 22px; margin-block: 28px; }
+@media (max-width: 639px) {
+  .VPHome .VPHero .text { font-size: 33px; }
+  .vp-doc h1 { font-size: 26px; line-height: 1.4; }
+  .vp-doc h2, .VPHome .vp-doc h2 { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .VPHome * { transition: none !important; }
 }

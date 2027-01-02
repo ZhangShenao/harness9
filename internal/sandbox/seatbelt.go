@@ -80,10 +80,16 @@ func (e *SeatbeltEnvironment) Close(_ context.Context) error { return nil }
 // loopback semantics. Output is captured via a temporary file rather than a
 // pipe so backgrounded child processes cannot block Wait after bash exits.
 func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	out, _, err := e.RunBashWithStatus(ctx, cmd, workDir)
+	return out, err
+}
+
+// RunBashWithStatus also reports a failed command without parsing its output.
+func (e *SeatbeltEnvironment) RunBashWithStatus(ctx context.Context, cmd, workDir string) (string, bool, error) {
 	profile := e.buildProfile()
 	tmp, err := os.CreateTemp("", "harness9-seatbelt-*.log")
 	if err != nil {
-		return "", fmt.Errorf("创建临时输出文件失败：%w", err)
+		return "", false, fmt.Errorf("创建临时输出文件失败：%w", err)
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
@@ -97,12 +103,12 @@ func (e *SeatbeltEnvironment) RunBash(ctx context.Context, cmd, workDir string) 
 
 	out, readErr := os.ReadFile(tmp.Name())
 	if readErr != nil {
-		return "", fmt.Errorf("读取命令输出失败：%w", readErr)
+		return "", false, fmt.Errorf("读取命令输出失败：%w", readErr)
 	}
 	if runErr != nil {
-		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, out), nil
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, out), true, nil
 	}
-	return string(out), nil
+	return string(out), false, nil
 }
 
 // ReadFile reads a file from the host filesystem (path validation is enforced

@@ -122,7 +122,7 @@ func (ss *sharedStack) sandboxStatus() []sandbox.SandboxInfo {
 		return []sandbox.SandboxInfo{{ID: "seatbelt", State: sandbox.StateRunning}}
 	case "bwrap":
 		return []sandbox.SandboxInfo{{ID: "bwrap", State: sandbox.StateRunning}}
-	case "bwrap-degraded":
+	case "docker-degraded", "bwrap-degraded":
 		return []sandbox.SandboxInfo{{State: sandbox.StateFailed}}
 	default: // off
 		return nil
@@ -135,6 +135,12 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 	workDir := cfg.WorkDir
 	homeDir := cfg.HomeDir
 	ss := &sharedStack{}
+	ready := false
+	defer func() {
+		if !ready {
+			ss.close(ctx)
+		}
+	}()
 
 	// ---- Observability（OTEL）----
 	if cfg.DisableObservability {
@@ -260,7 +266,6 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 	// ---- Long-Term Memory ----
 	ltmStore, err := ltm.NewStore(mgr.DB())
 	if err != nil {
-		ss.close(ctx)
 		return nil, fmt.Errorf("初始化长期记忆 Store：%w", err)
 	}
 	ss.ltmStore = ltmStore
@@ -305,6 +310,7 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 		ss.obsHook = oh
 	}
 
+	ready = true
 	return ss, nil
 }
 
@@ -317,7 +323,7 @@ func (s *Service) buildSharedStack(ctx context.Context) (*sharedStack, error) {
 // Manager.InjectTools 会跳过，因此注入天然幂等；once 保证不重复刷 skip 日志。
 // 之后新建的栈在 buildSessionStack 里注入（届时必然已就绪）。
 func (ss *sharedStack) injectMCPToolsOnce(stack *SessionStack) {
-	if ss.mcpMgr == nil || ss.mcpReadyCh == nil {
+	if stack.mode == engine.PermissionModeReadOnly || ss.mcpMgr == nil || ss.mcpReadyCh == nil {
 		return
 	}
 	select {
@@ -361,6 +367,7 @@ func defaultProviderFactory(model string) (provider.LLMProvider, int, error) {
 // 切换/打开会话时整体重建，保证 offload / plan writer / compaction offloader /
 // 压缩记录的 session 归属永远正确。
 type SessionStack struct {
+	mode    engine.PermissionMode
 	session memory.Session
 	info    SessionInfoDTO
 
@@ -381,6 +388,11 @@ type SessionStack struct {
 func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) {
 	ss := s.shared
 	cfg := s.cfg
+	mode, err := permissionModeFromString(s.GetSettings().PermissionMode)
+	if err != nil {
+		return nil, err
+	}
+	readOnly := mode == engine.PermissionModeReadOnly
 	workDir := cfg.WorkDir
 	homeDir := cfg.HomeDir
 	sessionID := sess.SessionID()
@@ -408,13 +420,16 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		tools.NewGitDiffTool(workDir, tools.GitDiffWithEnvironment(ss.sandboxEnv)),
 		tools.NewListTreeTool(workDir, tools.ListTreeWithEnvironment(ss.sandboxEnv)),
 	} {
+		if readOnly && !canRead(tool.Name()) {
+			continue
+		}
 		if err := registry.Register(tool); err != nil {
 			return nil, fmt.Errorf("注册工具 %s：%w", tool.Name(), err)
 		}
 	}
 
 	// MCP 工具注入：把已连接的 MCP server 工具注册进本会话的 registry（fail-soft）。
-	if ss.mcpMgr != nil {
+	if !readOnly && ss.mcpMgr != nil {
 		if injected := ss.mcpMgr.InjectTools(registry); injected > 0 {
 			log.Print(logfmt.FormatMsg("appservice", fmt.Sprintf("MCP: 注入 %d 个工具", injected)))
 		}
@@ -486,12 +501,16 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		BaseCtx: s.ctx,
 	})
 	taskTool := subagent.NewTaskTool(subAgentReg, runner, tracker)
-	if err := registry.Register(taskTool); err != nil {
-		log.Print(logfmt.FormatMsg("appservice", fmt.Sprintf("注册 task 工具失败: %v", err)))
+	if !readOnly {
+		if err := registry.Register(taskTool); err != nil {
+			log.Print(logfmt.FormatMsg("appservice", fmt.Sprintf("注册 task 工具失败: %v", err)))
+		}
 	}
-
 	// Hook 顺序与 main.go 一致：Permission → Danger → Offload → Observability。
 	mainHooks := []hooks.ToolHook{ss.permHook, ss.dangerHook, offloadHook}
+	if readOnly {
+		mainHooks[0] = readOnlyHook{ToolHook: ss.permHook}
+	}
 	if ss.obsHook != nil {
 		mainHooks = append(mainHooks, ss.obsHook)
 	}
@@ -507,8 +526,8 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 	)
 
 	var engOpts []engine.Option
-	if s.cfg.PermissionMode != engine.PermissionModeDefault {
-		engOpts = append(engOpts, engine.WithPermissionMode(s.cfg.PermissionMode))
+	if mode != engine.PermissionModeDefault {
+		engOpts = append(engOpts, engine.WithPermissionMode(mode))
 	}
 	engOpts = append(engOpts,
 		engine.WithPromptBuilder(ss.promptBuilder),
@@ -516,8 +535,10 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 		engine.WithCompactor(compactor),
 		engine.WithContextWindow(ss.modelWindow),
 		engine.WithPlanStore(planStore),
-		engine.WithMemoryNudge(10, "如果本轮对话中出现了值得跨会话长期保留的信息（用户偏好、稳定的项目知识、关键决策、可复用技能），请调用 memory_write 工具记录；否则忽略此提示。"),
 	)
+	if !readOnly {
+		engOpts = append(engOpts, engine.WithMemoryNudge(10, "如果本轮对话中出现了值得跨会话长期保留的信息（用户偏好、稳定的项目知识、关键决策、可复用技能），请调用 memory_write 工具记录；否则忽略此提示。"))
+	}
 	if eo, eoErr := observability.NewOTELEngineObserver(ss.otel); eoErr == nil {
 		engOpts = append(engOpts, engine.WithEngineObserver(eo))
 	}
@@ -542,6 +563,7 @@ func (s *Service) buildSessionStack(sess memory.Session) (*SessionStack, error) 
 
 	return &SessionStack{
 		session:   sess,
+		mode:      mode,
 		info:      SessionInfoDTO{ID: sessionID, Title: title},
 		planStore: planStore,
 		offload:   offloadHook,

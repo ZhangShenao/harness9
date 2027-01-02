@@ -7,17 +7,6 @@ summary: "harness9 的 AgentLoop 用不到 500 行 Go 代码实现了生产可�
 
 # Agent Loop — 500 行 Go 代码驱动的生产级 ReAct 主循环
 
-## 关于 harness9
-
-harness9 是一款轻量、完备、生产可用的 Go 语言 Agent Harness 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 harness9 的 AgentLoop 核心在 `internal/engine/` 目录下，不到 500 行 Go 代码。它用一个显式 `for` 循环实现标准推理行动循环（ReAct Loop），用 goroutine 并发执行工具，用 `emitter` 抽象解耦阻塞模式和流式模式，用三重条件保障循环终止。没有图引擎，没有第三方 Loop 框架，循环控制权完全在框架手里。

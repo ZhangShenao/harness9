@@ -9,17 +9,6 @@ summary: "harness9 的 Sandbox 模块用一个 Environment 接口把 LocalEnviro
 
 > 当前入口说明：公开 Go SDK 与 `harness9-server` 的内置工具（包括 bash）在本地执行。只有 macOS 桌面端（`internal/appservice` → `internal/engine`）在沙箱设置未指定时把 bash 送进 Docker，`SANDBOX_ENABLED=false` 时在本地执行，选中 Seatbelt 时走 `sandbox-exec`。本文描述的是 Sandbox 模块本身。
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - 抽象 `Environment` 接口：`LocalEnvironment`（在本机进程里跑）和 `DockerEnvironment`（在容器里跑）实现同一套方法，工具代码完全不知道、也不需要知道自己在跟谁打交道

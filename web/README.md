@@ -1,5 +1,7 @@
 # harness9 Web (SSE Console)
 
+On macOS, use the [desktop console](../docs/core-features-en/desktop-app.md) and select the no-key demo on the welcome screen. Suggestions fill the composer for review. With a real provider, Bash runs on the host.
+
 English | [简体中文](README.zh-CN.md)
 
 A standard frontend/backend Agent client: React 18 + TypeScript + Vite.

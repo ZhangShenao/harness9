@@ -7,17 +7,6 @@ summary: "harness9 的 SubAgent 系统把每一次委派都还原成一个隔离
 
 # SubAgent：harness9 如何让主代理把任务外包出去
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - SubAgent 不是新组件，而是运行在隔离 Session 上的普通 `engine.AgentEngine` 实例，复用 `RunStream` 流水线，不改 `runLoop` 一行代码

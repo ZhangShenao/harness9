@@ -97,7 +97,9 @@ type ModelInfoDTO struct {
 
 // Service 是面向桌面客户端的应用服务，持有跨会话共享栈与当前活跃会话栈。
 type Service struct {
-	cfg Config
+	cfg         Config // Immutable after construction. Settings affect future sessions separately.
+	preferences Settings
+	transition  sync.Mutex // Serialize session replacement and run admission.
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -163,6 +165,7 @@ func NewService(parent context.Context, cfg Config) (*Service, error) {
 		}
 		cfg.HomeDir = home
 	}
+	configuredModel := cfg.Model
 	if cfg.Model == "" {
 		cfg.Model = os.Getenv("LLM_MODEL")
 		if cfg.Model == "" {
@@ -173,6 +176,7 @@ func NewService(parent context.Context, cfg Config) (*Service, error) {
 	ctx, cancel := context.WithCancel(parent)
 	s := &Service{
 		cfg:              cfg,
+		preferences:      Settings{Model: configuredModel, PermissionMode: permissionModeToString(cfg.PermissionMode), SandboxBackend: cfg.SandboxBackend},
 		ctx:              ctx,
 		cancel:           cancel,
 		pendingApprovals: make(map[string]*engine.ApprovalRequest),
@@ -222,6 +226,8 @@ func (s *Service) ListSessions() ([]SessionInfoDTO, error) {
 
 // NewSession 创建并激活一个新会话（原活跃会话保持持久化，随时可重新打开）。
 func (s *Service) NewSession() (SessionInfoDTO, error) {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return SessionInfoDTO{}, err
 	}
@@ -251,6 +257,8 @@ func (s *Service) NewSession() (SessionInfoDTO, error) {
 // 会话栈整体重建（engine/hooks/offload/compactor 均绑定新 sessionID），
 // 因此打开即修复"切换会话后 offload 仍写旧 sessionID"的错位问题。
 func (s *Service) OpenSession(id string) (SessionInfoDTO, []HistoryItem, []planning.PlanItem, error) {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return SessionInfoDTO{}, nil, nil, err
 	}
@@ -281,6 +289,8 @@ func (s *Service) OpenSession(id string) (SessionInfoDTO, []HistoryItem, []plann
 // DeleteSession 删除指定会话。若删除的是活跃会话，则同时清空活跃栈（不影响在跑任务语义：
 // 删除活跃会话要求当前无在跑任务）。
 func (s *Service) DeleteSession(id string) error {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return err
 	}
@@ -303,6 +313,8 @@ func (s *Service) DeleteSession(id string) error {
 
 // RenameSession 设置会话标题（同时更新活跃栈缓存）。
 func (s *Service) RenameSession(id, title string) error {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return err
 	}
@@ -321,6 +333,8 @@ func (s *Service) RenameSession(id, title string) error {
 // 通过 RunStream 获取事件通道并交由后台 goroutine 泵送给监听者。
 // prompt 中的斜杠命令展开（/skill 等）由调用方（桌面端）预处理。
 func (s *Service) SendMessage(prompt string) error {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	if err := s.checkOpen(); err != nil {
 		return err
 	}
@@ -393,6 +407,16 @@ func (s *Service) Interrupt() {
 
 // Compact 手动触发强制压缩并广播压缩事件；返回压缩记录。
 func (s *Service) Compact() (memory.CompactionRecord, error) {
+	rec, err := s.compactSession()
+	if err == nil {
+		s.emit(Event{Type: string(engine.EventCompaction), Data: rec})
+	}
+	return rec, err
+}
+
+func (s *Service) compactSession() (memory.CompactionRecord, error) {
+	s.transition.Lock()
+	defer s.transition.Unlock()
 	s.mu.Lock()
 	stack := s.stack
 	running := s.running
@@ -405,12 +429,7 @@ func (s *Service) Compact() (memory.CompactionRecord, error) {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Minute)
 	defer cancel()
-	rec, err := stack.engine.Compact(ctx)
-	if err != nil {
-		return memory.CompactionRecord{}, err
-	}
-	s.emit(Event{Type: string(engine.EventCompaction), Data: rec})
-	return rec, nil
+	return stack.engine.Compact(ctx)
 }
 
 // GetCurrentPlan 返回活跃会话的当前计划（无活跃会话时返回 nil）。

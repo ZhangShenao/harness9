@@ -7,18 +7,6 @@ summary: "harness9's Context Engineering: multi-section assembly in DefaultPromp
 
 # Context Engineering: How an Agent Stays Sane Within a Limited Token Window
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-Starring the repo is the most direct way to support this open-source work — issues and PRs are very welcome.
-
----
-
-
 ## TL;DR
 
 - **Context Engineering = a four-layer pipeline**: System Prompt assembly → context compaction → large-output offloading → bounded Long-Term Memory injection, with each layer independently removable

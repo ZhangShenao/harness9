@@ -2,14 +2,14 @@
 
 [English](README.md) · 简体中文 · [项目首页](../README.zh-CN.md) · [搜索文档](https://zhangshenao.github.io/harness9/zh/)
 
-嵌入 Go 服务可从 [SDK 示例](../examples/README.zh-CN.md)开始，接入浏览器可先试 [Web 控制台](../web/README.zh-CN.md)。SDK 和服务端使用 `internal/agentengine`，桌面工作区使用 `internal/engine`，并提供审批、会话持久化和 MCP 集成。
+在 Mac 上使用请从[桌面端安装和首次任务](核心功能/desktop-app.md)开始。嵌入服务可看 [SDK 示例](../examples/README.zh-CN.md)，浏览器接入可看 [Web 控制台](../web/README.zh-CN.md)。
 
 ![SDK、服务端与桌面端的运行路径](assets/harness9-architecture.svg)
 
 ## 开始使用
 
-- [快速开始](核心功能/quick_start.md) — 先用无需密钥的本地示例跑通一次任务，再选择 SDK、HTTP 服务或桌面客户端。
 - [macOS 桌面端](核心功能/desktop-app.md) — 在 Wails 客户端中打开工作区、恢复会话、审批工具调用并查看文件差异。
+- [快速开始](核心功能/quick_start.md) — 先用无需密钥的本地示例跑通一次任务，再选择 SDK、HTTP 服务或桌面客户端。
 - [HTTP 与 SSE](核心功能/sse-protocol.md) — 创建任务并订阅事件，断线后凭最后收到的事件序号继续读取。
 
 ## 运行机制

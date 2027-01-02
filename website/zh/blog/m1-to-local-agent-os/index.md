@@ -9,17 +9,6 @@ summary: "M1 终于把 harness9 从一个想法，带到了可以安心使用的
 
 ![M1 之后，向新的本地 Agent OS 出发](./images/cover.png)
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - Milestone-1 终于完成了！harness9 现在不只是“能跑一下”的 Agent，而是有执行、边界、记忆、隔离和检查的一套本地底座。

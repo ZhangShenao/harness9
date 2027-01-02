@@ -1,10 +1,39 @@
 # macOS 桌面端
 
-在 Wails 客户端中打开工作区、恢复会话、审批工具调用并查看文件差异。
+从 Mac 工作台打开项目、审批工具、查看计划和 Git 差异。内置 SSE 控制台提供独立的 HTTP 会话，离线指南可在未配置模型时阅读。
 
-> 2026-12 更新：桌面端保留 Wails 主工作台，并新增内置 SSE 控制台（侧栏「⚡ SSE 控制台」/菜单「SSE」）。本文“事件协议”一节描述的是 Wails 主工作台的**进程内事件**；跨客户端标准协议（9 种 `AgentEvent`、seq 回放、SSE 三接口）见 [SSE 协议设计](sse-protocol.md)。
+## 第一次启动
+
+1. 从 [Releases](https://github.com/ZhangShenao/harness9/releases) 选择适合 Mac 的版本，核对校验和。下文描述当前源码，旧版本可能缺少部分入口。需要最新功能时按本文的构建步骤操作。
+2. 在欢迎页点「免密钥体验 SSE」，输入消息观察脚本化响应。点「返回」保留进度，点「停止服务」结束体验后再打开项目。
+3. 在欢迎页点「设置」选择权限模式和沙箱，再按[模型配置指南](quick_start.md)设置启动环境或项目 `.env`。仅打开信任的文件夹，工作台会读取项目指令、技能和 MCP 配置，并可能启动本地服务。
+4. 查看左下角沙箱状态。若提示降级，Bash 可能直接在宿主机执行。通过「设置」调整后端，重启后再次确认。详见[命令执行与沙箱](sandbox.md)。
+5. 输入「查看项目入口，先列出测试命令」。检查工具名称和参数后再批准。在「变更」核对整个工作区，包括任务前已有的改动。
+
+## 工作台操作
+
+| 场景 | 操作 |
+|---|---|
+| 新建和恢复 | ⌘N 新建，⌘K 搜索标题，点会话恢复。铅笔重命名，× 确认后删除。会话库跨项目共享，恢复前先确认当前目录。 |
+| 发送与停止 | Enter 发送，Shift+Enter 换行。输入区按 Esc 中断。输入 `/` 选择技能或执行 `/new`、`/compact`。 |
+| 查看工具 | 「工具」列出当前会话可调用的工具、技能正文、MCP 服务和后台子代理。MCP 较晚连接时，工具可在下次发送时加入。 |
+| 查找记忆 | 「记忆」按重要度列出最多 100 条共享记忆，支持按标题或正文筛选。浏览不会增加使用次数。 |
+| 调整权限 | ⌘, 打开设置。保存后重新点击当前会话或新建会话。只读模式仅注册读取文件、目录树、Git 状态和差异、读取技能这五类工具。读取仍需遵循项目审批规则。会话记录仍会写入磁盘。 |
+| 保存结果 | 任务结束后复制或导出 Markdown。仅包含用户消息和回答，可能包含展开的技能内容，分享前请检查。 |
+| 切换项目 | 停止 SSE 服务、等待任务完成，再点击左上角「切换项目」。 |
+| 保留草稿 | 切回同一项目的原会话可恢复未发送的文字。草稿仅存于内存，删除会话或退出客户端后清除。 |
+| 查看文档 | 欢迎页和侧栏都可进入「离线指南」。切换中英文，按标题或文件名筛选，按 Esc 返回。 |
 
 ---
+
+## 开发与评测
+
+从欢迎页或侧栏打开「开发与评测」，选择可信的项目目录和操作。点击「准备运行」核对配置，再确认执行。运行时可停止，面板显示最近 64 KiB 输出。这些操作由用户直接启动，独立于 Agent 的审批、只读和沙箱设置。
+
+- **Go 测试与静态检查**在宿主机执行 `go test ./...` 或 `go vet ./...`。需要安装 Go。测试会执行项目代码。
+- **[离线评估](eval.md)** 在 harness9 源码根目录执行 `go test -count=1 ./internal/evals/dataset`。不需要模型密钥。
+- **[SWE-bench](benchmark.md)** 需要 Docker、Git、可信的 JSONL 数据集和模型配置。评测器读取项目 `.env`，调用模型会产生费用。采样数按仓库计算。续跑会跳过已有非空补丁，向 `swebench-results` 追加结果并更新摘要。需要独立结果时请选择新目录。
+- **导出提交材料**读取所选目录下的 `swebench-results/predictions.jsonl`，在新的 `swebench-export-*` 目录生成本地产物。请查看 `EXPORT_MANIFEST.md` 中的缺失项。生成补丁后仍需单独进行官方评分。
 
 ## 文件结构
 
@@ -21,14 +50,14 @@ desktop/                            # 嵌套 Go 模块（Wails 桌面端）
 └── frontend/                       # React + TypeScript + Vite
     └── src/
         ├── types.ts                # 与 Go DTO 一一对应的类型契约
-        ├── store.ts                # zustand 全局状态 + 事件装配（对标 桌面端handleEvent）
+        ├── store.ts                # zustand 全局状态 + 事件装配（处理 agent:event）
         ├── App.tsx                 # 布局骨架与初始化流程
         └── components/
             ├── Sidebar.tsx         # 会话列表 / 新建任务 / 沙箱与模型状态
             ├── Chat.tsx            # 对话流：Markdown/Thinking/工具卡片/token 条
             ├── Composer.tsx        # 输入区：斜杠补全（/skill + 内置命令）
-            ├── ApprovalModal.tsx   # 五选项审批弹窗（多审批排队）
-            ├── RightPanel.tsx      # Plan 进度 / Diff 审查双标签面板
+            ├── ApprovalModal.tsx   # 四选项审批弹窗（多审批排队）
+            ├── RightPanel.tsx      # 计划 / 变更 / 工具 / 记忆
             ├── SettingsDialog.tsx  # 设置（模型/权限模式/沙箱后端）
             └── Welcome.tsx         # 工作目录选择页
 internal/appservice/                # 应用服务层（核心，见下文）
@@ -61,7 +90,7 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 关键取舍：
 
 - **`internal/appservice` 是唯一的装配事实源**。旧终端入口的装配序列（env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine）被参数化抽取，桌面端不再复制入口装配代码。
-- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/ZhangShenao/harness9/v2 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过，CI 零感知。
+- **嵌套 Go 模块解决 `internal/` 可见性**。Go 的 internal 规则是目录树词法检查：`desktop/go.mod` 通过 `replace github.com/ZhangShenao/harness9/v2 => ../` 引用主模块源码，导入方目录位于主模块树内，因此 `internal/` 可导入；同时嵌套模块被主模块 `go build ./...` 自动跳过。
 - **DTO 优先**。服务层全部对外数据结构可 JSON 序列化（`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult` 等）。本次前后端分离已以 HTTP/SSE 独立服务落地（见 [SSE 协议设计](sse-protocol.md)）；如未来需要 JSON-RPC over stdio 的 app-server，这些 DTO 仍可直接复用。
 
 ### sharedStack 与 SessionStack
@@ -102,20 +131,14 @@ Codex 的产品线（CLI / IDE 扩展 / macOS 桌面版）共用一个 Rust core
 
 ---
 
-## 内置 SSE 控制台（2026-12 新增）
+## 内置 SSE 控制台
 
-桌面端在侧栏底部提供「⚡ SSE 控制台」按钮，菜单栏提供「SSE → 打开 SSE 控制台」。点击后：
+侧栏「SSE 控制台」、菜单和 ⌘⇧S 都在客户端内打开控制台。「浏览器打开」使用同一个服务，新标签页有独立的对话状态。服务绑定随机回环端口，通过 `/healthz` 检查后加载。返回工作台会保留当前页面。服务退出后，内存中的事件会丢失。异常退出时，点击「重新启动」即可按原模式开启新会话。
 
-1. 启动（或复用）App 包内置的 `Contents/Resources/harness9-server`；
-2. 随机选择 `127.0.0.1` 端口并等待 `/healthz`；
-3. 在默认浏览器打开 `http://127.0.0.1:<port>/?token=<generated>`；
-4. URL 写入 `~/.harness9/desktop/logs/sse-console.url`，服务日志写入 `sse-server.log`；
-5. App 退出时终止子进程。
-
-调试参数：
+**执行边界** 真实模型模式的服务端 Bash 在宿主机运行，不继承工作台的只读、审批和沙箱设置。请先确认目录。调试时可在 `~/.harness9/desktop/logs/` 找到 `sse-server.log`。其中的 `sse-console.url` 含访问令牌，请勿分享。
 
 ```bash
-open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
+open desktop/build/bin/harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 ```
 
 | 参数 | 说明 |
@@ -130,7 +153,7 @@ open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 
 ## 人类审批（Human-in-the-Loop）
 
-审批弹窗采用五选项语义：
+审批弹窗采用四选项语义：
 
 | 选项 | 行为 |
 |------|------|
@@ -178,7 +201,7 @@ open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 | 列表 | `memory.Manager.ListSessions`（updated_at 降序，含标题/消息数） |
 | 新建 | 每次启动与「＋新建任务」都创建新会话 |
 | 恢复 | `OpenSession` 重建会话栈 + 返回 `HistoryItem` 时间线 |
-| 标题 | `sessions` 表新增 `title` 列（PRAGMA 探测 + ALTER TABLE 幂等迁移，旧库无损）；首条消息自动取首行截断 30 字符，双击侧栏可重命名 |
+| 标题 | `sessions` 表新增 `title` 列（PRAGMA 探测 + ALTER TABLE 幂等迁移，旧库无损）；首条消息自动取首行截断 30 字符，点击侧栏铅笔可重命名 |
 | 删除 | `DeleteSession` 级联清理消息/计划/offload 目录/压缩记录；运行中的会话禁止删除 |
 
 ---
@@ -190,8 +213,11 @@ open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 cd desktop
 version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
-wails build            # 产物：desktop/build/bin/harness9.app（arm64，ad-hoc 签名）
-open build/bin/harness9.app
+wails build
+cd ..
+(cd web && npm ci)
+./scripts/package-sse-console.sh
+open desktop/build/bin/harness9.app
 ```
 
 开发模式（前端热更新）：`cd desktop && wails dev`。
@@ -204,7 +230,7 @@ open build/bin/harness9.app
 
 - `internal/appservice` 单元测试：会话生命周期、事件泵（含审批并发场景：允许 + 白名单持久化、拒绝 + 反馈回传）、`historyToItems` 归并、git diff 采集、设置读写、权限模式互转；
 - `internal/sandbox/seatbelt_test.go`：真实 `sandbox-exec` 冒烟（workspace-write 可写 workDir / 越界写入被拒 / read-only 禁写禁网 / 网络分档），非 darwin 自动跳过；
-- 既有引擎与 eval 黄金数据集零回退（服务层不改变任何 Agent 行为语义）。
+- 既有引擎与 eval 黄金数据集零回退。
 
 ---
 
@@ -213,5 +239,5 @@ open build/bin/harness9.app
 | 框架 | 借鉴点 |
 |------|--------|
 | OpenAI Codex | app-server 分层（core → service → 多客户端）、审批策略与沙箱策略分离、macOS Seatbelt 沙箱、diff review 闭环、Thread 标题/持久化/resume |
-| Claude Code | 五选项审批交互（允许/总是允许/拒绝/拒绝并反馈）、工具卡片信息密度 |
+| Claude Code | 四选项审批交互（允许/总是允许/拒绝/拒绝并反馈）、工具卡片信息密度 |
 | Wails v2 | Go 单语言桌面壳、进程内绑定、WKWebView 打包 |

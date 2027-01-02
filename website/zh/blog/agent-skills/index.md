@@ -36,17 +36,6 @@ harness9 的 Agent Skill 系统解决一个核心矛盾：**Agent 需要大量�
 
 ---
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## 本文你将学到
 
 - 你将看清 harness9 为何选择"索引先行、全文按需"的两阶段 Skill 设计，而不是将领域知识直接嵌入 System Prompt

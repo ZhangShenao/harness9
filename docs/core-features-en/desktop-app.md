@@ -1,10 +1,39 @@
 # macOS desktop
 
-Open a workspace, resume a session and review tool approvals and diffs in the Wails client.
+Open a project, approve tools and review the plan and Git diff in one window. The bundled SSE console has its own HTTP sessions. Offline guides work before a model is configured.
 
-> 2026-12 update: the desktop app keeps the Wails workspace and now also bundles an SSE console (sidebar“⚡ SSE 控制台” / `SSE` menu). The “Event Protocol” section below describes the **in-process Wails events**; the cross-client standard protocol (nine `AgentEvent` types, seq replay, three SSE endpoints) is documented in [SSE Protocol Design](sse-protocol.md).
+## First launch
+
+1. Choose a Mac build from [Releases](https://github.com/ZhangShenao/harness9/releases) and verify its checksum. This guide covers the current source tree. Build from source for features missing in older releases.
+2. Select **免密钥体验 SSE** on the welcome screen to try the scripted provider without a key. Return keeps the console alive. Stop the server before opening a workspace.
+3. Choose permissions and a sandbox under **设置** on the welcome screen. [Configure a provider](quick_start.md) in the launch environment or the project’s `.env`. Open only trusted directories. The app reads project instructions, skills and MCP configuration and may start local services.
+4. Check the sandbox indicator at the bottom left. A degraded backend may execute Bash on the host. Change the backend in Settings and restart to verify. See [Shell isolation](sandbox.md).
+5. Ask the agent to locate the entry point and list the test commands. Check arguments before approving calls. Review the entire working tree under **变更**, including edits made before the task.
+
+## Workspace controls
+
+| Task | How |
+|---|---|
+| Resume work | ⌘N starts a session. ⌘K searches titles. Click to reopen, use the pencil to rename and × to request deletion. Sessions are shared across projects. Check the current directory before resuming. |
+| Compose | Enter sends, Shift+Enter adds a line and Esc in the composer interrupts a run. Type `/` for skills, `/new` or `/compact`. |
+| Inspect tools | **工具** lists active tools, skill contents, MCP connections and background agents. Late MCP connections can add tools on the next send. |
+| Browse memory | **记忆** filters up to 100 shared entries by title or body, ordered by importance. Browsing leaves usage counts unchanged. |
+| Set permissions | ⌘, opens Settings. Reopen the session or start another to apply permissions. Read-only exposes file reading, directory listing, Git status and diff, and skill reading. Project approval rules still apply to reads. Session records still persist. |
+| Export | After the run, copy or save Markdown with user messages and answers. Review expanded skill content before sharing. |
+| Change projects | Finish the task, stop the console and choose **切换项目** at the top left. |
+| Resume a draft | Return to the same session in the same project to restore unsent text. Drafts stay in memory until you delete the session or quit the app. |
+| Read offline | Open **离线指南** from the welcome screen or sidebar, switch languages, filter by title or filename and press Esc to return. |
 
 ---
+
+## Development and evaluation
+
+Open **开发与评测** from the welcome screen or sidebar. Select a trusted directory and an action. Choose **准备运行**, review the settings and confirm. Stop a running job from this panel, which retains the last 64 KiB of output. These user-initiated processes run independently of agent permissions and sandbox settings.
+
+- **Go tests and checks** run `go test ./...` or `go vet ./...` on the host. Install Go first. Tests execute project code.
+- **[Offline evaluation](eval.md)** runs `go test -count=1 ./internal/evals/dataset` from the harness9 source root without a model key.
+- **[SWE-bench](benchmark.md)** requires Docker, Git, a trusted JSONL dataset and a configured provider. The runner loads the project’s `.env` and incurs model fees. Sampling applies per repository. Resume skips existing nonempty patches, appends results to `swebench-results` and updates the summary. Use a separate directory for a fresh run.
+- **Export** reads `swebench-results/predictions.jsonl` under the selected folder and writes local artifacts to a new `swebench-export-*` folder. Check `EXPORT_MANIFEST.md` for missing files. Official scoring is a separate step.
 
 ## File Layout
 
@@ -28,7 +57,7 @@ desktop/                            # Nested Go module (Wails desktop app)
             ├── Chat.tsx            # Conversation: Markdown/Thinking/tool cards/token bar
             ├── Composer.tsx        # Input: slash completion (/skill + built-ins)
             ├── ApprovalModal.tsx   # Five-option approval dialog (queued approvals)
-            ├── RightPanel.tsx      # Plan progress / Diff review tabbed panel
+            ├── RightPanel.tsx      # Plan / Diff / Tools / Memory tabbed panel
             ├── SettingsDialog.tsx  # Settings (model/permission mode/sandbox backend)
             └── Welcome.tsx         # Working-directory picker
 internal/appservice/                # Application service layer (core, see below)
@@ -61,7 +90,7 @@ Codex's product line (CLI / IDE extension / macOS app) shares one Rust core, wit
 Key decisions:
 
 - **`internal/appservice` is the single source of assembly truth.** The old terminal entry's assembly sequence (env → observability → skills → provider → sandbox → memory → ltm → tools → mcp → hooks → subagent → compactor → engine) is parameterized and extracted; the desktop app no longer duplicates entry wiring.
-- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/ZhangShenao/harness9/v2 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`, so CI is untouched.
+- **A nested Go module solves `internal/` visibility.** Go's internal rule is a lexical directory-tree check: `desktop/go.mod` references the main module via `replace github.com/ZhangShenao/harness9/v2 => ../`, and the importing directory sits inside the main module's tree, so `internal/` packages are importable. The nested module is also skipped automatically by the main module's `go build ./...`.
 - **DTO first.** Every service-layer data structure crossing the boundary is JSON-serializable (`SessionInfoDTO`/`ApprovalData`/`HistoryItem`/`DiffResult`…). The 2026-12 frontend/backend split already shipped as a standalone HTTP/SSE service (see [SSE Protocol Design](sse-protocol.md)); a future JSON-RPC-over-stdio app-server can reuse the same DTOs.
 
 ### sharedStack vs SessionStack
@@ -102,20 +131,14 @@ Frontend assembly rules (`store.ts`): streaming deltas accumulate into buffers; 
 
 ---
 
-## Bundled SSE Console (added 2026-12)
+## Bundled SSE console
 
-The sidebar has a“⚡ SSE 控制台”button and the menu bar has `SSE → 打开 SSE 控制台`. Clicking either entry:
+The sidebar, SSE menu and ⌘⇧S open the console in the client. **浏览器打开** launches a separate browser view of the same server with its own conversation. The server binds a random loopback port and must pass `/healthz`. Returning to the workspace preserves the page. When the server exits, its in-memory events are lost. After an unexpected exit, select **重新启动** to start a new session in the same mode.
 
-1. starts (or reuses) the bundled `Contents/Resources/harness9-server`;
-2. picks a random `127.0.0.1` port and waits for `/healthz`;
-3. opens `http://127.0.0.1:<port>/?token=<generated>` in the default browser;
-4. writes the URL to `~/.harness9/desktop/logs/sse-console.url` and logs to `sse-server.log`;
-5. terminates the child process when the app exits.
-
-Debug flags:
+**Execution boundary** — With a real provider, server Bash runs on the host without desktop approvals, read-only mode or desktop sandbox settings. Check the directory before sending. See `sse-server.log` in `~/.harness9/desktop/logs/` for diagnostics. Keep the token-bearing `sse-console.url` private.
 
 ```bash
-open -a harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
+open desktop/build/bin/harness9.app --args --sse-console --sse-mock --sse-workdir /path/to/repo
 ```
 
 | Flag | Meaning |
@@ -130,7 +153,7 @@ Without `--sse-mock`, the real provider configuration from `<workdir>/.env` is u
 
 ## Human-in-the-Loop Approvals
 
-The approval dialog uses five-option semantics:
+The approval dialog uses four-option semantics:
 
 | Option | Behavior |
 |--------|----------|
@@ -178,7 +201,7 @@ Desktop settings persist in `~/.harness9/desktop/settings.json` (model / permiss
 | List | `memory.Manager.ListSessions` (updated_at DESC, with title/message count) |
 | Create | Every launch and "＋ New Task" creates a new session |
 | Resume | `OpenSession` rebuilds the session stack + returns the `HistoryItem` timeline |
-| Title | `sessions` table gains a `title` column (PRAGMA probe + idempotent ALTER TABLE, lossless for old DBs); auto-derived from the first line of the first message (30 chars); rename via double-click in the sidebar |
+| Title | `sessions` table gains a `title` column (PRAGMA probe + idempotent ALTER TABLE, lossless for old DBs); auto-derived from the first line of the first message (30 chars); rename via the pencil in the sidebar |
 | Delete | `DeleteSession` cascades messages/plans/offload dirs/compaction records; running sessions cannot be deleted |
 
 ---
@@ -190,8 +213,11 @@ Desktop settings persist in `~/.harness9/desktop/settings.json` (model / permiss
 cd desktop
 version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
-wails build            # Artifact: desktop/build/bin/harness9.app (arm64, ad-hoc signed)
-open build/bin/harness9.app
+wails build
+cd ..
+(cd web && npm ci)
+./scripts/package-sse-console.sh
+open desktop/build/bin/harness9.app
 ```
 
 Development mode (frontend hot reload): `cd desktop && wails dev`.
@@ -204,7 +230,7 @@ Runtime logs go to `~/.harness9/desktop/logs/app.log` (all stdlib log output red
 
 - `internal/appservice` unit tests: session lifecycle, event pump (including concurrent approvals: allow+whitelist persistence, deny+feedback round-trip), `historyToItems` merging, git diff collection, settings round-trip, permission mode conversion;
 - `internal/sandbox/seatbelt_test.go`: real `sandbox-exec` smoke tests (workspace-write can write workDir / out-of-root writes denied / read-only denies writes and network / network tiers), auto-skipped off darwin;
-- Existing engine tests and the eval golden dataset show zero regression (the service layer changes no agent-behavior semantics).
+- Existing engine tests and the eval golden dataset show zero regression.
 
 ---
 
@@ -213,5 +239,5 @@ Runtime logs go to `~/.harness9/desktop/logs/app.log` (all stdlib log output red
 | Framework | Borrowed ideas |
 |-----------|----------------|
 | OpenAI Codex | app-server layering (core → service → multi-client), approval-policy/sandbox-policy separation, macOS Seatbelt sandbox, diff review loop, thread title/persistence/resume |
-| Claude Code | five-option approval interaction (allow / always allow / deny / deny with feedback), tool-card information density |
+| Claude Code | four-option approval interaction (allow / always allow / deny / deny with feedback), tool-card information density |
 | Wails v2 | single-language Go desktop shell, in-process bindings, WKWebView packaging |

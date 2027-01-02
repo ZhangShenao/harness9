@@ -12,6 +12,7 @@ import type {
   ModelInfo,
   PermissionModeOption,
   PlanItem,
+  SandboxInfo,
   SessionInfo,
   Settings,
   SubAgentPayload,
@@ -23,7 +24,15 @@ import type {
 let itemSeq = 0;
 const nextKey = (prefix: string) => `${prefix}_${++itemSeq}`;
 
+export type Panel = "plan" | "diff" | "runtime" | "memory" | null;
 export interface UiState {
+  tokens: TokenUpdatePayload | null;
+  switching: boolean;
+  activeMode: string;
+  draft: string;
+  // Inactive drafts only. Session IDs are shared between project directories.
+  drafts: Map<string, Map<string, string>>;
+  setDraft: (value: string) => void;
   phase: "loading" | "welcome" | "ready";
   version: string;
   workDir: string;
@@ -36,7 +45,7 @@ export interface UiState {
   running: boolean;
   modelInfo: ModelInfo;
   sandboxLabel: string;
-  sandboxStatus: Array<Partial<SandboxInfoRow>>;
+  sandboxStatus: SandboxInfo[];
   degradedReason: string;
   skills: string[];
   settings: Settings;
@@ -49,10 +58,9 @@ export interface UiState {
   // 流式中间态
   streamingAssistant: string;
   streamingThinking: string;
-  streamingTools: Map<string, ChatItem>;
 
   // UI 面板
-  rightTab: "plan" | "diff" | null;
+  rightTab: Panel;
   settingsOpen: boolean;
   errorMsg: string;
   quitConfirmOpen: boolean;
@@ -74,7 +82,7 @@ export interface UiState {
   refreshSandbox: () => Promise<void>;
   saveSettings: (model: string, permissionMode: string, sandboxBackend: string) => Promise<string>;
   initialize: (workDir: string) => Promise<void>;
-  setRightTab: (tab: "plan" | "diff" | null) => void;
+  setRightTab: (tab: Panel) => void;
   setSettingsOpen: (open: boolean) => void;
   setQuitConfirmOpen: (open: boolean) => void;
   confirmQuit: () => Promise<void>;
@@ -82,19 +90,32 @@ export interface UiState {
   clearError: () => void;
 }
 
-// SandboxInfoRow 规避对 Go 序列化字段大小写的强依赖。
-export type SandboxInfoRow = {
-  ID?: string;
-  DockerID?: string;
-  State?: string;
-  WorkDir?: string;
-  Image?: string;
-};
-
 const App = () => window.go.main.App;
+
+function switchDraft(state: UiState, workDir: string, sessionID: string) {
+  const drafts = new Map(state.drafts);
+  if (state.activeSession && state.draft) {
+    const id = state.activeSession.id;
+    drafts.set(id, new Map(drafts.get(id)).set(state.workDir, state.draft));
+  }
+  const saved = drafts.get(sessionID);
+  const draft = saved?.get(workDir) ?? "";
+  if (saved?.has(workDir)) {
+    const rest = new Map(saved);
+    rest.delete(workDir);
+    if (rest.size) drafts.set(sessionID, rest);
+    else drafts.delete(sessionID);
+  }
+  return { drafts, draft };
+}
 
 export const useStore = create<UiState>((set, get) => ({
   phase: "loading",
+  switching: false,
+  activeMode: "default",
+  draft: "",
+  drafts: new Map(),
+  setDraft: (draft) => set({ draft }),
   version: "",
   workDir: "",
   recentDirs: [],
@@ -118,7 +139,7 @@ export const useStore = create<UiState>((set, get) => ({
 
   streamingAssistant: "",
   streamingThinking: "",
-  streamingTools: new Map(),
+  tokens: null,
 
   rightTab: null,
   settingsOpen: false,
@@ -134,9 +155,12 @@ export const useStore = create<UiState>((set, get) => ({
       phase: "ready",
       version: r.version,
       workDir: r.work_dir,
-      sessions: r.sessions,
+      sessions: r.sessions ?? [],
+      ...switchDraft(get(), r.work_dir, r.active_session.id),
+      diff: null, errorMsg: "",
+      activeMode: r.settings.permission_mode || "default",
       activeSession: r.active_session,
-      items: r.items.map(historyToChatItem),
+      items: (r.items ?? []).map(historyToChatItem),
       plan: r.plan ?? [],
       modelInfo: r.model_info,
       sandboxLabel: r.sandbox_label,
@@ -148,7 +172,7 @@ export const useStore = create<UiState>((set, get) => ({
       running: false,
       streamingAssistant: "",
       streamingThinking: "",
-      streamingTools: new Map(),
+      tokens: null,
       approvals: [],
       rightTab: null,
     });
@@ -173,56 +197,32 @@ export const useStore = create<UiState>((set, get) => ({
         break;
       case "tool_start": {
         const tc = evt.data as ToolCallPayload;
-        // 工具边界：先固化已缓冲的 thinking/正文，再以【全新】的 streaming map
-        // 承载新卡片——沿用 flush 前的旧 map 会把上一张刚固化进 items 的卡片
-        // 再复制一份（两处各出现一张，且后续 tool_result 只更新流式副本）。
         flushStreaming(set);
-        const tools = new Map<string, ChatItem>();
-        tools.set(tc.id, {
-          key: `tool_${tc.id}`,
-          kind: "tool",
-          toolCallId: tc.id,
-          toolName: tc.name,
-          toolArgs: normalizeToolArgs(tc.arguments),
-          running: true,
-        });
-        set({ streamingTools: tools });
+        const card: ChatItem = {
+          key: nextKey("tool"), kind: "tool", toolCallId: tc.id, toolName: tc.name,
+          toolArgs: normalizeToolArgs(tc.arguments), running: true,
+        };
+        set((st) => ({ items: [...st.items, card] }));
         break;
       }
       case "tool_result": {
-        const tr = evt.data as ToolResultPayload;
-        const tools = new Map(s.streamingTools);
-        const card = tools.get(tr.Result.tool_call_id);
-        if (card) {
-          tools.set(tr.Result.tool_call_id, {
-            ...card,
-            toolOutput: tr.Result.output,
-            isError: tr.Result.is_error,
-            running: false,
-            durationMs: nsToMs(tr.Duration),
-          });
-        } else {
-          // 无 Start 的结果（恢复场景）：补一张卡
-          tools.set(tr.Result.tool_call_id, {
-            key: `tool_${tr.Result.tool_call_id}`,
-            kind: "tool",
-            toolCallId: tr.Result.tool_call_id,
-            toolName: "(unknown)",
-            toolOutput: tr.Result.output,
-            isError: tr.Result.is_error,
-            running: false,
-            durationMs: nsToMs(tr.Duration),
-          });
-        }
-        set({ streamingTools: tools });
+        const { Result: result, Duration } = evt.data as ToolResultPayload;
+        const items = [...s.items];
+        const index = items.findIndex((item) => item.running && item.toolCallId === result.tool_call_id);
+        const card: ChatItem = index < 0
+          ? { key: nextKey("tool"), kind: "tool", toolCallId: result.tool_call_id, toolName: "工具" }
+          : items[index];
+        items[index < 0 ? items.length : index] = {
+          ...card, toolOutput: result.output, isError: result.is_error,
+          running: false, durationMs: nsToMs(Duration),
+        };
+        set({ items });
+        if (card.toolName === "plan_write") void get().refreshPlan();
         break;
       }
-      case "token_update": {
-        const tp = evt.data as TokenUpdatePayload;
-        tokenState.estimated = tp.estimated_tokens;
-        tokenState.window = tp.context_window || s.modelInfo.context_window;
+      case "token_update":
+        set({ tokens: evt.data as TokenUpdatePayload });
         break;
-      }
       case "compaction": {
         const rec = evt.data as Record<string, number | string>;
         flushStreaming(set);
@@ -260,20 +260,23 @@ export const useStore = create<UiState>((set, get) => ({
         break;
       }
       case "error":
+      case "done": {
         flushStreaming(set);
-        set((st) => ({
-          running: false,
-          approvals: [], // run 已结束，未应答审批全部失效（服务端同样会清理）
-          items: [...st.items, { key: nextKey("error"), kind: "error", text: String(evt.data ?? "未知错误") }],
-        }));
+        const items = get().items.map((item) => item.running
+          ? { ...item, running: false, isError: true, toolOutput: "未收到结果" }
+          : item);
+        if (evt.type === "error") items.push({ key: nextKey("error"), kind: "error", text: String(evt.data ?? "未知错误") });
+        set({ running: false, approvals: [], items });
+        void get().refreshPlan();
+        void get().refreshDiff();
+        const active = get().activeSession;
+        App().ListSessions().then((sessions) => {
+          if (get().activeSession === active && !get().switching) {
+            set({ sessions, activeSession: sessions.find((x) => x.id === active?.id) ?? active });
+          }
+        }).catch(reportError);
         break;
-      case "done":
-        flushStreaming(set);
-        set({ running: false, approvals: [] });
-        // 任务结束后刷新计划与 diff（对标 Codex 的 review 闭环）
-        get().refreshPlan().catch(() => {});
-        get().refreshDiff().catch(() => {});
-        break;
+      }
     }
   },
 
@@ -281,12 +284,11 @@ export const useStore = create<UiState>((set, get) => ({
 
   send: async (prompt) => {
     const s = get();
-    if (s.running || !prompt.trim()) return;
+    if (s.running || s.switching || !prompt.trim()) return;
     set((st) => ({
       running: true,
       streamingAssistant: "",
       streamingThinking: "",
-      streamingTools: new Map(),
       items: [...st.items, { key: nextKey("user"), kind: "user", text: prompt }],
     }));
     try {
@@ -300,54 +302,47 @@ export const useStore = create<UiState>((set, get) => ({
   },
 
   interrupt: async () => {
-    App().Interrupt();
+    await App().Interrupt().catch(reportError);
   },
 
-  newSession: async () => {
-    const [sessions, active] = await App().NewSession();
-    set({
-      sessions,
-      activeSession: active,
-      items: [],
-      plan: [],
-      running: false,
-      streamingAssistant: "",
-      streamingThinking: "",
-      streamingTools: new Map(),
-      approvals: [],
-      rightTab: null,
-    });
-    get().refreshDiff().catch(() => {});
-  },
+  newSession: () => get().openSession(""),
 
   openSession: async (id) => {
-    if (get().running) return;
-    const [info, items, plan] = await App().OpenSession(id);
-    set({
-      activeSession: info,
-      items: (items ?? []).map(historyToChatItem),
-      plan: plan ?? [],
-      streamingAssistant: "",
-      streamingThinking: "",
-      streamingTools: new Map(),
-      approvals: [],
-      rightTab: null,
-    });
-    get().refreshDiff().catch(() => {});
+    if (get().running || get().switching) return;
+    set({ switching: true });
+    try {
+      const view = await (id ? App().OpenSession(id) : App().NewSession());
+      set({
+        sessions: view.sessions, activeSession: view.active,
+        items: (view.items ?? []).map(historyToChatItem),
+        plan: view.plan ?? [], tokens: null, approvals: [],
+        ...switchDraft(get(), get().workDir, view.active.id),
+        streamingAssistant: "", streamingThinking: "", rightTab: null,
+        activeMode: get().settings.permission_mode || "default",
+      });
+      void get().refreshDiff();
+    } catch (e) {
+      reportError(e);
+    } finally {
+      set({ switching: false });
+    }
   },
 
   deleteSession: async (id) => {
-    const sessions = await App().DeleteSession(id);
-    const s = get();
-    if (s.activeSession?.id === id) {
-      const next = sessions[0];
-      if (next) {
-        await get().openSession(next.id);
-      } else {
-        set({ activeSession: null, items: [], plan: [] });
+    if (get().running || get().switching) return;
+    set({ switching: true });
+    try {
+      const sessions = (await App().DeleteSession(id)) ?? [];
+      const drafts = new Map(get().drafts);
+      drafts.delete(id);
+      set({ sessions, drafts });
+      if (get().activeSession?.id === id) {
+        set({ switching: false, activeSession: null, items: [], plan: [], draft: "" });
+        await get().openSession(sessions[0]?.id ?? "");
       }
+    } finally {
+      set({ switching: false });
     }
-    set({ sessions });
   },
 
   renameSession: async (id, title) => {
@@ -370,34 +365,24 @@ export const useStore = create<UiState>((set, get) => ({
 
   compact: async () => {
     try {
-      const rec = await App().Compact();
-      const before = (rec as any)?.tokens_before ?? (rec as any)?.TokensBefore ?? "?";
-      const after = (rec as any)?.tokens_after ?? (rec as any)?.TokensAfter ?? "?";
-      set((st) => ({
-        items: [
-          ...st.items,
-          { key: nextKey("notice"), kind: "notice", title: "已手动压缩上下文", text: `tokens ${before} → ${after}` },
-        ],
-      }));
+      if (get().running || get().switching) return;
+      set({ switching: true });
+      await App().Compact().finally(() => set({ switching: false }));
     } catch (e) {
       set({ errorMsg: String(e) });
     }
   },
 
   refreshPlan: async () => {
-    try {
-      set({ plan: (await App().GetCurrentPlan()) ?? [] });
-    } catch {
-      /* 忽略：会话切换竞态 */
-    }
+    const id = get().activeSession?.id;
+    const plan = await App().GetCurrentPlan().catch(reportError);
+    if (get().activeSession?.id === id) set({ plan: plan || [] });
   },
 
   refreshDiff: async () => {
-    try {
-      set({ diff: await App().GetSessionDiff() });
-    } catch {
-      set({ diff: null });
-    }
+    const dir = get().workDir;
+    const diff = await App().GetSessionDiff().catch(reportError);
+    if (get().workDir === dir) set({ diff: diff || null });
   },
 
   refreshSandbox: async () => {
@@ -424,8 +409,9 @@ export const useStore = create<UiState>((set, get) => ({
   clearError: () => set({ errorMsg: "" }),
 }));
 
-// tokenState 是高频更新的 token 计数（不走 zustand，避免每 token 重渲染整树）。
-export const tokenState = { estimated: 0, window: 0 };
+export function reportError(error: unknown) {
+  useStore.getState().setError(String(error));
+}
 
 // flushStreaming 把流式缓冲固化为时间线条目。
 function flushStreaming(set: (fn: (st: UiState) => Partial<UiState>) => void) {
@@ -437,15 +423,11 @@ function flushStreaming(set: (fn: (st: UiState) => Partial<UiState>) => void) {
     if (st.streamingAssistant) {
       additions.push({ key: nextKey("assistant"), kind: "assistant", text: st.streamingAssistant });
     }
-    for (const card of st.streamingTools.values()) {
-      additions.push(card);
-    }
     if (additions.length === 0) return {};
     return {
       items: [...st.items, ...additions],
       streamingThinking: "",
       streamingAssistant: "",
-      streamingTools: new Map(),
     };
   });
 }
@@ -454,14 +436,14 @@ function flushStreaming(set: (fn: (st: UiState) => Partial<UiState>) => void) {
 function historyToChatItem(h: import("./types").HistoryItem): ChatItem {
   if (h.kind === "tool") {
     return {
-      key: `tool_${h.tool_call_id}`,
+      key: nextKey("tool"),
       kind: "tool",
       toolCallId: h.tool_call_id,
       toolName: h.tool_name,
       toolArgs: h.tool_args,
-      toolOutput: h.tool_output,
-      isError: h.is_error,
-      running: h.pending,
+      toolOutput: h.pending ? "上次运行未返回结果" : h.tool_output,
+      isError: h.is_error || h.pending,
+      running: false,
     };
   }
   return { key: nextKey(h.kind), kind: h.kind as ChatItem["kind"], text: h.text };

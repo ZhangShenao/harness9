@@ -7,17 +7,6 @@ summary: "harness9's permission system is built from five layers: the onion-mode
 
 # Hooks and Human-in-the-Loop: harness9's Tool Permission Interception System
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct way to support this open-source project. Issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 - HookRegistry wraps the tool registry (Registry) using an onion model: each layer of hooks is checked in order before tool execution, then unwound in reverse order afterward — the hook chain is completely transparent to the engine

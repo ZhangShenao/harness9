@@ -2,46 +2,46 @@
 layout: home
 hero:
   name: harness9
-  text: Run an AI agent in your Go service
-  tagline: Choose the tools, stream each step and cancel through context. Try the full loop without an API key.
+  text: Run a coding agent on your Mac
+  tagline: Follow a plan, approve tool calls and inspect the diff in one window. Build your own workflow with the Go SDK.
   image:
-    src: /assets/harness9-orbit.webp
-    animation: /assets/harness9-orbit.gif
-    alt: ""
+    src: /assets/mac-workspace.png
+    animation: /assets/mac-workspace.gif
+    alt: Opening the cart workspace, inspecting available tools and drafting a task on macOS
   actions:
     - theme: brand
-      text: Quick start
-      link: /docs/quick-start
+      text: Get started on Mac
+      link: /docs/desktop-app
     - theme: alt
-      text: Go reference
-      link: https://pkg.go.dev/github.com/ZhangShenao/harness9/v2
+      text: Download v2.5.0
+      link: https://github.com/ZhangShenao/harness9/releases/tag/v2.5.0
 features:
-  - title: Go SDK
-    details: Give the model a function to call. Follow tool results, usage and text as typed Go events.
-    link: https://github.com/ZhangShenao/harness9/tree/master/examples
-    linkText: Run examples
-  - title: HTTP and SSE
-    details: Start a task from a browser, watch its progress and resume the event stream after a disconnect.
-    link: /docs/sse-protocol
-    linkText: Explore the protocol
-  - title: macOS desktop
-    details: Pick a workspace, resume a session, approve commands and inspect file changes.
+  - title: Mac workspace
+    details: Inspect skills and MCP tools, run Go tests or SWE-bench, and try the SSE demo without a key.
     link: /docs/desktop-app
-    linkText: Open the desktop guide
+    linkText: Install and configure
+  - title: Go SDK
+    details: Choose a model and tools, stream typed events and cancel a run through context.
+    link: /docs/quick-start
+    linkText: Run an example
+  - title: HTTP / SSE
+    details: Launch a task from the console, track usage and tool results, then resume a stream by event ID.
+    link: /docs/sse-protocol
+    linkText: Explore the API
 ---
 
 <script setup>
-import MotionPicture from './.vitepress/theme/MotionPicture.vue'
+import MotionPicture from "./.vitepress/theme/MotionPicture.vue"
 </script>
 
-## Fix a failing Go test
+## From a failing test to a one-line fix
 
-Three items at 12 each should cost 36. The cart returns 15. Watch harness9 reproduce the failure, change one line and rerun the test.
+Three items at 12 each should cost 36. The cart returns 15. Watch the Mac client show the failure, request permission to edit and display the verified change.
 
-<MotionPicture src="/assets/fix-test.webp" animation="/assets/fix-test.gif"
-  alt="harness9 runs TestTotal, reads cart.go, replaces price + qty with price * qty and verifies that the test passes" label="Test repair replay" />
+<MotionPicture src="/assets/mac-review.png" animation="/assets/mac-review.gif"
+  alt="Desktop replay of TestTotal failing, the edit approval and the change from addition to multiplication in cart.go" label="Mac repair demo" />
 
-Try it with Go 1.25.3 or later and Bash. The [example](https://github.com/ZhangShenao/harness9/blob/master/examples/fix-test/main.go) scripts the tool choices, so you need no API key. It edits real files and runs Go tests in a temporary directory that it removes on exit.
+The desktop replay uses a scripted model and real tool events from a temporary Git project. Run the [SDK version of this example](https://github.com/ZhangShenao/harness9/blob/master/examples/fix-test/main.go) with Go 1.25.3+ and Bash. No key is required.
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git

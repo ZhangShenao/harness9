@@ -14,6 +14,9 @@ const animate = ref(true)
 
 <template>
   <div :class="{ hero }">
+    <div class="title-bar" aria-hidden="true">
+      <span></span><span></span><span></span><strong>harness9</strong>
+    </div>
     <picture>
       <source v-if="animate" media="(prefers-reduced-motion: no-preference)"
               :srcset="withBase(animation)" />
@@ -29,17 +32,38 @@ const animate = ref(true)
 </template>
 
 <style scoped>
-div {
+div:not(.title-bar) {
   position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid #68849758;
+  background: #0c141c;
+  box-shadow: 0 18px 46px -18px #00172575;
 }
+.title-bar {
+  position: relative;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 12px;
+  background: #1a2833;
+  color: #ccdae5;
+  font: 500 11px -apple-system, sans-serif;
+}
+.title-bar span { width: 9px; height: 9px; background: #ff665b; border-radius: 50%; }
+.title-bar span:nth-child(2) { background: #ffbf46; }
+.title-bar span:nth-child(3) { background: #4ecd71; }
+.title-bar strong { position: absolute; inset-inline: 0; text-align: center; }
+picture, img { display: block; }
+
 .hero {
   position: absolute;
   inset: 0;
 }
 div:not(.hero) img {
   width: 100%;
-  aspect-ratio: 1200 / 620;
-  border-radius: 14px;
+  aspect-ratio: 1120 / 708;
 }
 button {
   position: absolute;

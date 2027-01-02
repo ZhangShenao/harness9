@@ -7,17 +7,6 @@ summary: "harness9's Sub-Agent system reduces every delegation to an ordinary Ag
 
 # Sub-Agent: How harness9 Lets the Main Agent Delegate Work
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct way to support this open-source project. Issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 - A Sub-Agent is not a new component — it's an ordinary `engine.AgentEngine` instance running on an isolated Session, reusing the same `RunStream` pipeline, without changing a single line of `runLoop`

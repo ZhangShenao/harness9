@@ -427,11 +427,15 @@ func TestServiceSessionDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("add", ".")
+	diff, err = svc.GetSessionDiff()
+	if err != nil || !diff.Dirty || !strings.Contains(diff.Patch, "+hello") || diff.Branch == "" {
+		t.Fatalf("first staged file: %+v, %v", diff, err)
+	}
 	run("commit", "-qm", "init")
 	if err := os.WriteFile(filepath.Join(svc.cfg.WorkDir, "hello.txt"), []byte("hello world\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(svc.cfg.WorkDir, "new.txt"), []byte("untracked\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(svc.cfg.WorkDir, "新的 文件.txt"), []byte("untracked\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -445,8 +449,21 @@ func TestServiceSessionDiff(t *testing.T) {
 	if !strings.Contains(diff.Patch, "hello world") {
 		t.Fatalf("补丁应包含修改内容: %q", diff.Patch)
 	}
-	if len(diff.Untracked) != 1 || diff.Untracked[0] != "new.txt" {
+	if len(diff.Untracked) != 1 || diff.Untracked[0] != "新的 文件.txt" {
 		t.Fatalf("未跟踪文件列表不符: %v", diff.Untracked)
+	}
+}
+
+func TestPatchPreviewBounded(t *testing.T) {
+	var preview patchPreview
+	text := strings.Repeat("a", diffPatchMaxBytes-1) + "中文"
+	for i := 0; i < 3; i++ {
+		if n, err := preview.Write([]byte(text)); err != nil || n != len(text) {
+			t.Fatal(n, err)
+		}
+	}
+	if !preview.truncated || preview.text.Len() != diffPatchMaxBytes || len(strings.ToValidUTF8(preview.text.String(), "")) != diffPatchMaxBytes-1 {
+		t.Fatal("invalid byte boundary")
 	}
 }
 

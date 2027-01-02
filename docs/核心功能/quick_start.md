@@ -2,6 +2,8 @@
 
 先用无需密钥的本地示例跑通一次任务，再选择 SDK、HTTP 服务或桌面客户端。
 
+使用 Mac 时，可直接从[桌面工作台](desktop-app.md)开始，先在欢迎页免密钥体验 SSE，再选择真实项目。
+
 ## 1. 无需密钥的首次运行
 
 使用 Go 1.25.3 或更高版本。首次构建会下载 Go 模块，示例本身使用进程内模拟模型。
@@ -100,7 +102,10 @@ cd desktop
 version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
 wails build
-open build/bin/harness9.app
+cd ..
+(cd web && npm ci)
+./scripts/package-sse-console.sh
+open desktop/build/bin/harness9.app
 ```
 
 ## 2. 接入模型

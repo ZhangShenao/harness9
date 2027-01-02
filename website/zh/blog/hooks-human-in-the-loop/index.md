@@ -7,17 +7,6 @@ summary: "harness9 的权限体系由洋葱模型 HookRegistry、HookDecision �
 
 # Hooks 与 Human-in-the-Loop：harness9 的工具权限拦截体系
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - HookRegistry 以洋葱模型包装工具注册表（Registry），工具执行前每层 Hook 依次检查、执行后再反向逐层收尾，Hook 链对引擎完全透明

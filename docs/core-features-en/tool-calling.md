@@ -2,6 +2,8 @@
 
 Trace a tool from registration to concurrent execution and see how errors reach the model.
 
+The registry reports nonzero Bash exits and timeouts as `IsError=true` observations so the model can continue and correct the command.
+
 ## Overview
 
 Tool Calling is one of the core capabilities of the harness9 Agent framework, enabling LLMs to interact with the external environment through structured function calls. This document describes in detail the architecture, data flow, key interfaces, and implementation details of the tool calling system.

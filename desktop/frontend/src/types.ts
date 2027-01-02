@@ -4,22 +4,25 @@
 // ---- Wails 运行时全局对象声明 ----
 // 桌面端直接使用 Wails 注入的 window.go / window.runtime，
 // 避免 wailsjs 生成代码的路径耦合。
+export interface CheckStatus { running: boolean; state: string; output: string }
+
 export interface WailsWindow {
   go: {
     main: {
       App: {
         Initialize(workDir: string): Promise<InitResult>;
         PickWorkDir(): Promise<string>;
+        Preferences(): Promise<{settings: Settings; permission_modes: PermissionModeOption[]}>;
         RecentWorkDirs(): Promise<string[]>;
         ListSessions(): Promise<SessionInfo[]>;
-        NewSession(): Promise<[SessionInfo[], SessionInfo]>;
-        OpenSession(id: string): Promise<[SessionInfo, HistoryItem[], PlanItem[]]>;
+        NewSession(): Promise<SessionView>;
+        OpenSession(id: string): Promise<SessionView>;
         DeleteSession(id: string): Promise<SessionInfo[]>;
         RenameSession(id: string, title: string): Promise<void>;
         SendMessage(prompt: string): Promise<void>;
         Interrupt(): Promise<void>;
         IsRunning(): Promise<boolean>;
-        Compact(): Promise<CompactionRecord>;
+        Compact(): Promise<void>;
         RespondApproval(id: string, approved: boolean, feedback: string, remember: boolean): Promise<void>;
         PendingApprovals(): Promise<ApprovalData[]>;
         GetCurrentPlan(): Promise<PlanItem[]>;
@@ -29,6 +32,17 @@ export interface WailsWindow {
         GetSkills(): Promise<string[]>;
         GetSkillContent(name: string): Promise<string>;
         SaveSettings(model: string, permissionMode: string, sandboxBackend: string): Promise<string>;
+        RuntimeInfo(): Promise<RuntimeInfo>;
+        Memories(): Promise<MemoryEntry[] | null>;
+        ExportTranscript(content: string): Promise<boolean>;
+        CopyTranscript(content: string): Promise<void>;
+        StartConsole(demo: boolean): Promise<string>;
+        StartCheck(options: {dir: string; kind: string; dataset: string; model: string; sample: number; timeout: number; parallel: number}): Promise<void>;
+        CheckStatus(): Promise<CheckStatus>;
+        StopCheck(): Promise<void>;
+        ConsoleAutoOpen(): Promise<boolean>;
+        ConsoleRunning(): Promise<boolean>;
+        StopConsole(): Promise<void>;
         OpenSSEConsole(): Promise<string>;
         ConfirmQuit(): Promise<void>;
         CancelQuit(): Promise<void>;
@@ -36,7 +50,7 @@ export interface WailsWindow {
     };
   };
   runtime: {
-    EventsOn(name: string, callback: (...data: any) => void): void;
+    EventsOn(name: string, callback: (...data: any) => void): () => void;
     EventsOff(name: string, ...additionalKeys: string[]): void;
   };
 }
@@ -83,7 +97,7 @@ export interface ModelInfo {
 export interface SandboxInfo {
   ID: string;
   DockerID: string;
-  State: string; // Pending | Running | Stopping | Terminated | Failed
+  State: number; // Pending | Running | Stopping | Terminated | Failed
   WorkDir: string;
   Image: string;
 }
@@ -101,17 +115,9 @@ export interface DiffResult {
   branch?: string;
   stat?: string;
   patch?: string;
+  truncated?: boolean;
   untracked?: string[];
   dirty: boolean;
-}
-
-export interface CompactionRecord {
-  tier?: string;
-  tokens_before?: number;
-  tokens_after?: number;
-  msgs_before?: number;
-  msgs_after?: number;
-  [key: string]: unknown;
 }
 
 export interface PermissionModeOption {
@@ -221,4 +227,25 @@ export interface ChatItem {
   // subagent 聚合
   agentName?: string;
   lines?: string[];
+}
+
+export interface SessionView {
+  active: SessionInfo;
+  sessions: SessionInfo[];
+  items: HistoryItem[] | null;
+  plan: PlanItem[] | null;
+}
+
+export interface RuntimeInfo {
+  mode: string;
+  tools: string[];
+  servers: {Name: string; Status: string; ToolsLen: number; ToolDetails: {AdapterName: string; Description: string}[] | null}[] | null;
+  tasks: {ID: string; AgentName: string; Prompt: string; State: number; LogLines: number}[] | null;
+}
+
+export interface MemoryEntry {
+  id: string;
+  title: string;
+  content: string;
+  category?: string;
 }

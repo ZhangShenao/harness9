@@ -11,17 +11,6 @@ summary: "harness9 completed the full SWE-bench Lite 300 instances with the open
 >
 > The rest of this post is the 2026-09-13 technical report. At publication, the 88.7% score was a self-evaluation submitted as [SWE-bench/experiments#483](https://github.com/SWE-bench/experiments/pull/483).
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready Agent framework for Go.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct support for open-source work. Issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 - harness9 + the open-weight model moonshotai/kimi-k3 completed all 300 SWE-bench Lite instances: **266 resolved, 88.7%**, Wilson 95% CI [84.6%, 91.8%]. Every number here can be reconciled against public artifacts.

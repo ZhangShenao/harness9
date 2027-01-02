@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/ZhangShenao/harness9/v2/internal/engine"
 )
@@ -48,8 +49,20 @@ func LoadSettings(homeDir string) (Settings, error) {
 	return st, nil
 }
 
+func validateSettings(st Settings) (engine.PermissionMode, error) {
+	switch st.SandboxBackend {
+	case "", "docker", "seatbelt", "bwrap", "off":
+		return permissionModeFromString(st.PermissionMode)
+	default:
+		return 0, fmt.Errorf("非法的沙箱后端: %s", st.SandboxBackend)
+	}
+}
+
 // SaveSettings 原子写入设置（0600，父目录 0700）。
 func SaveSettings(homeDir string, st Settings) error {
+	if _, err := validateSettings(st); err != nil {
+		return err
+	}
 	path := SettingsPath(homeDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("创建设置目录：%w", err)
@@ -65,74 +78,48 @@ func SaveSettings(homeDir string, st Settings) error {
 	return os.Rename(tmp, path)
 }
 
-// GetSettings 返回当前生效的设置（活跃内存值，非磁盘回读）。
+// GetSettings returns saved preferences. The running provider and sandbox stay unchanged.
 func (s *Service) GetSettings() Settings {
-	return Settings{
-		Model:          s.cfg.Model,
-		PermissionMode: permissionModeToString(s.cfg.PermissionMode),
-		SandboxBackend: s.cfg.SandboxBackend,
-	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.preferences
 }
 
-// SaveSettings 持久化设置并把可热更的字段应用回 Config。
-// 返回重启生效提示字段（model/sandbox 变更时非空）。
-func (s *Service) SaveSettings(st Settings) (restartHint string, err error) {
+func (s *Service) SaveSettings(st Settings) (string, error) {
 	s.mu.Lock()
-	cur := s.cfg
-	s.mu.Unlock()
-
-	if st.Model != "" && st.Model != cur.Model {
-		cur.Model = st.Model
-		restartHint = "模型变更将在重启应用后生效"
+	defer s.mu.Unlock()
+	mode, err := validateSettings(st)
+	if err != nil {
+		return "", err
 	}
-	if st.PermissionMode != "" {
-		mode, perr := permissionModeFromString(st.PermissionMode)
-		if perr != nil {
-			return "", perr
-		}
-		if mode != cur.PermissionMode {
-			cur.PermissionMode = mode
-			if restartHint == "" {
-				restartHint = "权限模式将在下次打开会话时生效"
-			}
-		}
+	st.PermissionMode = permissionModeToString(mode)
+	disk, err := LoadSettings(s.cfg.HomeDir)
+	if err != nil {
+		return "", err
 	}
-	if st.SandboxBackend != "" {
-		switch st.SandboxBackend {
-		case "docker", "seatbelt", "bwrap", "off":
-		default:
-			return "", fmt.Errorf("非法的沙箱后端: %s", st.SandboxBackend)
-		}
-		if st.SandboxBackend != cur.SandboxBackend {
-			cur.SandboxBackend = st.SandboxBackend
-			if restartHint == "" {
-				restartHint = "沙箱后端变更将在重启应用后生效"
-			}
-		}
-	}
-
-	s.mu.Lock()
-	s.cfg = cur
-	s.mu.Unlock()
-
-	// 合并磁盘上的最近工作目录后再落盘：调用方未携带 recents 时保留磁盘值
-	//（否则设置页每次保存都会把 AddRecentWorkDir 持久化的记录清空）；
-	// 携带时以调用方顺序优先。其余字段（model/permission/sandbox）以调用方为准，
-	// 不得用磁盘值回填——那会把刚要保存的新值覆盖回旧值。
-	if disk, err := LoadSettings(s.cfg.HomeDir); err == nil {
-		st.RecentWorkDirs = mergeRecent(append(st.RecentWorkDirs, disk.RecentWorkDirs...), 10)
-	}
+	st.RecentWorkDirs = mergeRecent(append(st.RecentWorkDirs, disk.RecentWorkDirs...), 10)
 	if err := SaveSettings(s.cfg.HomeDir, st); err != nil {
 		return "", err
 	}
-	return restartHint, nil
+	st.RecentWorkDirs = nil
+	var hints []string
+	if st.Model != s.preferences.Model || st.SandboxBackend != s.cfg.SandboxBackend {
+		hints = append(hints, "模型和沙箱设置在重启应用后生效")
+	}
+	if s.stack != nil && mode != s.stack.mode {
+		hints = append(hints, "权限模式在新建或重新打开会话后生效")
+	}
+	s.preferences = st
+	return strings.Join(hints, "。"), nil
 }
 
 // AddRecentWorkDir 记录一次工作目录选择。
 func (s *Service) AddRecentWorkDir(dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	st, err := LoadSettings(s.cfg.HomeDir)
 	if err != nil {
-		st = Settings{}
+		return
 	}
 	st.RecentWorkDirs = mergeRecent(append([]string{dir}, st.RecentWorkDirs...), 10)
 	_ = SaveSettings(s.cfg.HomeDir, st)

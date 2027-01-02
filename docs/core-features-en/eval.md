@@ -1,6 +1,10 @@
 # Tests and evaluations
 
+On macOS, use **开发与评测** in the [desktop client](desktop-app.md) to run the offline suite.
+
 Choose between unit tests, hermetic scenarios and live traces when diagnosing a regression.
+
+Run `go test ./internal/evals/dataset -run Desktop` to check desktop read-only sessions and tool failure reporting without an API key.
 
 harness9's quality assurance system consists of three mutually independent but cooperative subsystems, together answering one core question: **is this Agent really working correctly?**
 

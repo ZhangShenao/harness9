@@ -15,7 +15,19 @@ if (!pages.includes('index.html') || !pages.includes('zh/index.html')) {
 
 let count = 0
 for (const page of pages) {
+  const counterpart = page.startsWith('zh/') ? page.slice(3) : 'zh/' + page
+  if (!files.has(counterpart)) throw new Error(`Missing translated page for ${page}`)
   const html = fs.readFileSync(path.join(dist, page), 'utf8')
+  if (!/<h1[ >]/.test(html)) throw new Error(`Missing heading on ${page}`)
+  if (page === 'index.html' || page === 'zh/index.html') {
+    for (const demo of ['mac-workspace', 'mac-review']) {
+      for (const extension of ['png', 'gif']) {
+        if (!html.includes(`${base}assets/${demo}.${extension}`)) {
+          throw new Error(`Missing ${demo}.${extension} on ${page}`)
+        }
+      }
+    }
+  }
   // Include single-source picture alternatives such as the animated hero.
   for (const [, attr, href] of html.matchAll(/\b(href|src|srcset)="([^"]+)"/g)) {
     if (attr === 'srcset' && /[\s,]/.test(href)) continue

@@ -7,17 +7,6 @@ summary: "harness9 在 PR #106 中为 Agent Loop 落地三层行为护栏：loop
 
 # 给一路狂飙的模型踩刹车
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - 模型的"完成"只是概率输出，并不是保证。停止权必须握在 Harness 手里

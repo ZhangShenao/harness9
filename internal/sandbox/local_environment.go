@@ -29,14 +29,20 @@ func (e *LocalEnvironment) Close(_ context.Context) error { return nil }
 // on Windows it terminates the direct bash process. Normal completion does
 // not kill detached background processes.
 func (e *LocalEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	out, _, err := e.RunBashWithStatus(ctx, cmd, workDir)
+	return out, err
+}
+
+// RunBashWithStatus also reports a failed command without parsing its output.
+func (e *LocalEnvironment) RunBashWithStatus(ctx context.Context, cmd, workDir string) (string, bool, error) {
 	c := exec.CommandContext(ctx, "bash", "-c", cmd)
 	proc.ConfigureCommand(c)
 	c.Dir = workDir
 	out, err := c.CombinedOutput()
 	if err != nil {
-		return fmt.Sprintf("执行报错: %v\n输出:\n%s", err, out), nil
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", err, out), true, nil
 	}
-	return string(out), nil
+	return string(out), false, nil
 }
 
 // ReadFile reads a file from the local filesystem.

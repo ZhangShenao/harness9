@@ -7,17 +7,6 @@ summary: "harness9's AgentLoop implements a production-ready ReAct main loop in 
 
 # Agent Loop: A Production-Grade ReAct Loop in 500 Lines of Go
 
-## About harness9
-
-harness9 is a lightweight, feature-complete, production-ready Agent Harness framework written in Go.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct way to support open-source work — issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 harness9's AgentLoop lives in the `internal/engine/` directory and comes in at under 500 lines of Go. It implements the standard Reasoning-and-Acting loop (ReAct Loop) with a single explicit `for` loop, executes tools concurrently via goroutines, decouples blocking and streaming modes through an `emitter` abstraction, and guarantees loop termination through three independent conditions. No graph engine, no third-party loop framework — control of the loop stays entirely inside the framework.
