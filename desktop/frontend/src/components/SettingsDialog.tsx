@@ -8,10 +8,10 @@ export function SettingsDialog() {
   const permissionModes = useStore((s) => s.permissionModes);
   const saveSettings = useStore((s) => s.saveSettings);
   const modelInfo = useStore((s) => s.modelInfo);
-  const workDir = useStore((s) => s.workDir);
+  const workDir = useStore((s) => s.phase === "ready" ? s.workDir : "");
   const close = useStore((s) => s.setSettingsOpen);
 
-  const [model, setModel] = useState(settings.model || modelInfo.model || "");
+  const [model, setModel] = useState(settings.model || "");
   const [perm, setPerm] = useState(settings.permission_mode || "default");
   const [backend, setBackend] = useState(settings.sandbox_backend || "");
   const [hint, setHint] = useState("");
@@ -41,8 +41,8 @@ export function SettingsDialog() {
 
         <label className="field">
           <span className="field-label">模型</span>
-          <input className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="openai/gpt-4o-mini" />
-          <span className="dim small">当前上下文窗口：{modelInfo.context_window} tokens。修改后重启应用生效。</span>
+          <input className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder={workDir ? `使用环境配置（当前 ${modelInfo.model}）` : "留空使用环境配置"} />
+          <span className="dim small">{workDir ? `当前上下文窗口为 ${modelInfo.context_window} tokens。修改后重启应用生效。` : "仅填写模型名称。API Key 请放在启动环境或项目 .env 中。"}</span>
         </label>
 
         <label className="field">
@@ -54,26 +54,26 @@ export function SettingsDialog() {
               </option>
             ))}
           </select>
-          <span className="dim small">下次打开会话时生效。</span>
+          <span className="dim small">新建会话或重新点击当前会话后生效。只读限制工具调用，会话和运行记录仍会落盘。</span>
         </label>
 
         <label className="field">
           <span className="field-label">沙箱后端</span>
           <select className="input" value={backend} onChange={(e) => setBackend(e.target.value)}>
             {/* 未设置时保持为空，保存不会覆盖 SANDBOX_BACKEND 环境变量。 */}
-            {!settings.sandbox_backend && <option value="">默认（Docker，或 SANDBOX_BACKEND=bwrap）</option>}
+            <option value="">使用环境配置（默认 Docker）</option>
             <option value="seatbelt">Seatbelt（macOS 原生，推荐）</option>
             <option value="docker">Docker（容器级强隔离）</option>
-            <option value="bwrap">bubblewrap（仅 Linux）</option>
+            {backend === "bwrap" && <option value="bwrap">bubblewrap（仅 Linux）</option>}
             <option value="off">关闭（本地进程直跑）</option>
           </select>
-          <span className="dim small">Seatbelt 为 sandbox-exec 原生沙箱，零依赖秒启；Docker 提供更强隔离但需守护进程。重启应用生效。</span>
+          <span className="dim small">Seatbelt 使用 macOS 原生沙箱。Docker 需要启动守护进程。{workDir && "重启应用后生效。"}</span>
         </label>
 
-        <div className="field">
+        {workDir && <div className="field">
           <span className="field-label">工作目录</span>
           <div className="dim small mono">{workDir}</div>
-        </div>
+        </div>}
 
         {hint && <div className="save-hint">{hint}</div>}
 

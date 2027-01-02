@@ -36,17 +36,6 @@ User input → LLM reads index → tool_call: use_skill("go-refactor")
 
 ---
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-A star is the most direct way to support this open-source work — issues and PRs are welcome.
-
----
-
 ## What you'll learn from this post
 
 - Why harness9 chose an "index-first, full-content-on-demand" two-stage Skill design instead of embedding domain knowledge directly in the System Prompt

@@ -7,17 +7,6 @@ summary: "ProgressiveCompactor gives harness9 four escalating context-compaction
 
 # Context Compaction Is Not Deleting History: How harness9 Keeps an Agent on Track
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-Starring the repo is the most direct way to support this open-source work — issues and PRs are very welcome.
-
----
-
 ## TL;DR
 
 - `ProgressiveCompactor` does not wait until the context window is nearly full. It steps up at 60%, 70%, 80%, and 95% utilization.

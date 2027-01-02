@@ -30,7 +30,7 @@ import (
 )
 
 // appVersion 是桌面端版本号。
-const appVersion = "0.1.0"
+const appVersion = "2.5.0"
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -67,7 +67,7 @@ func main() {
 	}
 
 	app := NewApp(homeDir, appVersion)
-	app.ConfigureSSE(mockSSE, sseWorkDir, autoSSE)
+	app.configureSSE(mockSSE, sseWorkDir, autoSSE)
 
 	log.Print(logfmt.FormatMsg("desktop", fmt.Sprintf("harness9 Desktop 启动 │ version=%s", appVersion)))
 	sseMenu := menu.NewMenu()
@@ -75,11 +75,7 @@ func main() {
 		Key:       "s",
 		Modifiers: []keys.Modifier{keys.CmdOrCtrlKey, keys.ShiftKey},
 	}, func(_ *menu.CallbackData) {
-		go func() {
-			if _, err := app.OpenSSEConsole(); err != nil {
-				log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("打开 SSE 控制台失败: %v", err)))
-			}
-		}()
+		app.showConsole()
 	})
 	appMenu := menu.NewMenuFromItems(
 		menu.AppMenu(),

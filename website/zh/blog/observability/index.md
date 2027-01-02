@@ -7,17 +7,6 @@ summary: "harness9 的 Observability 模块用三个已有扩展点 ————
 
 # Observability：给 Agent 装一台看清内部运转的望远镜
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - Span 树只有四层：`harness9.interaction → harness9.turn → harness9.llm_request / harness9.tool`，每一层都对应 Agent Engine 的真实执行阶段，不是硬凑的层级

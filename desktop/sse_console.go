@@ -28,18 +28,20 @@ import (
 //   - SSE 服务崩溃不会拖垮桌面客户端；
 //   - 用户关闭 SSE 控制台或退出 App 时可直接终止子进程。
 type sseConsoleState struct {
-	mu       sync.Mutex
-	cmd      *exec.Cmd
-	done     chan struct{}
-	logFile  *os.File
-	url      string
-	mock     bool
-	workDir  string
-	autoOpen bool
+	mu         sync.Mutex
+	cmd        *exec.Cmd
+	done       chan struct{}
+	logFile    *os.File
+	url        string
+	mock       bool
+	workDir    string
+	autoOpen   bool
+	activeDir  string
+	activeMock bool
 }
 
-// ConfigureSSE 由 main 在启动前注入命令行配置。
-func (a *App) ConfigureSSE(mock bool, workDir string, autoOpen bool) {
+// configureSSE 由 main 在启动前注入命令行配置。
+func (a *App) configureSSE(mock bool, workDir string, autoOpen bool) {
 	a.sse.mu.Lock()
 	defer a.sse.mu.Unlock()
 	a.sse.mock = mock
@@ -47,33 +49,73 @@ func (a *App) ConfigureSSE(mock bool, workDir string, autoOpen bool) {
 	a.sse.autoOpen = autoOpen
 }
 
-// OpenSSEConsole 是暴露给 Wails 前端的绑定：启动（或复用）内置 SSE 服务，
-// 并在默认浏览器打开控制台。返回控制台 URL。
-func (a *App) OpenSSEConsole() (string, error) {
-	url, err := a.startSSEConsole()
-	if err != nil {
-		return "", err
+func (a *App) showConsole() {
+	if a.ctx != nil {
+		wailsruntime.EventsEmit(a.ctx, "app:console")
 	}
+}
+
+func (a *App) ConsoleAutoOpen() bool { return a.sse.autoOpen }
+
+func (a *App) StopConsole() { a.stopSSEConsole() }
+
+func (a *App) ConsoleRunning() bool {
+	a.sse.mu.Lock()
+	defer a.sse.mu.Unlock()
+	return a.sse.runningLocked()
+}
+
+func (s *sseConsoleState) runningLocked() bool {
+	if s.cmd == nil {
+		return false
+	}
+	// Wait closes done before taking the lock, including during startup.
+	select {
+	case <-s.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// OpenSSEConsole opens the existing session in an external browser.
+func (a *App) OpenSSEConsole() (string, error) {
+	a.sse.mu.Lock()
+	if !a.sse.runningLocked() {
+		a.sse.mu.Unlock()
+		return "", fmt.Errorf("请先启动控制台")
+	}
+	url := a.sse.url
+	a.sse.mu.Unlock()
+
 	if a.ctx != nil {
 		wailsruntime.BrowserOpenURL(a.ctx, url)
 	}
 	return url, nil
 }
 
-// startSSEConsole 启动 harness9-server 子进程并等待健康检查通过。
-func (a *App) startSSEConsole() (string, error) {
+// StartConsole waits for the bundled server before exposing its loopback URL.
+func (a *App) StartConsole(demo bool) (string, error) {
 	a.sse.mu.Lock()
 	defer a.sse.mu.Unlock()
 
-	if a.sse.cmd != nil {
-		// 已有服务在跑：直接复用 URL（不做额外健康检查，避免点击卡顿）。
-		if a.sse.url != "" {
-			return a.sse.url, nil
+	workDir := a.sseWorkDirPath(a.sse.workDir)
+	mock := a.sse.mock || demo
+	if demo {
+		workDir = filepath.Join(a.homeDir, ".harness9", "desktop", "demo")
+		if err := os.MkdirAll(workDir, 0700); err != nil {
+			return "", err
 		}
 	}
-	configuredWorkDir := a.sse.workDir
-	mock := a.sse.mock
-
+	if a.sse.runningLocked() {
+		if a.sse.activeDir != workDir || a.sse.activeMock != mock {
+			return "", fmt.Errorf("请先停止其他工作目录或模式的控制台")
+		}
+		return a.sse.url, nil
+	}
+	if a.sse.cmd != nil {
+		a.clearConsoleLocked()
+	}
 	resources, err := a.sseResourcesDir()
 	if err != nil {
 		return "", err
@@ -87,7 +129,6 @@ func (a *App) startSSEConsole() (string, error) {
 		return "", fmt.Errorf("找不到内置 SSE 前端 %s：%w", webDir, err)
 	}
 
-	workDir := a.sseWorkDirPath(configuredWorkDir)
 	if _, err := os.Stat(workDir); err != nil {
 		return "", fmt.Errorf("SSE 工作目录不可用 %s：%w", workDir, err)
 	}
@@ -120,7 +161,8 @@ func (a *App) startSSEConsole() (string, error) {
 	}
 	cmd := exec.Command(serverBin, args...)
 	cmd.Dir = workDir
-	cmd.Env = upsertEnv(os.Environ(), "HARNESS9_API_TOKEN", token)
+	cmd.Env = upsertEnv(a.initialEnv, "HARNESS9_API_TOKEN", token)
+	cmd.Env = upsertEnv(cmd.Env, "HARNESS9_DESKTOP_CONSOLE", "1")
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	if err := cmd.Start(); err != nil {
@@ -129,6 +171,7 @@ func (a *App) startSSEConsole() (string, error) {
 	}
 
 	done := make(chan struct{})
+	a.sse.activeDir, a.sse.activeMock = workDir, mock
 	a.sse.cmd = cmd
 	a.sse.done = done
 	a.sse.logFile = logFile
@@ -138,34 +181,26 @@ func (a *App) startSSEConsole() (string, error) {
 		waitErr := cmd.Wait()
 		close(done)
 		a.sse.mu.Lock()
-		if a.sse.cmd == cmd {
-			a.sse.cmd = nil
-			a.sse.done = nil
-			a.sse.url = ""
-			if a.sse.logFile != nil {
-				_ = a.sse.logFile.Close()
-				a.sse.logFile = nil
-			}
+		unexpected := a.sse.cmd == cmd
+		if unexpected {
+			a.clearConsoleLocked()
 		}
 		a.sse.mu.Unlock()
+		if unexpected && a.ctx != nil {
+			wailsruntime.EventsEmit(a.ctx, "app:console-exited")
+		}
 		log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 服务退出 │ err=%v log=%s", waitErr, logPath)))
 	}()
 
-	if err := waitForHealth("http://"+addr+"/", 10*time.Second); err != nil {
+	if err := waitForHealth("http://"+addr+"/", done, 10*time.Second); err != nil {
 		a.stopSSEConsoleLocked(cmd, done)
-		a.sse.cmd = nil
-		a.sse.done = nil
-		a.sse.url = ""
-		if a.sse.logFile != nil {
-			_ = a.sse.logFile.Close()
-			a.sse.logFile = nil
-		}
+		a.clearConsoleLocked()
 		return "", fmt.Errorf("%w（日志：%s）", err, logPath)
 	}
 
 	// 写一个 URL 文件，便于用户/脚本在浏览器里直接打开控制台。
 	_ = os.WriteFile(filepath.Join(logDir, "sse-console.url"), []byte(consoleURL+"\n"), 0o600)
-	log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 控制台已启动 │ %s", consoleURL)))
+	log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("SSE 控制台已启动 │ %s", addr)))
 	return consoleURL, nil
 }
 
@@ -193,21 +228,35 @@ func upsertEnv(env []string, key, value string) []string {
 	return out
 }
 
-// stopSSEConsole 终止内置 SSE 子进程。
-func (a *App) stopSSEConsole() {
-	a.sse.mu.Lock()
-	cmd := a.sse.cmd
-	done := a.sse.done
-	logFile := a.sse.logFile
+// Another app instance may already have replaced the shortcut.
+func (a *App) removeConsoleURLLocked() {
+	if a.sse.url == "" {
+		return
+	}
+	path := filepath.Join(a.homeDir, ".harness9", "desktop", "logs", "sse-console.url")
+	if data, err := os.ReadFile(path); err == nil && strings.TrimSpace(string(data)) == a.sse.url {
+		_ = os.Remove(path)
+	}
+}
+
+func (a *App) clearConsoleLocked() {
+	a.removeConsoleURLLocked()
+	if a.sse.logFile != nil {
+		_ = a.sse.logFile.Close()
+	}
 	a.sse.cmd = nil
 	a.sse.done = nil
 	a.sse.logFile = nil
 	a.sse.url = ""
+}
+
+// stopSSEConsole 终止内置 SSE 子进程。
+func (a *App) stopSSEConsole() {
+	a.sse.mu.Lock()
+	cmd, done := a.sse.cmd, a.sse.done
+	a.clearConsoleLocked()
 	a.sse.mu.Unlock()
 	a.stopSSEConsoleLocked(cmd, done)
-	if logFile != nil {
-		_ = logFile.Close()
-	}
 }
 
 func (a *App) stopSSEConsoleLocked(cmd *exec.Cmd, done chan struct{}) {
@@ -235,7 +284,7 @@ func (a *App) sseResourcesDir() (string, error) {
 		exe = resolved
 	}
 	resources := filepath.Clean(filepath.Join(filepath.Dir(exe), "..", "Resources"))
-	if _, err := os.Stat(resources); err == nil {
+	if _, err := os.Stat(filepath.Join(resources, "harness9-server")); err == nil {
 		return resources, nil
 	}
 	// 开发模式（go run / wails dev）兜底：允许通过环境变量指向仓库构建产物。
@@ -280,7 +329,7 @@ func freeLoopbackPort() (int, error) {
 }
 
 // waitForHealth 轮询 /healthz，直到 SSE 服务就绪或超时。
-func waitForHealth(baseURL string, timeout time.Duration) error {
+func waitForHealth(baseURL string, done <-chan struct{}, timeout time.Duration) error {
 	client := &http.Client{Timeout: 500 * time.Millisecond}
 	deadline := time.Now().Add(timeout)
 	var lastErr error
@@ -295,7 +344,11 @@ func waitForHealth(baseURL string, timeout time.Duration) error {
 		} else {
 			lastErr = err
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-done:
+			return fmt.Errorf("SSE 服务提前退出，请检查模型配置")
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 	if lastErr == nil {
 		lastErr = fmt.Errorf("等待超时")

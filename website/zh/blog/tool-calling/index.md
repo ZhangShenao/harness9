@@ -7,17 +7,6 @@ summary: "深入 harness9 工具调用系统的每一层设计：BaseTool 接口
 
 # harness9 工具调用系统 — 从接口契约到并发沙箱的工程实践
 
-## 关于 harness9
-
-harness9 是一款轻量、完备、生产可用的 Go 语言 Agent Harness 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 harness9 的工具调用（Tool Calling）系统围绕三个核心决策展开：**接口在使用者侧定义**、**并发执行保序写入**、**错误原样回传触发自愈**。路径沙箱与路径级读写锁是生产可用的安全底线，edit_file 的四级模糊匹配是对 LLM 输出不稳定性的系统性对抗。

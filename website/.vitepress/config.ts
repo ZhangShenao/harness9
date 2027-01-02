@@ -1,12 +1,21 @@
 import { defineConfig } from 'vitepress'
-import { withMermaid } from 'vitepress-plugin-mermaid'
+import { MermaidMarkdown } from 'vitepress-plugin-mermaid'
 import { docsSidebarEn, docsSidebarZh } from './sidebar.generated.js'
 
-export default withMermaid(defineConfig({
+export default defineConfig({
   title: 'harness9',
-  description: 'A Go runtime for tool-calling agents with streaming events and cancellation',
+  description: 'A macOS workspace for coding agents, a Go SDK and an HTTP/SSE console',
   base: '/harness9/',
   appearance: 'dark',
+  markdown: {
+    image: { lazyLoading: true },
+    config(md) { MermaidMarkdown(md, {}) },
+  },
+  transformPageData(page) {
+    if (page.frontmatter.summary && !page.frontmatter.description) {
+      page.description = page.frontmatter.summary
+    }
+  },
   themeConfig: {
     socialLinks: [
       { icon: 'github', link: 'https://github.com/ZhangShenao/harness9' },
@@ -47,12 +56,12 @@ export default withMermaid(defineConfig({
       lang: 'en',
       themeConfig: {
         nav: [
-          { text: 'Home', link: '/' },
+          { text: 'Mac', link: '/docs/desktop-app' },
           { text: 'Docs', link: '/docs/quick-start' },
           { text: 'Blog', link: '/blog/' },
           {
-            text: 'GitHub',
-            link: 'https://github.com/ZhangShenao/harness9',
+            text: 'Releases',
+            link: 'https://github.com/ZhangShenao/harness9/releases',
             target: '_blank',
           },
         ],
@@ -92,15 +101,15 @@ export default withMermaid(defineConfig({
       lang: 'zh-CN',
       link: '/zh/',
       title: 'harness9',
-      description: '在 Go 中运行可调用工具、支持流式事件与取消任务的 Agent',
+      description: 'macOS 编程 Agent 工作台、Go SDK 和 HTTP/SSE 控制台',
       themeConfig: {
         nav: [
-          { text: '首页', link: '/zh/' },
+          { text: 'Mac 客户端', link: '/zh/docs/desktop-app' },
           { text: '文档', link: '/zh/docs/quick-start' },
           { text: '博客', link: '/zh/blog/' },
           {
-            text: 'GitHub',
-            link: 'https://github.com/ZhangShenao/harness9',
+            text: '下载',
+            link: 'https://github.com/ZhangShenao/harness9/releases',
             target: '_blank',
           },
         ],
@@ -136,4 +145,4 @@ export default withMermaid(defineConfig({
       },
     },
   },
-}))
+})

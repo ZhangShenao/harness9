@@ -291,6 +291,10 @@ func logAPIAccess(addr, token string, generated bool) {
 	}
 	base := consoleBaseURL(addr)
 	log.Print(logfmt.FormatMsg("server", fmt.Sprintf("API token %s；请求 /runs 与 /api 时携带 Authorization: Bearer <token>", source)))
+	// Desktop passes an explicit token and opens the console itself.
+	if os.Getenv("HARNESS9_DESKTOP_CONSOLE") == "1" && !generated {
+		return
+	}
 	log.Print(logfmt.FormatMsg("server", "API token: "+token))
 	log.Print(logfmt.FormatMsg("server", "Web 控制台："+consoleURLWithToken(base, token)))
 	log.Print(logfmt.FormatMsg("server", "Vite 开发控制台："+consoleURLWithToken("http://localhost:5173", token)))

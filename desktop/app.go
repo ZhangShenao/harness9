@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/ZhangShenao/harness9/v2/internal/appservice"
 	"github.com/ZhangShenao/harness9/v2/internal/engine"
+	"github.com/ZhangShenao/harness9/v2/internal/env"
 	"github.com/ZhangShenao/harness9/v2/internal/logfmt"
-	"github.com/ZhangShenao/harness9/v2/internal/memory"
 	"github.com/ZhangShenao/harness9/v2/internal/planning"
 	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -18,23 +20,26 @@ import (
 // App 是暴露给前端的绑定对象（Wails Bind）。所有方法都是对 appservice.Service
 // 的薄转发，不承载业务逻辑；事件经 agent:event 通道推送给前端。
 type App struct {
-	homeDir string
-	version string
-	ctx     context.Context
-	mu      sync.Mutex
-	svc     *appservice.Service
-	workDir string // 当前 Service 对应的 workDir
+	homeDir    string
+	releaseEnv func()
+	initialEnv []string
+	version    string
+	ctx        context.Context
+	mu         sync.Mutex
+	svc        *appservice.Service
+	workDir    string // 当前 Service 对应的 workDir
 	// quitBypass 置位后 beforeClose 直接放行（用户已在前端确认退出）。
 	// 仅作为一次性旁路，ConfirmQuit 里先置位再 Quit。
 	quitBypass bool
 	settings   appservice.Settings
 	// sse 是内置 SSE 控制台（独立 harness9-server 子进程）的运行时状态。
-	sse sseConsoleState
+	sse    sseConsoleState
+	checks checkRunner
 }
 
 // NewApp 构造绑定对象。
 func NewApp(homeDir, version string) *App {
-	return &App{homeDir: homeDir, version: version}
+	return &App{initialEnv: os.Environ(), homeDir: homeDir, version: version}
 }
 
 // startup 是 Wails 生命周期回调：保存运行时 ctx，加载持久化设置。
@@ -44,14 +49,6 @@ func (a *App) startup(ctx context.Context) {
 		a.settings = st
 	} else {
 		log.Print(logfmt.FormatMsg("desktop", fmt.Sprintf("加载设置失败（使用默认值）: %v", err)))
-	}
-	// --sse-console：启动后自动拉起内置 SSE 服务并在默认浏览器打开控制台。
-	if a.sse.autoOpen {
-		go func() {
-			if _, err := a.OpenSSEConsole(); err != nil {
-				log.Print(logfmt.FormatMsg("desktop-sse", fmt.Sprintf("自动打开 SSE 控制台失败: %v", err)))
-			}
-		}()
 	}
 }
 
@@ -64,12 +61,16 @@ func (a *App) startup(ctx context.Context) {
 // 流程：空闲直接放行；任务运行中阻止关闭并通知前端弹确认框，
 // 用户确认后前端调用 ConfirmQuit（置旁路位 + Quit），再次进入即放行。
 func (a *App) beforeClose(ctx context.Context) bool {
+	a.mu.Lock()
 	if a.quitBypass {
+		a.mu.Unlock()
 		return false // 用户已在前端确认退出
 	}
-	a.mu.Lock()
-	running := a.svc != nil && a.svc.IsRunning()
+	running := (a.svc != nil && a.svc.IsRunning()) || a.CheckStatus().Running
 	a.mu.Unlock()
+	a.sse.mu.Lock()
+	running = running || a.sse.cmd != nil
+	a.sse.mu.Unlock()
 	if !running {
 		return false // 空闲状态直接退出
 	}
@@ -97,12 +98,20 @@ func (a *App) CancelQuit() {
 
 // shutdown 释放服务层资源。
 func (a *App) shutdown(ctx context.Context) {
+	a.StopCheck()
+	a.checks.mu.Lock()
+	done := a.checks.done
+	a.checks.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 	a.stopSSEConsole()
 	a.mu.Lock()
 	svc := a.svc
 	a.mu.Unlock()
 	if svc != nil {
 		svc.Close()
+		a.releaseEnv()
 	}
 }
 
@@ -133,11 +142,23 @@ type PermissionModeOption struct {
 // permissionModeOptions 与 internal/engine 的 PermissionMode 枚举对齐。
 func permissionModeOptions() []PermissionModeOption {
 	return []PermissionModeOption{
-		{Value: "default", Label: "默认", Desc: "危险操作弹窗审批，其余放行"},
-		{Value: "auto_approve", Label: "自动批准", Desc: "跳过全部审批弹窗"},
-		{Value: "read_only", Label: "只读", Desc: "拒绝一切写操作"},
-		{Value: "bypass_all", Label: "完全信任", Desc: "不沙箱拦截、不审批"},
+		{Value: "default", Label: "默认", Desc: "按项目规则审批，未匹配的敏感工具需确认"},
+		{Value: "auto_approve", Label: "规则审批", Desc: "按项目规则和危险操作检查审批"},
+		{Value: "read_only", Label: "只读", Desc: "仅开放文件读取、目录、Git 查询和技能读取"},
+		{Value: "bypass_all", Label: "跳过审批", Desc: "自动同意审批请求，保留沙箱和拒绝规则"},
 	}
+}
+
+// Preferences is available before the first provider or sandbox is started.
+type Preferences struct {
+	Settings        appservice.Settings    `json:"settings"`
+	PermissionModes []PermissionModeOption `json:"permission_modes"`
+}
+
+func (a *App) Preferences() Preferences {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return Preferences{Settings: a.settings, PermissionModes: permissionModeOptions()}
 }
 
 // Initialize 装载指定工作目录（切换目录时重建 Service），创建新会话并返回全量状态。
@@ -145,18 +166,31 @@ func (a *App) Initialize(workDir string) (InitResult, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	if a.CheckStatus().Running {
+		return InitResult{}, appservice.ErrRunInProgress
+	}
 	if workDir == "" {
 		return InitResult{}, fmt.Errorf("workDir 不能为空")
 	}
 
 	// workDir 变更 → 释放旧 Service 后重建
 	if a.svc != nil && a.workDir != workDir {
+		if a.svc.IsRunning() {
+			return InitResult{}, appservice.ErrRunInProgress
+		}
 		a.svc.Close()
+		a.releaseEnv()
 		a.svc = nil
+		a.workDir = ""
 	}
 
 	if a.svc == nil {
+		release, err := env.LoadScoped(filepath.Join(workDir, ".env"))
+		if err != nil {
+			return InitResult{}, err
+		}
 		svc, err := appservice.NewService(context.Background(), appservice.Config{
+			DisableEnvLoad: true,
 			WorkDir:        workDir,
 			HomeDir:        a.homeDir,
 			Model:          a.settings.Model,
@@ -164,8 +198,10 @@ func (a *App) Initialize(workDir string) (InitResult, error) {
 			SandboxBackend: backendFromSetting(a.settings.SandboxBackend),
 		})
 		if err != nil {
+			release()
 			return InitResult{}, err
 		}
+		a.releaseEnv = release
 		a.svc = svc
 		a.workDir = workDir
 		// 服务事件 → Wails 事件桥
@@ -189,18 +225,14 @@ func (a *App) snapshotLocked() (InitResult, error) {
 		return InitResult{}, err
 	}
 	active, _ := svc.ActiveSession()
-	info, items, plan, err := svc.OpenSession(active.ID)
-	if err != nil {
-		return InitResult{}, err
-	}
-	_ = info
+
 	return InitResult{
 		WorkDir:         a.workDir,
 		Version:         a.version,
 		ActiveSession:   active,
 		Sessions:        sessions,
-		Items:           items,
-		Plan:            plan,
+		Items:           []appservice.HistoryItem{},
+		Plan:            svc.GetCurrentPlan(),
 		ModelInfo:       svc.GetModelInfo(),
 		SandboxLabel:    svc.SandboxBackendLabel(),
 		SandboxStatus:   svc.GetSandboxStatus(),
@@ -214,7 +246,7 @@ func (a *App) snapshotLocked() (InitResult, error) {
 // PickWorkDir 弹出原生目录选择框。
 func (a *App) PickWorkDir() (string, error) {
 	return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
-		Title: "选择工作目录（Agent 的沙箱根目录）",
+		Title: "选择可信的项目目录",
 	})
 }
 
@@ -236,30 +268,74 @@ func (a *App) ListSessions() ([]appservice.SessionInfoDTO, error) {
 	return svc.ListSessions()
 }
 
-// NewSession 创建并切换到新会话，返回刷新后的会话列表与活跃会话。
-func (a *App) NewSession() ([]appservice.SessionInfoDTO, appservice.SessionInfoDTO, error) {
-	svc, err := a.service()
-	if err != nil {
-		return nil, appservice.SessionInfoDTO{}, err
-	}
-	info, err := svc.NewSession()
-	if err != nil {
-		return nil, appservice.SessionInfoDTO{}, err
-	}
-	sessions, err := svc.ListSessions()
-	if err != nil {
-		return nil, info, err
-	}
-	return sessions, info, nil
+// Wails v2 supports one result plus error. Keep each session change atomic in the UI.
+type SessionView struct {
+	Active   appservice.SessionInfoDTO   `json:"active"`
+	Sessions []appservice.SessionInfoDTO `json:"sessions"`
+	Items    []appservice.HistoryItem    `json:"items"`
+	Plan     []planning.PlanItem         `json:"plan"`
 }
 
-// OpenSession 打开历史会话，返回时间线条目与当前计划。
-func (a *App) OpenSession(id string) (appservice.SessionInfoDTO, []appservice.HistoryItem, []planning.PlanItem, error) {
+func (a *App) NewSession() (SessionView, error) {
+	return a.switchSession("")
+}
+
+func (a *App) OpenSession(id string) (SessionView, error) {
+	if id == "" {
+		return SessionView{}, fmt.Errorf("缺少会话 ID")
+	}
+	return a.switchSession(id)
+}
+
+func (a *App) switchSession(id string) (SessionView, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.svc == nil {
+		return SessionView{}, appservice.ErrNoActiveSession
+	}
+	var v SessionView
+	var err error
+	if id == "" {
+		v.Active, err = a.svc.NewSession()
+	} else {
+		v.Active, v.Items, v.Plan, err = a.svc.OpenSession(id)
+	}
+	if err != nil {
+		return SessionView{}, err
+	}
+	v.Sessions, err = a.svc.ListSessions()
+	return v, err
+}
+
+func (a *App) RuntimeInfo() (appservice.RuntimeInfo, error) {
 	svc, err := a.service()
 	if err != nil {
-		return appservice.SessionInfoDTO{}, nil, nil, err
+		return appservice.RuntimeInfo{}, err
 	}
-	return svc.OpenSession(id)
+	return svc.RuntimeInfo()
+}
+
+func (a *App) Memories() ([]appservice.MemoryEntry, error) {
+	svc, err := a.service()
+	if err != nil {
+		return nil, err
+	}
+	return svc.Memories()
+}
+
+func (a *App) ExportTranscript(content string) (bool, error) {
+	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{Title: "导出对话", DefaultFilename: "harness9.md", CanCreateDirectories: true})
+	if err != nil || path == "" {
+		return false, err
+	}
+	if err = os.WriteFile(path, []byte(content), 0600); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (a *App) CopyTranscript(content string) error {
+	return wailsruntime.ClipboardSetText(a.ctx, content)
 }
 
 // DeleteSession 删除会话并返回刷新后的列表。
@@ -285,11 +361,15 @@ func (a *App) RenameSession(id, title string) error {
 
 // SendMessage 发送用户消息，启动 agent run（事件经 agent:event 推送）。
 func (a *App) SendMessage(prompt string) error {
-	svc, err := a.service()
-	if err != nil {
-		return err
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.CheckStatus().Running {
+		return appservice.ErrRunInProgress
 	}
-	return svc.SendMessage(prompt)
+	if a.svc == nil {
+		return appservice.ErrNoActiveSession
+	}
+	return a.svc.SendMessage(prompt)
 }
 
 // Interrupt 中断当前任务。
@@ -305,13 +385,14 @@ func (a *App) IsRunning() bool {
 	return err == nil && svc.IsRunning()
 }
 
-// Compact 手动强制压缩，返回压缩记录。
-func (a *App) Compact() (memory.CompactionRecord, error) {
+// Compact 手动强制压缩，结果通过事件推送。
+func (a *App) Compact() error {
 	svc, err := a.service()
 	if err != nil {
-		return memory.CompactionRecord{}, err
+		return err
 	}
-	return svc.Compact()
+	_, err = svc.Compact()
+	return err
 }
 
 // RespondApproval 应答审批请求。
@@ -392,10 +473,16 @@ func (a *App) SaveSettings(model, permissionMode, sandboxBackend string) (string
 	defer a.mu.Unlock()
 	if a.svc == nil {
 		// 服务未创建（欢迎页阶段）：仅落盘
-		a.settings.Model = model
-		a.settings.PermissionMode = permissionMode
-		a.settings.SandboxBackend = sandboxBackend
-		return "", appservice.SaveSettings(a.homeDir, a.settings)
+		st, err := appservice.LoadSettings(a.homeDir)
+		if err != nil {
+			return "", err
+		}
+		st.Model, st.PermissionMode, st.SandboxBackend = model, permissionMode, sandboxBackend
+		if err := appservice.SaveSettings(a.homeDir, st); err != nil {
+			return "", err
+		}
+		a.settings = st
+		return "已保存，打开工作区后生效", nil
 	}
 	st := a.svc.GetSettings()
 	st.Model = model

@@ -1,5 +1,5 @@
-// ApprovalModal.tsx — 审批弹窗：五选项语义
-//（允许一次 / 本次会话 / 总是允许 / 拒绝 / 拒绝并反馈）。
+// ApprovalModal.tsx — 审批弹窗：四种应答
+//（允许一次 / 总是允许 / 拒绝 / 拒绝并反馈）。
 // appservice 的泵不阻塞，多审批排队展示，逐个处理。
 import { useState } from "react";
 import { useStore } from "../store";
@@ -81,7 +81,7 @@ export function ApprovalModal() {
         </div>
         <div className="dim small approval-hint">
           「总是允许」会按工具模式写入 <code>.harness9/settings.json</code> 白名单（bash
-          按命令首词匹配），可随时在设置中撤销。
+          按命令首词匹配），可编辑该文件撤销。
         </div>
       </div>
     </div>

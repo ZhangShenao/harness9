@@ -37,14 +37,20 @@ func (e *DockerEnvironment) Close(_ context.Context) error { return nil }
 // A non-zero exit returns (errorString, nil) to preserve self-correction
 // loopback semantics.
 func (e *DockerEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	out, _, err := e.RunBashWithStatus(ctx, cmd, workDir)
+	return out, err
+}
+
+// RunBashWithStatus also reports a failed command without parsing its output.
+func (e *DockerEnvironment) RunBashWithStatus(ctx context.Context, cmd, workDir string) (string, bool, error) {
 	out, err := e.run(ctx,
 		"exec", "-w", workDir, e.containerID,
 		"bash", "-c", cmd,
 	)
 	if err != nil {
-		return fmt.Sprintf("执行报错: %v\n输出:\n%s", err, out), nil
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", err, out), true, nil
 	}
-	return out, nil
+	return out, false, nil
 }
 
 // ReadFile reads a file from the bind-mounted host filesystem, matching the

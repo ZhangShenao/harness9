@@ -1,9 +1,4 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/harness9-orbit.webp">
-    <img src="docs/assets/harness9-orbit.gif" alt="harness9 — 用 Go 构建 AI Agent" width="100%">
-  </picture>
-</h1>
+<h1 align="center">harness9</h1>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
@@ -15,20 +10,27 @@
 
 [English](README.md) · 简体中文 · [文档中心](https://zhangshenao.github.io/harness9/zh/) · [示例](examples/README.zh-CN.md) · [下载](https://github.com/ZhangShenao/harness9/releases)
 
-**在 Go 服务中运行能调用工具的 Agent**
+**在 Mac 上运行编程 Agent，也可以把它嵌入 Go 服务。**
 
-指定模型、任务和允许调用的工具。用 `Run` 取回最终答案，或用 `RunStream` 逐步查看文本、工具调用和用量。你可以通过 `context` 取消任务，也可以限制轮次、工具执行时间和并发数。
+打开项目，先检查可用工具和沙箱，再发起任务。运行中可以审批或拒绝工具调用，完成后在同一个窗口审查 Git 差异、搜索历史会话和导出对话。欢迎页的「开发与评测」还可以运行 Go 测试、离线评估和 SWE-bench。
 
-## 快速开始
-
-单价 12，买 3 件，购物车却算出了 15。这段回放展示了 harness9 如何复现错误、把加法改成乘法，再运行测试确认总价为 36。
+[Mac 安装与使用](docs/核心功能/desktop-app.md) · [下载各版本](https://github.com/ZhangShenao/harness9/releases) · [Go SDK 快速开始](docs/核心功能/quick_start.md)
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/fix-test.webp">
-  <img src="docs/assets/fix-test.gif" alt="harness9 运行 TestTotal，读取 cart.go，把 price + qty 改成 price * qty，再次运行测试并通过" width="100%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/mac-workspace.png">
+  <img src="docs/assets/mac-workspace.gif" alt="在 macOS 客户端打开项目，查看工具并填入任务" width="100%">
 </picture>
 
-使用 Go 1.25.3 或更高版本和 Bash 即可复现，无需 API Key。[示例](examples/fix-test/main.go)用脚本决定工具调用，实际在临时目录中修改源码并运行测试，结束后自动清理。
+## 在 Mac 上审查一次修复
+
+单价 12，买 3 件，总价却是 15。桌面工作台先展示失败的测试，等你批准编辑后将加法改成乘法，再次测试得到 36。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/mac-review.png">
+  <img src="docs/assets/mac-review.gif" alt="在工作台审批对 cart.go 的修改，查看复测结果和 Git 差异" width="100%">
+</picture>
+
+动图展示当前源码版桌面界面，使用脚本化模型和临时项目中的实际工具事件。已发布版本可能有差异。要在终端复现同一案例，使用 Go 1.25.3+ 和 Bash 运行 [SDK 示例](examples/fix-test/main.go)，无需密钥。
 
 ```bash
 git clone https://github.com/ZhangShenao/harness9.git
@@ -40,39 +42,39 @@ go run ./examples/fix-test
 
 | 目标 | 从这里开始 | 执行与状态 |
 |---|---|---|
+| 在 Mac 上开发 | [桌面客户端](docs/核心功能/desktop-app.md) · [下载](https://github.com/ZhangShenao/harness9/releases) | 保存会话，审批工具调用，查看计划和文件差异。 |
 | 嵌入 Go 服务 | `go get github.com/ZhangShenao/harness9/v2` · [SDK 指南](docs/核心功能/quick_start.md) | 调用方选择工具并传入会话历史。 |
 | 接入浏览器 | `go run ./cmd/harness9-server --mock` · [Web 控制台](web/README.zh-CN.md) | 通过 HTTP/SSE 订阅、回放和取消任务，事件保存在内存中。 |
-| 在 Mac 上开发 | [桌面客户端](docs/核心功能/desktop-app.md) · [下载](https://github.com/ZhangShenao/harness9/releases) | 保存会话，审批工具调用，查看计划和文件差异。 |
 
 <details>
-<summary>下载并校验 v2.2.0 的 Linux 或 macOS 预编译包</summary>
+<summary>下载并校验 v2.5.0 的 Linux 或 macOS 预编译包</summary>
 
-[v2.2.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.2.0) 发布了 Linux / macOS 的 `harness9-server`，以及 macOS 桌面应用。该 Release 里的 `harness9_2.2.0_SHA256SUMS` 覆盖全部文件。之后的版本见 [GitHub Releases](https://github.com/ZhangShenao/harness9/releases)。
+[v2.5.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.5.0) 发布了 Linux / macOS 的 `harness9-server`，以及 macOS 桌面应用。该 Release 里的 `harness9_2.5.0_SHA256SUMS` 覆盖全部文件。之后的版本见 [GitHub Releases](https://github.com/ZhangShenao/harness9/releases)。
 
 | 文件 | 内容 |
 |---|---|
-| `harness9-server_2.2.0_linux_amd64.tar.gz` | Server，Linux x86_64。压缩包顶层是 `harness9-server` 和 `README.md`。 |
-| `harness9-server_2.2.0_linux_arm64.tar.gz` | Server，Linux arm64。布局相同。 |
-| `harness9-server_2.2.0_darwin_amd64.tar.gz` | Server，macOS Intel。布局相同。 |
-| `harness9-server_2.2.0_darwin_arm64.tar.gz` | Server，macOS Apple Silicon。布局相同。 |
-| `harness9_2.2.0_darwin_arm64.zip` | 桌面应用，仅 Apple Silicon，ad hoc 签名。压缩包内是 `harness9.app`。 |
+| `harness9-server_2.5.0_linux_amd64.tar.gz` | Server，Linux x86_64。压缩包顶层是 `harness9-server` 和 `README.md`。 |
+| `harness9-server_2.5.0_linux_arm64.tar.gz` | Server，Linux arm64。布局相同。 |
+| `harness9-server_2.5.0_darwin_amd64.tar.gz` | Server，macOS Intel。布局相同。 |
+| `harness9-server_2.5.0_darwin_arm64.tar.gz` | Server，macOS Apple Silicon。布局相同。 |
+| `harness9_2.5.0_darwin_arm64.zip` | 桌面应用，仅 Apple Silicon，ad hoc 签名。压缩包内是 `harness9.app`。 |
 
 ```bash
 # Linux x86_64 的 server。其他平台换成对应文件名。
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9-server_2.2.0_linux_amd64.tar.gz
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_SHA256SUMS
-grep linux_amd64 harness9_2.2.0_SHA256SUMS | sha256sum -c -
-tar -xzf harness9-server_2.2.0_linux_amd64.tar.gz
-./harness9-server -version   # harness9-server 2.2.0
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.5.0/harness9-server_2.5.0_linux_amd64.tar.gz
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.5.0/harness9_2.5.0_SHA256SUMS
+grep linux_amd64 harness9_2.5.0_SHA256SUMS | sha256sum -c -
+tar -xzf harness9-server_2.5.0_linux_amd64.tar.gz
+./harness9-server -version   # harness9-server 2.5.0
 ./harness9-server --mock     # 打开启动日志中带 ?token= 的控制台 URL，无需模型 API Key
 ```
 
 ```bash
 # macOS Apple Silicon 桌面应用
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_darwin_arm64.zip
-curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.2.0/harness9_2.2.0_SHA256SUMS
-grep darwin_arm64.zip harness9_2.2.0_SHA256SUMS | shasum -a 256 -c -
-unzip harness9_2.2.0_darwin_arm64.zip
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.5.0/harness9_2.5.0_darwin_arm64.zip
+curl -fsSL -O https://github.com/ZhangShenao/harness9/releases/download/v2.5.0/harness9_2.5.0_SHA256SUMS
+grep darwin_arm64.zip harness9_2.5.0_SHA256SUMS | shasum -a 256 -c -
+unzip harness9_2.5.0_darwin_arm64.zip
 open harness9.app
 ```
 
@@ -119,9 +121,8 @@ SDK 和服务端共用 [agentengine](internal/agentengine/)。服务端启动时
 桌面工作区使用 [appservice](internal/appservice/) 和 [engine](internal/engine/)。默认通过 Docker 执行 bash，关闭沙箱后命令在本地运行。详见[沙箱选项](docs/核心功能/sandbox.md)和[安全政策](SECURITY.zh-CN.md)。
 
 <details>
-<summary>查看桌面演示与架构图</summary>
+<summary>查看架构图</summary>
 
-![桌面端审批与变更审查](docs/assets/harness9-demo.gif)
 
 ![SDK、HTTP 服务与桌面端的运行路径](docs/assets/harness9-architecture.svg)
 

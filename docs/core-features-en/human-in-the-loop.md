@@ -73,10 +73,9 @@ Tool call request
 │  desktop approval dialog queued by appservice                │
 │                                                     │
 │  [1] Allow (this time only)                          │
-│  [2] Allow (don't ask again this session)            │
-│  [3] Always allow (write to allowlist)               │
-│  [4] Deny                                           │
-│  [5] Deny and provide feedback...                    │
+│  [2] Always allow (write to allowlist)               │
+│  [3] Deny                                           │
+│  [4] Deny and provide feedback...                    │
 └─────────────────────────────────────────────────────┘
       │
       │ confirmApproval → ResponseCh <- resp
@@ -248,12 +247,11 @@ approval: func(ctx context.Context, tc schema.ToolCall, reason, riskLevel string
 
 ## Desktop Approval Dialog
 
-The desktop app opens a five-option dialog on `EventApprovalRequired`:
+The desktop app opens a four-option dialog on `EventApprovalRequired`:
 
 | Option | Behavior |
 |------|------|
 | Allow once | `Approved: true` |
-| Allow for this session | allow the same rule for this session |
 | Always allow | write the rule to `<workDir>/.harness9/settings.json` |
 | Deny | `Approved: false`; the tool returns an IsError result |
 | Deny with feedback | `Approved: false, Feedback: "..."`; feedback is passed to the LLM |
@@ -269,9 +267,9 @@ The dialog is colored by `RiskLevel` (high / medium / low); concurrent approvals
 | Mode | Description |
 |------|------|
 | `PermissionModeDefault` | dangerous operations not on the allowlist trigger the approval dialog (default) |
-| `PermissionModeAutoApprove` | operations on the allowlist pass automatically (not yet implemented) |
-| `PermissionModeReadOnly` | rejects all write operations (not yet implemented) |
-| `PermissionModeBypassAll` | skips all permission checks; the approval closure returns Approved=true directly |
+| `PermissionModeAutoApprove` | Uses project rules and dangerous-command checks |
+| `PermissionModeReadOnly` | Desktop sessions register only read_file, list_tree, git_status, git_diff and use_skill. Other calls are denied before approval. |
+| `PermissionModeBypassAll` | Automatically accepts approval requests. Deny rules and sandbox settings still apply. |
 
 ```go
 eng := engine.NewAgentEngine(llm, hookReg, workDir,
@@ -312,8 +310,6 @@ hookReg := hooks.NewHookRegistry(registry, permHook, dangerHook, &MyAuditHook{},
 
 ## Known Limitations
 
-- **"Don't ask again this session"** currently behaves identically to "this time only"; a session-level in-memory allowlist is not yet implemented
-- The `PermissionModeAutoApprove` and `PermissionModeReadOnly` enums are defined, but their concrete behavior is not yet implemented
 - When writing to the allowlist, the pattern is generated from the command's first word (e.g., `bash(*mkdir*)`), which may be looser than expected
 - The `bash` tool does not go through `safePath`; complex shell scripts may bypass `DangerHook`'s string matching
 - For approval dialogs triggered by the `ask` list in `settings.json`, the risk level is fixed at "medium risk" (orange) and cannot be set to `high`/`low` per rule in the configuration; `DangerHook` itself can distinguish between high and medium risk levels

@@ -1,5 +1,7 @@
 # harness9 Web（SSE 控制台）
 
+使用 Mac 时可直接从[桌面端](../docs/核心功能/desktop-app.md)进入内置控制台。首次使用选择「免密钥体验 SSE」。示例会填入输入框，确认后发送。真实模型模式下 Bash 在宿主机运行。
+
 [English](README.md) | 简体中文
 
 标准前后端分离的 Agent 客户端：React 18 + TypeScript + Vite。

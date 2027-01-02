@@ -7,17 +7,6 @@ summary: "A deep dive into every layer of harness9's tool calling system: the Ba
 
 # harness9's Tool Calling System: From Interface Contracts to Concurrent Sandboxing
 
-## About harness9
-
-harness9 is a lightweight, feature-complete, production-ready Agent Harness framework written in Go.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-A star is the most direct way to support this open-source project. Issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 harness9's tool calling system revolves around three core decisions: **interfaces are defined on the consumer side**, **concurrent execution with order-preserving writes**, and **errors are passed back verbatim to trigger self-healing**. The path sandbox and path-level read/write locks form the production-grade security baseline, and edit_file's four-tier fuzzy matching is a systematic countermeasure against the instability of LLM output.

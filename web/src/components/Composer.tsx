@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 interface Props {
+  value: string;
+  onChange: (value: string) => void;
   busy: boolean;
   onSend: (prompt: string) => void;
   onCancel: () => void;
 }
 
-export function Composer({ busy, onSend, onCancel }: Props) {
-  const [value, setValue] = useState("");
+export function Composer({ value, onChange: setValue, busy, onSend, onCancel }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
           placeholder={busy ? "Agent 正在执行，可输入下一条消息…" : "描述任务，Enter 发送 · Shift+Enter 换行"}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault();
               submit();
             }
@@ -53,7 +54,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
                 事件流进行中
               </>
             ) : (
-              <>自主规划 · 工具执行 · 结果验证</>
+              <>Enter 发送 · Shift+Enter 换行</>
             )}
           </span>
           {busy ? (
@@ -76,7 +77,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
         </div>
       </div>
       <div className="composer-foot">
-        <span>harness9 · 本地优先的通用 Agent Harness</span>
+        <span>HTTP / SSE · Bash 使用宿主机环境</span>
         {busy ? <span className="foot-live">AI 正在操作你的工作目录</span> : null}
       </div>
     </div>

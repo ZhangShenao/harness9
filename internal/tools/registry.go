@@ -96,7 +96,14 @@ func (r *registryImpl) Execute(ctx context.Context, call schema.ToolCall) (resul
 		}
 	}()
 
-	output, err := tool.Execute(ctx, call.Arguments)
+	var output string
+	var err error
+	var failed bool
+	if bash, ok := tool.(*BashTool); ok {
+		output, failed, err = bash.executeWithStatus(ctx, call.Arguments)
+	} else {
+		output, err = tool.Execute(ctx, call.Arguments)
+	}
 
 	if err != nil {
 		return schema.ToolResult{
@@ -109,6 +116,6 @@ func (r *registryImpl) Execute(ctx context.Context, call schema.ToolCall) (resul
 	return schema.ToolResult{
 		ToolCallID: call.ID,
 		Output:     output,
-		IsError:    false,
+		IsError:    failed,
 	}
 }

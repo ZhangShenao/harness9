@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 把新的前后端分离 SSE 控制台打入 macOS App 包：
 #   Contents/Resources/harness9-server（SSE 服务）
+#   Contents/Resources/harness9-swebench（评测与导出）
 #   Contents/Resources/web/             （React 构建产物）
 #
 # 用法：
@@ -32,6 +33,9 @@ else
   (cd "$ROOT" && go build -o "$APP/Contents/Resources/harness9-server" ./cmd/harness9-server)
 fi
 chmod 0755 "$APP/Contents/Resources/harness9-server"
+
+echo "==> building SWE-bench runner"
+(cd "$ROOT" && go build -ldflags "-s -w" -o "$APP/Contents/Resources/harness9-swebench" ./cmd/swebench)
 
 echo "==> copying web assets"
 rsync -a --delete "$ROOT/web/dist/" "$APP/Contents/Resources/web/"

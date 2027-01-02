@@ -58,12 +58,18 @@ func NewBwrapEnvironment(ctx context.Context, workDir string, policy BwrapPolicy
 // Output is captured via a temporary file for the same reason as
 // SeatbeltEnvironment.RunBash.
 func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (string, error) {
+	out, _, err := e.RunBashWithStatus(ctx, cmd, workDir)
+	return out, err
+}
+
+// RunBashWithStatus also reports a failed command without parsing its output.
+func (e *BwrapEnvironment) RunBashWithStatus(ctx context.Context, cmd, workDir string) (string, bool, error) {
 	if err := e.verifyWorkDir(); err != nil {
-		return "", err
+		return "", false, err
 	}
 	tmp, err := os.CreateTemp("", "harness9-bwrap-*.log")
 	if err != nil {
-		return "", fmt.Errorf("创建临时输出文件失败：%w", err)
+		return "", false, fmt.Errorf("创建临时输出文件失败：%w", err)
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
@@ -74,7 +80,7 @@ func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (st
 		// silently falling back to another directory.
 		abs, err := filepath.Abs(workDir)
 		if err != nil {
-			return "", fmt.Errorf("解析工作目录失败：%w", err)
+			return "", false, fmt.Errorf("解析工作目录失败：%w", err)
 		}
 		args = append(args, "--chdir", abs)
 	}
@@ -91,10 +97,10 @@ func (e *BwrapEnvironment) RunBash(ctx context.Context, cmd, workDir string) (st
 
 	out, readErr := os.ReadFile(tmp.Name())
 	if readErr != nil {
-		return "", fmt.Errorf("读取命令输出失败：%w", readErr)
+		return "", false, fmt.Errorf("读取命令输出失败：%w", readErr)
 	}
 	if runErr != nil {
-		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, out), nil
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, out), true, nil
 	}
-	return string(out), nil
+	return string(out), false, nil
 }

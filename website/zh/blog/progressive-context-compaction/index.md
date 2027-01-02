@@ -7,17 +7,6 @@ summary: "harness9 用 ProgressiveCompactor 把上下文压缩拆成四档：先
 
 # 上下文压缩不是删历史 — harness9 怎样让 Agent 一直记得要做什么
 
-## 关于 harness9
-
-harness9 是一款 Local-First、轻量级、功能完备、生产可用的通用 Go Agent 框架。
-
-- **官网**：[https://zhangshenao.github.io/harness9/zh/](https://zhangshenao.github.io/harness9/zh/)
-- **GitHub**：[https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Star 是对开源工作最直接的支持，欢迎提 Issue 和 PR。
-
----
-
 ## TL;DR
 
 - 上下文压缩是一个渐进式的行为，压缩比例取决于上下文窗口预算，`ProgressiveCompactor` 就是要实现这个核心机制。

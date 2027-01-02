@@ -1,8 +1,13 @@
 package main
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/ZhangShenao/harness9/v2/internal/appservice"
+	"github.com/ZhangShenao/harness9/v2/internal/provider"
+	"github.com/ZhangShenao/harness9/v2/internal/provider/providertest"
 )
 
 func TestParseDesktopFlags(t *testing.T) {
@@ -53,5 +58,67 @@ func TestSSEConsoleURLAndEnv(t *testing.T) {
 	joined := strings.Join(env, "\n")
 	if !strings.Contains(joined, "HARNESS9_API_TOKEN=new") || strings.Contains(joined, "HARNESS9_API_TOKEN=old") {
 		t.Fatalf("upsertEnv = %#v", env)
+	}
+}
+
+func TestWailsResultArity(t *testing.T) {
+	typ := reflect.TypeOf(&App{})
+	for i := 0; i < typ.NumMethod(); i++ {
+		method := typ.Method(i)
+		if method.Type.NumOut() > 2 || (method.Type.NumOut() == 2 && method.Type.Out(1) != reflect.TypeFor[error]()) {
+			t.Errorf("unsupported Wails result for %s", method.Name)
+		}
+	}
+}
+
+func TestSessionViewAndPermissionChange(t *testing.T) {
+	app := NewApp(t.TempDir(), "test")
+	svc, err := appservice.NewService(t.Context(), appservice.Config{
+		WorkDir: t.TempDir(), HomeDir: app.homeDir, SandboxBackend: "off", Model: "initial",
+		DisableEnvLoad: true, DisableObservability: true,
+		ProviderFactory: func(string) (provider.LLMProvider, int, error) { return providertest.NewMock(), 10000, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	app.svc = svc
+	v, err := app.NewSession()
+	if err != nil || len(v.Sessions) != 1 || v.Active.ID == "" {
+		t.Fatalf("new: %+v %v", v, err)
+	}
+	if _, err = app.SaveSettings("pending", "read_only", "seatbelt"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := app.RuntimeInfo()
+	if err != nil || info.Mode != "default" || svc.GetModelInfo().Model != "initial" {
+		t.Fatalf("active stack changed prematurely: %+v %v", info, err)
+	}
+	opened, err := app.OpenSession(v.Active.ID)
+	if err != nil || opened.Active.ID != v.Active.ID {
+		t.Fatalf("open: %+v %v", opened, err)
+	}
+	info, err = app.RuntimeInfo()
+	if err != nil || info.Mode != "read_only" || strings.Join(info.Tools, ",") != "git_diff,git_status,list_tree,read_file,use_skill" {
+		t.Fatalf("read only: %+v %v", info, err)
+	}
+}
+
+func TestWelcomePreferences(t *testing.T) {
+	home := t.TempDir()
+	app := NewApp(home, "test")
+	if _, err := app.SaveSettings("a", "read_only", "seatbelt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.SaveSettings("bad", "unknown", "off"); err == nil {
+		t.Fatal("expected invalid preference to fail")
+	}
+	second := NewApp(home, "test")
+	second.startup(t.Context())
+	for _, a := range []*App{app, second} {
+		p := a.Preferences()
+		if p.Settings.Model != "a" || p.Settings.PermissionMode != "read_only" || p.Settings.SandboxBackend != "seatbelt" || len(p.PermissionModes) == 0 {
+			t.Fatalf("unexpected preferences: %+v", p)
+		}
 	}
 }

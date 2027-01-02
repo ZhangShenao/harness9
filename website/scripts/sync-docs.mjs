@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..') // website/scripts -> website -> repo 根
 
 const groups = [
-  { en: 'Get started', zh: '开始使用', pages: ['quick-start', 'desktop-app', 'sse-protocol'] },
+  { en: 'Get started', zh: '开始使用', pages: ['desktop-app', 'quick-start', 'sse-protocol'] },
   { en: 'Run an agent', zh: '运行机制', pages: ['agent-loop', 'tool-calling', 'planning', 'sub-agent'] },
   { en: 'Context and memory', zh: '上下文与记忆', pages: ['context-engineering', 'progressive-compactor', 'long-term-memory'] },
   { en: 'Tools and permissions', zh: '工具与权限', pages: ['file-system', 'web-search', 'human-in-the-loop', 'sandbox', 'mcp', 'agent-skills'] },

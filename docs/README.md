@@ -2,14 +2,14 @@
 
 English · [简体中文](README.zh-CN.md) · [Project home](../README.md) · [Search the docs](https://zhangshenao.github.io/harness9/)
 
-Start with the [SDK examples](../examples/README.md) for embedding or the [web console](../web/README.md) for a browser client. The SDK and server share `internal/agentengine`. The desktop workspace uses `internal/engine` and adds approvals, persistent sessions and MCP.
+Start with [Mac installation and your first task](core-features-en/desktop-app.md), [Go examples](../examples/README.md) or the [web console](../web/README.md).
 
 ![SDK and server share the event runtime, while the desktop uses appservice](assets/harness9-architecture.svg)
 
 ## Get started
 
-- [Quick start](core-features-en/quick_start.md) — Run a local example without credentials, then choose the SDK, HTTP server or desktop app.
 - [macOS desktop](core-features-en/desktop-app.md) — Open a workspace, resume a session and review tool approvals and diffs in the Wails client.
+- [Quick start](core-features-en/quick_start.md) — Run a local example without credentials, then choose the SDK, HTTP server or desktop app.
 - [HTTP and SSE](core-features-en/sse-protocol.md) — Create a run, subscribe to its events and resume after a disconnect using the last sequence ID.
 
 ## Run an agent

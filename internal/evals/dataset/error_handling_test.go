@@ -121,3 +121,22 @@ func TestErrorHandling(t *testing.T) {
 	}
 	t.Logf("Error Handling 评估：%d/%d 通过", passed, passed+failed)
 }
+
+func TestDesktopBashObservation(t *testing.T) {
+	evals.SetupHermeticEnv(t)
+	p := evals.NewScriptedProvider(
+		evals.ScriptedTurn{ToolCalls: []schema.ToolCall{evals.MakeToolCall("failed", "bash", `{"command":"exit 7"}`)}},
+		evals.ScriptedTurn{Text: "recovered"},
+	)
+	r := evals.RunCase(t.Context(), &evals.Case{ID: "error_handling/bash_status", Prompt: "report exit status", Provider: p})
+	calls := p.Calls()
+	if r.RunError != nil || len(calls) != 2 {
+		t.Fatalf("expected continuation: %+v", r)
+	}
+	for _, m := range calls[1].Messages {
+		if m.ToolCallID == "failed" && m.IsError {
+			return
+		}
+	}
+	t.Fatal("nonzero exit was not delivered as an error observation")
+}

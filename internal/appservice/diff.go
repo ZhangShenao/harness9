@@ -18,7 +18,8 @@ type DiffResult struct {
 	// Stat 是 `git diff HEAD --stat` 的统计摘要。
 	Stat string `json:"stat,omitempty"`
 	// Patch 是 `git diff HEAD` 的完整补丁文本（超大截断）。
-	Patch string `json:"patch,omitempty"`
+	Patch     string `json:"patch,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
 	// Untracked 是未跟踪文件列表（`git status --porcelain` 中 ?? 前缀条目）。
 	Untracked []string `json:"untracked,omitempty"`
 	// Dirty 表示是否存在任何未提交变更（含未跟踪文件）。
@@ -40,30 +41,65 @@ func (s *Service) GetSessionDiff() (DiffResult, error) {
 	}
 	res.IsGitRepo = true
 
-	if branch, err := gitOutput(workDir, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
-		res.Branch = strings.TrimSpace(branch)
+	branch, _ := gitOutput(workDir, "symbolic-ref", "--quiet", "--short", "HEAD")
+	res.Branch = strings.TrimSpace(branch)
+
+	// NUL delimiters preserve Unicode, whitespace and literal newlines in paths.
+	status, err := gitOutput(workDir, "status", "--porcelain", "-z", "--no-renames")
+	if err != nil {
+		return res, err
 	}
-
-	stat, _ := gitOutput(workDir, "diff", "HEAD", "--stat")
-	res.Stat = stat
-
-	patch, _ := gitOutput(workDir, "diff", "HEAD")
-	res.Patch = truncateUTF8Safe(patch, diffPatchMaxBytes)
-
-	status, err := gitOutput(workDir, "status", "--porcelain")
-	if err == nil {
-		for _, line := range strings.Split(status, "\n") {
-			line = strings.TrimRight(line, "\r")
-			if line == "" {
-				continue
-			}
-			if strings.HasPrefix(line, "??") {
-				res.Untracked = append(res.Untracked, strings.TrimSpace(strings.TrimPrefix(line, "??")))
-			}
+	res.Dirty = status != ""
+	tracked := false
+	for _, line := range strings.Split(status, "\x00") {
+		if strings.HasPrefix(line, "?? ") {
+			res.Untracked = append(res.Untracked, line[3:])
+		} else if line != "" {
+			tracked = true
 		}
 	}
-	res.Dirty = res.Stat != "" || len(res.Untracked) > 0
+	if !tracked {
+		return res, nil
+	}
+
+	base := "HEAD"
+	if _, err := gitOutput(workDir, "rev-parse", "--verify", "HEAD"); err != nil {
+		// A new repository has no HEAD. Compare the working tree to the empty tree.
+		empty, err := gitOutput(workDir, "hash-object", "-t", "tree", "--stdin")
+		if err != nil {
+			return res, err
+		}
+		base = strings.TrimSpace(empty)
+	}
+	args := []string{"-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-color", base}
+	res.Stat, err = gitOutput(workDir, append(args, "--stat", "--")...)
+	if err != nil {
+		return res, err
+	}
+	var patch patchPreview
+	cmd := exec.Command("git", append([]string{"-C", workDir}, append(args, "--")...)...)
+	cmd.Stdout = &patch
+	if err := cmd.Run(); err != nil {
+		return res, fmt.Errorf("git diff: %w", err)
+	}
+	res.Patch = strings.ToValidUTF8(patch.text.String(), "")
+	res.Truncated = patch.truncated
 	return res, nil
+}
+
+// Drain Git's output while bounding memory even for very large patches.
+type patchPreview struct {
+	text      strings.Builder
+	truncated bool
+}
+
+func (p *patchPreview) Write(data []byte) (int, error) {
+	n := min(len(data), diffPatchMaxBytes-p.text.Len())
+	if n < len(data) {
+		p.truncated = true
+	}
+	p.text.Write(data[:n])
+	return len(data), nil
 }
 
 // gitOutput 在 dir 下执行 git 子命令并返回合并 stdout。

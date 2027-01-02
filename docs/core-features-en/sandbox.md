@@ -2,6 +2,8 @@
 
 Check where bash runs for each entry point before choosing Docker, Seatbelt or local execution on macOS.
 
+The embedded SSE console runs a separate server process. Workspace sandbox settings and read-only tools apply only to workspace sessions.
+
 | Entry point | Built-in bash |
 |---|---|
 | Public Go SDK (`WithDefaultTools`) | Local process. The SDK has no sandbox option. |

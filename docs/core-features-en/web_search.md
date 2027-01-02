@@ -2,6 +2,8 @@
 
 Use `web_search` to find pages and `web_fetch` to read them. Review the URL checks before connecting a tool.
 
+Check the Mac tools panel for the current session’s web tools. Read-only mode excludes network tools.
+
 harness9 grants Agents real-time internet access through two built-in tools, `web_search` and `web_fetch`, requiring no API Key and shipping with production-grade SSRF protection.
 
 ---

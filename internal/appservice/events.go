@@ -66,6 +66,7 @@ func truncateUTF8Safe(s string, maxRunes int) string {
 // 生命周期：SendMessage 的 ctx 取消（Interrupt/Close）会让引擎结束并关闭通道，
 // 泵随之退出并复位 running 状态。Cancelled run 的错误事件同样会被转发。
 func (s *Service) pump(stack *SessionStack, ch <-chan engine.Event, cancel context.CancelFunc) {
+	var terminal Event
 	defer func() {
 		cancel()
 		s.mu.Lock()
@@ -80,9 +81,17 @@ func (s *Service) pump(stack *SessionStack, ch <-chan engine.Event, cancel conte
 			stack.pendingInject = append(stack.pendingInject, formatCompletedTasks(completed)...)
 		}
 		s.mu.Unlock()
+		// A listener may start another run immediately after the terminal event.
+		if terminal.Type != "" {
+			s.emit(terminal)
+		}
 		log.Print(logfmt.FormatMsg("appservice", "事件泵退出"))
 	}()
 	for evt := range ch {
+		if evt.Type == engine.EventDone || evt.Type == engine.EventError {
+			terminal = Event{Type: string(evt.Type), Turn: evt.Turn, Data: evt.Data}
+			continue
+		}
 		if evt.Type == engine.EventApprovalRequired {
 			req, ok := evt.Data.(engine.ApprovalRequest)
 			if !ok {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ZhangShenao/harness9/v2/internal/sandbox"
 	"github.com/ZhangShenao/harness9/v2/internal/schema"
 )
 
@@ -169,5 +170,27 @@ func TestRegistry_Execute_ToolExecutionError(t *testing.T) {
 	}
 	if !strings.Contains(result.Output, "disk full") {
 		t.Errorf("error output should contain error message, got: %s", result.Output)
+	}
+}
+
+func TestBashRegistryPreservesExitStatus(t *testing.T) {
+	for _, env := range []sandbox.Environment{nil, sandbox.NewLocalEnvironment()} {
+		reg := NewRegistry()
+		if err := reg.Register(NewBashTool(t.TempDir(), WithEnvironment(env))); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			cmd    string
+			failed bool
+		}{
+			{"echo diagnostic; exit 9", true},
+			{"echo '执行报错': diagnostic", false},
+		} {
+			args, _ := json.Marshal(bashArgs{Command: tc.cmd})
+			result := reg.Execute(t.Context(), schema.ToolCall{ID: "check", Name: "bash", Arguments: args})
+			if result.IsError != tc.failed || result.ToolCallID != "check" || !strings.Contains(result.Output, "diagnostic") {
+				t.Fatalf("%T %q: %+v", env, tc.cmd, result)
+			}
+		}
 	}
 }

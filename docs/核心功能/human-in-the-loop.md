@@ -73,10 +73,9 @@ internal/appservice/
 │  桌面端审批弹窗                                       │
 │                                                     │
 │  [1] 允许（仅本次）                                  │
-│  [2] 允许（本会话不再提示）                           │
-│  [3] 总是允许（写入白名单）                           │
-│  [4] 拒绝                                           │
-│  [5] 拒绝并提供反馈...                               │
+│  [2] 总是允许（写入白名单）                           │
+│  [3] 拒绝                                           │
+│  [4] 拒绝并提供反馈...                               │
 └─────────────────────────────────────────────────────┘
       │
       │ confirmApproval → ResponseCh <- resp
@@ -248,12 +247,11 @@ approval: func(ctx context.Context, tc schema.ToolCall, reason, riskLevel string
 
 ## 桌面端审批弹窗
 
-桌面端在收到 `EventApprovalRequired` 后弹出五选项审批框：
+桌面端在收到 `EventApprovalRequired` 后弹出四选项审批框：
 
 | 选项 | 行为 |
 |------|------|
 | 允许（仅本次） | `Approved: true` |
-| 允许（本会话不再提示） | 本会话内放行同一规则 |
 | 总是允许（写入白名单） | 写入 `<workDir>/.harness9/settings.json` |
 | 拒绝 | `Approved: false`，工具返回 IsError |
 | 拒绝并提供反馈 | `Approved: false, Feedback: "..."`，反馈回传 LLM |
@@ -269,9 +267,9 @@ approval: func(ctx context.Context, tc schema.ToolCall, reason, riskLevel string
 | 模式 | 说明 |
 |------|------|
 | `PermissionModeDefault` | 不在白名单内的危险操作触发审批对话框（默认） |
-| `PermissionModeAutoApprove` | 白名单内操作自动通过（待实现） |
-| `PermissionModeReadOnly` | 拒绝所有写操作（待实现） |
-| `PermissionModeBypassAll` | 跳过所有权限检查，审批闭包直接返回 Approved=true |
+| `PermissionModeAutoApprove` | 沿用项目规则和危险操作检查 |
+| `PermissionModeReadOnly` | 桌面会话仅注册 read_file、list_tree、git_status、git_diff、use_skill。其他工具在审批前被拒绝。 |
+| `PermissionModeBypassAll` | 自动同意审批请求，保留拒绝规则和沙箱 |
 
 ```go
 eng := engine.NewAgentEngine(llm, hookReg, workDir,
@@ -312,8 +310,6 @@ hookReg := hooks.NewHookRegistry(registry, permHook, dangerHook, &MyAuditHook{},
 
 ## 已知限制
 
-- **「本会话不再提示」** 选项目前与「仅本次」行为等同，会话级内存白名单待实现
-- `PermissionModeAutoApprove` 和 `PermissionModeReadOnly` 枚举已定义，具体行为待实现
 - 白名单写入时取命令第一个单词生成模式（如 `bash(*mkdir*)`），可能比预期宽松
 - `bash` 工具不经过 `safePath`，复杂 shell 脚本可能绕过 `DangerHook` 的字符串匹配
 - `settings.json` 中 `ask` 列表触发的审批对话框风险级别固定为"中等风险"（橙色），无法在配置中按规则指定 `high`/`low`；`DangerHook` 自身可区分高/中风险级别

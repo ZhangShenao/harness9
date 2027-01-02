@@ -797,14 +797,14 @@ harness9.app/Contents/Resources/
 
 入口：
 
-- 侧栏按钮「⚡ SSE 控制台」；
+- 侧栏按钮「SSE 控制台」；
 - 菜单「SSE → 打开 SSE 控制台」。
 
 行为：
 
 - 启动（或复用）内置 `harness9-server` 子进程；
 - 随机选择 `127.0.0.1` 端口；
-- 健康检查通过后在默认浏览器打开控制台；
+- 健康检查成功后在 Mac 客户端内打开控制台，可另选「浏览器打开」；
 - URL 写入 `sse-console.url`，日志写入 `sse-server.log`；
 - App 退出时终止子进程。
 

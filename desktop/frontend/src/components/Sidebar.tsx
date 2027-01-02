@@ -1,6 +1,6 @@
 // Sidebar.tsx — 左栏：会话列表 + 新建任务 + 底部状态（模型/沙箱/设置）。
 import { useEffect, useRef, useState } from "react";
-import { useStore } from "../store";
+import { reportError, useStore } from "../store";
 
 function formatTime(unix: number): string {
   if (!unix) return "";
@@ -28,7 +28,10 @@ function sandboxBadge(label: string): { text: string; cls: string } {
   }
 }
 
-export function Sidebar() {
+export function Sidebar(props: { checks: () => void; guide: () => void; change: () => void; console: () => void }) {
+  const [query, setQuery] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const switching = useStore((s) => s.switching);
   const sessions = useStore((s) => s.sessions);
   const activeId = useStore((s) => s.activeSession?.id);
   const running = useStore((s) => s.running);
@@ -41,7 +44,8 @@ export function Sidebar() {
   const deleteSession = useStore((s) => s.deleteSession);
   const renameSession = useStore((s) => s.renameSession);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
-  const setError = useStore((s) => s.setError);
+  const blocked = running || switching;
+  const filtered = sessions.filter((s) => (s.title || "新会话").toLowerCase().includes(query.trim().toLowerCase()));
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -61,20 +65,21 @@ export function Sidebar() {
           <span className="logo-dot" />
           <span className="logo-text">harness9</span>
         </div>
-        <button className="btn btn-primary btn-block" onClick={() => newSession().catch(() => {})}>
+        <button className="btn btn-primary btn-block" disabled={blocked} title="⌘N" onClick={() => { setQuery(""); void newSession(); }}>
           ＋ 新建任务
         </button>
-        <div className="dim small dir-row" title={workDir}>
-          {shortDir}
-        </div>
+        <button className="btn dir-row" disabled={blocked} title={workDir} onClick={props.change}>切换项目 · {shortDir}</button>
+        <input id="session-filter" className="input" type="search" placeholder="搜索会话标题 ⌘K" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       <div className="session-list">
-        {sessions.map((sess) => (
+        {filtered.map((sess) => (
           <div
             key={sess.id}
             className={`session-item ${sess.id === activeId ? "active" : ""}`}
-            onClick={() => (running ? undefined : openSession(sess.id).catch(() => {}))}
+            tabIndex={blocked ? -1 : 0}
+            onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) void openSession(sess.id); }}
+            onClick={() => !blocked && openSession(sess.id)}
           >
             {editingId === sess.id ? (
               <input
@@ -83,7 +88,7 @@ export function Sidebar() {
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
                 onBlur={() => {
-                  if (editText.trim()) renameSession(sess.id, editText.trim()).catch(() => {});
+                  if (editText.trim()) renameSession(sess.id, editText.trim()).catch(reportError);
                   setEditingId(null);
                 }}
                 onKeyDown={(e) => {
@@ -114,20 +119,33 @@ export function Sidebar() {
                   </button>
                   <button
                     className="icon-btn"
-                    title="删除"
+                    title="删除" disabled={blocked}
                     onClick={(e) => {
                       e.stopPropagation();
-                      deleteSession(sess.id).catch(() => {});
+                      setPending(sess.id);
                     }}
                   >
-                    🗑
+                    ×
                   </button>
                 </div>
               </>
             )}
           </div>
         ))}
-        {sessions.length === 0 && <div className="dim small pad8">暂无会话</div>}
+        {filtered.length === 0 && <div className="dim small pad8">没有匹配的会话</div>}
+        {pending && <div className="modal-mask" role="alertdialog" aria-label="删除会话">
+          <div className="settings-card">
+            <h3>删除「{sessions.find((s) => s.id === pending)?.title || "新会话"}」？</h3>
+            <p className="dim pad8">会话历史和计划将被永久删除，工作目录中的修改会保留。</p>
+            <div className="settings-actions">
+              <button className="btn" autoFocus onClick={() => setPending(null)}>取消</button>
+              <button className="btn btn-danger" disabled={blocked} onClick={() => {
+                deleteSession(pending).catch(reportError);
+                setPending(null);
+              }}>确认删除</button>
+            </div>
+          </div>
+        </div>}
       </div>
 
       <div className="sidebar-foot">
@@ -138,20 +156,14 @@ export function Sidebar() {
             {modelInfo.model}
           </span>
         </div>
-        <button
-          className="btn btn-ghost btn-block"
-          title="启动内置 SSE 服务，并在浏览器打开前后端分离控制台（Cmd+Shift+S 菜单亦可）"
-          onClick={() => {
-            window.go.main.App.OpenSSEConsole().catch((err: unknown) => {
-              setError(`打开 SSE 控制台失败：${String(err)}`);
-            });
-          }}
-        >
-          ⚡ SSE 控制台
-        </button>
-        <button className="btn btn-ghost btn-block" onClick={() => setSettingsOpen(true)}>
-          ⚙ 设置
-        </button>
+        <div className="start-links">
+          <button className="btn btn-block" title="⌘⇧S" onClick={props.console}>SSE 控制台</button>
+          <button className="btn" disabled={blocked} onClick={props.checks}>开发与评测</button>
+        </div>
+        <div className="start-links">
+          <button className="btn btn-ghost" onClick={props.guide}>离线指南</button>
+          <button className="btn btn-ghost" onClick={() => setSettingsOpen(true)}>设置 ⌘,</button>
+        </div>
       </div>
     </aside>
   );

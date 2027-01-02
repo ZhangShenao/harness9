@@ -110,12 +110,22 @@ type bashArgs struct {
 // Execute runs the requested bash command in the configured sandbox or local
 // process and returns its truncated combined output.
 func (t *BashTool) Execute(ctx context.Context, args json.RawMessage) (string, error) {
+	out, _, err := t.executeWithStatus(ctx, args)
+	return out, err
+}
+
+// Optional extension for environments that fold exit failures into text.
+type bashStatusRunner interface {
+	RunBashWithStatus(context.Context, string, string) (output string, failed bool, err error)
+}
+
+func (t *BashTool) executeWithStatus(ctx context.Context, args json.RawMessage) (string, bool, error) {
 	var input bashArgs
 	if err := json.Unmarshal(args, &input); err != nil {
-		return "", fmt.Errorf("参数解析失败：%w", err)
+		return "", false, fmt.Errorf("参数解析失败：%w", err)
 	}
 	if input.Command == "" {
-		return "Error: 命令为空字符串", nil
+		return "Error: 命令为空字符串", true, nil
 	}
 
 	timeout := t.effectiveTimeout(input.TimeoutSecs)
@@ -131,18 +141,25 @@ func (t *BashTool) Execute(ctx context.Context, args json.RawMessage) (string, e
 // runInSandbox executes cmd through the configured sandbox.Environment.
 // Because Environment.RunBash folds non-zero exits into the returned output,
 // this method checks ctx.Err() explicitly and appends timeoutBanner on timeout.
-func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Duration) (string, error) {
-	out, err := t.env.RunBash(ctx, cmd, t.workDir)
+func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Duration) (string, bool, error) {
+	var out string
+	var err error
+	var failed bool
+	if env, ok := t.env.(bashStatusRunner); ok {
+		out, failed, err = env.RunBashWithStatus(ctx, cmd, t.workDir)
+	} else {
+		out, err = t.env.RunBash(ctx, cmd, t.workDir)
+	}
 	if ctx.Err() == context.DeadlineExceeded {
-		return truncateOutput(out) + timeoutBanner(timeout), nil
+		return truncateOutput(out) + timeoutBanner(timeout), true, nil
 	}
 	if err != nil {
-		return fmt.Sprintf("执行报错: %v", err), nil
+		return fmt.Sprintf("执行报错: %v", err), true, nil
 	}
-	if out == "" {
-		return "命令执行成功，无终端输出。", nil
+	if out == "" && !failed {
+		return "命令执行成功，无终端输出。", false, nil
 	}
-	return truncateOutput(out), nil
+	return truncateOutput(out), failed, nil
 }
 
 // runLocal executes cmd in a local child process. Output is redirected to a
@@ -150,10 +167,10 @@ func (t *BashTool) runInSandbox(ctx context.Context, cmd string, timeout time.Du
 // cannot keep the pipe open and block Wait after bash exits. On Unix, the
 // command runs in its own process group so cancellation or timeout terminates
 // the whole group without killing background processes on normal completion.
-func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Duration) (string, error) {
+func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Duration) (string, bool, error) {
 	tmp, err := os.CreateTemp("", "harness9-bash-*.log")
 	if err != nil {
-		return "", fmt.Errorf("创建临时输出文件失败：%w", err)
+		return "", false, fmt.Errorf("创建临时输出文件失败：%w", err)
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
@@ -167,21 +184,21 @@ func (t *BashTool) runLocal(ctx context.Context, cmd string, timeout time.Durati
 
 	out, readErr := os.ReadFile(tmp.Name())
 	if readErr != nil {
-		return "", fmt.Errorf("读取命令输出失败：%w", readErr)
+		return "", false, fmt.Errorf("读取命令输出失败：%w", readErr)
 	}
 	outputStr := string(out)
 
 	if ctx.Err() == context.DeadlineExceeded {
 		// Truncate first so the timeout banner is never cut off.
-		return truncateOutput(outputStr) + timeoutBanner(timeout), nil
+		return truncateOutput(outputStr) + timeoutBanner(timeout), true, nil
 	}
 	if runErr != nil {
-		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, truncateOutput(outputStr)), nil
+		return fmt.Sprintf("执行报错: %v\n输出:\n%s", runErr, truncateOutput(outputStr)), true, nil
 	}
 	if outputStr == "" {
-		return "命令执行成功，无终端输出。", nil
+		return "命令执行成功，无终端输出。", false, nil
 	}
-	return truncateOutput(outputStr), nil
+	return truncateOutput(outputStr), false, nil
 }
 
 // timeoutBanner returns a machine-readable notice indicating the command timed out.

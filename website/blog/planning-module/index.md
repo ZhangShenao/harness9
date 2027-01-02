@@ -7,17 +7,6 @@ summary: "How the harness9 Planning module replaces soft prompt-level constraint
 
 # The Planning Module: Plan Mode, TodoStore, and Execution Automation
 
-## About harness9
-
-harness9 is a local-first, lightweight, fully-featured, production-ready general-purpose Go Agent framework.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct way to support open-source work — issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 harness9's Planning module moves control over "what the LLM is allowed to do" from the prompt down into the tool schema; it turns the check for "is the LLM actually doing the work" from runtime observation into upfront rejection; and it turns the judgment of "is execution stuck" from manual intervention into a stagnation counter. Each of these three concerns is handled at the layer best suited for it — nothing has been pushed up or down unnecessarily.

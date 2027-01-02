@@ -1,5 +1,7 @@
 # SWE-bench
 
+On macOS, use **开发与评测** in the [desktop client](desktop-app.md) to run, resume and export a benchmark.
+
 Prepare a dataset, generate patches and score them separately with the SWE-bench harness.
 
 ## 1. Technical Background

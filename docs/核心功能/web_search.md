@@ -2,6 +2,8 @@
 
 用 `web_search` 寻找页面，用 `web_fetch` 读取内容，并了解请求前的 URL 检查。
 
+在 Mac 工作台的「工具」面板确认当前会话是否已注册网页工具。只读模式不会注册网络工具。
+
 harness9 通过 `web_search` 和 `web_fetch` 两个内置工具赋予 Agent 实时访问互联网的能力，无需任何 API Key，内置生产级 SSRF 防护。
 
 ---

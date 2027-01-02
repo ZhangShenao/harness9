@@ -122,7 +122,7 @@ export function Header({ state, onReset }: Props) {
           <div className="brand-title">
             harness9 <span>AI Agent Harness</span>
           </div>
-          <div className="brand-sub">自主规划 · 工具执行 · 安全沙箱</div>
+          <div className="brand-sub">本地控制台 · HTTP / SSE</div>
         </div>
       </div>
 
@@ -177,6 +177,7 @@ export function Header({ state, onReset }: Props) {
         <button
           type="button"
           className="ghost-button"
+          disabled={state.busy}
           onClick={onReset}
           title="清空当前会话并停止订阅"
         >

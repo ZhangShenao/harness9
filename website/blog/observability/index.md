@@ -7,17 +7,6 @@ summary: "harness9's Observability module wires OpenTelemetry into every Agent r
 
 # Observability: Giving the Agent a Telescope Into Its Own Machinery
 
-## About harness9
-
-harness9 is a Local-First, lightweight, feature-complete, production-ready general-purpose Agent framework for Go.
-
-- **Website**: [https://zhangshenao.github.io/harness9/](https://zhangshenao.github.io/harness9/)
-- **GitHub**: [https://github.com/ZhangShenao/harness9](https://github.com/ZhangShenao/harness9)
-
-⭐ Stars are the most direct way to support open-source work — Issues and PRs are welcome.
-
----
-
 ## TL;DR
 
 - The Span tree has exactly four layers: `harness9.interaction → harness9.turn → harness9.llm_request / harness9.tool`, each one mapping to a real execution phase of the Agent Engine, not an arbitrarily invented hierarchy

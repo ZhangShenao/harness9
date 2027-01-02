@@ -29,6 +29,27 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  desktop:
+    name: Mac workspace
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - working-directory: desktop/frontend
+        run: npm ci && npm test && npm run build
+      - working-directory: desktop
+        run: go test -race ./... && go vet ./...
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
