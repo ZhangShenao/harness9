@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -65,7 +66,7 @@ func (p *historyProvider) Generate(
 
 	return &harness9.Message{
 		Role:    harness9.RoleAssistant,
-		Content: fmt.Sprintf("Your project is called %s (found across %d messages).", project, len(messages)),
+		Content: fmt.Sprintf("Your project is called %s.", project),
 	}, usage, nil
 }
 
@@ -83,8 +84,24 @@ func findProjectName(messages []harness9.Message) string {
 	return ""
 }
 
+// recordedHistory returns the messages between any leading system message and
+// the current prompt, which is the last message of a request.
+func recordedHistory(messages []harness9.Message) ([]harness9.Message, error) {
+	if len(messages) == 0 {
+		return nil, errors.New("provider recorded no messages")
+	}
+	start := 0
+	for start < len(messages)-1 && messages[start].Role == harness9.RoleSystem {
+		start++
+	}
+	return messages[start : len(messages)-1], nil
+}
+
 func run(w io.Writer) error {
-	provider := &historyProvider{}
+	return runWithProvider(w, &historyProvider{})
+}
+
+func runWithProvider(w io.Writer, provider *historyProvider) error {
 	agent, err := harness9.New(provider, harness9.WithModel("example"))
 	if err != nil {
 		return fmt.Errorf("create agent: %w", err)
@@ -112,5 +129,17 @@ func run(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "turn 2 user: %s\n", turn2Prompt)
 	fmt.Fprintf(w, "turn 2 assistant: %s\n", res2.Output)
+
+	provider.mu.Lock()
+	requests := provider.requests
+	provider.mu.Unlock()
+	if len(requests) != 2 {
+		return fmt.Errorf("provider recorded %d requests, want 2", len(requests))
+	}
+	recorded, err := recordedHistory(requests[1])
+	if err != nil {
+		return fmt.Errorf("turn 2 history: %w", err)
+	}
+	fmt.Fprintf(w, "turn 2 history messages: %d\n", len(recorded))
 	return nil
 }

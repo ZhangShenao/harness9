@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"strings"
 	"testing"
 
@@ -22,58 +21,71 @@ func TestRunPassesHistoryAcrossTurns(t *testing.T) {
 	if !strings.Contains(out, "turn 2 assistant: Your project is called Orbit") {
 		t.Fatalf("turn 2 reply did not recall project name from history:\n%s", out)
 	}
+	if !strings.Contains(out, "turn 2 history messages: 2\n") {
+		t.Fatalf("missing history message count in output:\n%s", out)
+	}
 }
 
-func TestSecondTurnReceivesPriorMessagesInOrder(t *testing.T) {
+func TestRunRecordsSecondTurnMessages(t *testing.T) {
+	var buf bytes.Buffer
 	provider := &historyProvider{}
-	agent, err := harness9.New(provider, harness9.WithModel("example"))
-	if err != nil {
-		t.Fatalf("harness9.New() error = %v", err)
+	if err := runWithProvider(&buf, provider); err != nil {
+		t.Fatalf("runWithProvider() error = %v", err)
 	}
 
-	firstPrompt := "My project is called Orbit."
-	res1, err := agent.Run(context.Background(), firstPrompt)
-	if err != nil {
-		t.Fatalf("turn 1 error = %v", err)
+	provider.mu.Lock()
+	requests := provider.requests
+	provider.mu.Unlock()
+	if len(requests) != 2 {
+		t.Fatalf("recorded %d requests, want 2", len(requests))
 	}
 
-	history := []harness9.Message{
-		{Role: harness9.RoleUser, Content: firstPrompt},
-		{Role: harness9.RoleAssistant, Content: res1.Output},
+	type message struct {
+		role    harness9.Role
+		content string
 	}
-	secondPrompt := "What is my project called?"
-	res2, err := agent.Run(context.Background(), secondPrompt, history...)
-	if err != nil {
-		t.Fatalf("turn 2 error = %v", err)
-	}
-
-	if len(provider.requests) != 2 {
-		t.Fatalf("provider requests = %d, want 2", len(provider.requests))
-	}
-	secondReq := provider.requests[1]
-	if len(secondReq) < 3 {
-		t.Fatalf("second request had %d messages, want at least 3 (history + new prompt)", len(secondReq))
-	}
-
-	// Verify the prior user and assistant messages precede the second user prompt.
-	var userIdx, assistantIdx, followUpIdx = -1, -1, -1
-	for i, m := range secondReq {
-		switch {
-		case m.Role == harness9.RoleUser && m.Content == firstPrompt:
-			userIdx = i
-		case m.Role == harness9.RoleAssistant && m.Content == res1.Output:
-			assistantIdx = i
-		case m.Role == harness9.RoleUser && m.Content == secondPrompt:
-			followUpIdx = i
+	withoutSystem := func(messages []harness9.Message) []message {
+		var got []message
+		for _, m := range messages {
+			if m.Role != harness9.RoleSystem {
+				got = append(got, message{role: m.Role, content: m.Content})
+			}
 		}
+		return got
 	}
-	if userIdx < 0 || assistantIdx < 0 || followUpIdx < 0 {
-		t.Fatalf("missing expected messages in second request: userIdx=%d assistantIdx=%d followUpIdx=%d", userIdx, assistantIdx, followUpIdx)
+	tests := []struct {
+		name string
+		got  []harness9.Message
+		want []message
+	}{
+		{
+			name: "first turn",
+			got:  requests[0],
+			want: []message{
+				{harness9.RoleUser, "My project is called Orbit."},
+			},
+		},
+		{
+			name: "second turn",
+			got:  requests[1],
+			want: []message{
+				{harness9.RoleUser, "My project is called Orbit."},
+				{harness9.RoleAssistant, "Noted. I will remember that your project is called Orbit."},
+				{harness9.RoleUser, "What is my project called?"},
+			},
+		},
 	}
-	if !(userIdx < assistantIdx && assistantIdx < followUpIdx) {
-		t.Fatalf("unexpected message order: userIdx=%d assistantIdx=%d followUpIdx=%d", userIdx, assistantIdx, followUpIdx)
-	}
-	if !strings.Contains(res2.Output, "Orbit") {
-		t.Fatalf("turn 2 output = %q, want it to contain Orbit", res2.Output)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := withoutSystem(tt.got)
+			if len(got) != len(tt.want) {
+				t.Fatalf("recorded %d conversation messages, want %d: %+v", len(got), len(tt.want), got)
+			}
+			for i := range tt.want {
+				if got[i] != tt.want[i] {
+					t.Errorf("message %d = %+v, want %+v", i, got[i], tt.want[i])
+				}
+			}
+		})
 	}
 }
