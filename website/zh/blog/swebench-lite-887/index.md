@@ -2,7 +2,7 @@
 title: "全量 300 例 88.7%：harness9 打榜 SWE-bench Lite 技术报告"
 date: 2026-09-13
 tags: [harness9, agent, golang, benchmark, swe-bench]
-summary: "harness9 搭配开放权重模型 moonshotai/kimi-k3 全量跑完 SWE-bench Lite 300 例，266 例解决（88.7%，Wilson 95% CI [84.6%, 91.8%]），推理成本 $485.29、墙钟 11 小时 22 分。本文是提交 SWE-bench 官方榜单的技术报告：完整口径、容器级反污染设计、34 例未解决的诚实归因，以及一轮被我们整轮作废的 63.2%。"
+summary: "harness9 + Kimi K3 已正式列入 SWE-bench Lite 官方榜单，成绩为 88.67%（266/300，严格 pass@1）。本文是全量 300 例技术报告：搭配开放权重模型 moonshotai/kimi-k3，记录完整口径、容器级反污染设计、34 例未解决的归因，以及一轮被整轮作废的 63.2%。官方 submission.yaml 记录为 checked: false。"
 ---
 
 # 全量 300 例 88.7%：harness9 打榜 SWE-bench Lite 技术报告

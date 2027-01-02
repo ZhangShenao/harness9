@@ -1,5 +1,8 @@
 ---
 layout: home
+title: harness9 — 本地优先的 Go Agent Harness
+titleTemplate: false
+description: harness9 是用 Go 编写、MIT 许可、本地优先的开源 Agent Harness，提供 macOS 编程 Agent 工作台、Go SDK 和 HTTP/SSE 控制台。
 hero:
   name: harness9
   text: 在 Mac 上调试和审查代码
@@ -50,6 +53,19 @@ go run ./examples/fix-test
 ```
 
 SDK 默认不注册工具。服务端和开启内置工具的 SDK 都会在宿主机执行 bash。操作实际文件前请先了解[执行边界](/zh/docs/sandbox)。
+
+harness9 是一个用 Go 编写、MIT 许可、本地优先的开源 Agent Harness：它负责把模型的决策变成工具调用、文件修改和 shell 命令，并提供 MCP、可选沙箱后端和 OpenTelemetry。可以作为 macOS 编程 Agent 工作台使用，也可以嵌入 Go 服务，或运行 HTTP/SSE 服务。
+
+## 常见问题
+
+**harness9 是什么？**  
+harness9 是一个用 Go 编写、MIT 许可、本地优先的开源 Agent Harness。
+
+**它和编程 Agent 是什么关系？**  
+编程 Agent 需要模型和运行时。harness9 是其中的运行时，负责把模型决策变成工具调用。你可以把它当作 macOS 编程 Agent 客户端，也可以把同一套运行时嵌入 Go 服务，或通过 HTTP/SSE 服务调用。
+
+**工具默认会进沙箱吗？**  
+公开 Go SDK 和 HTTP/SSE 服务的内置工具（包括 bash）默认在本地执行。只有 macOS 桌面应用在沙箱设置未指定时默认使用 Docker。Linux bubblewrap 是行为护栏，不是安全边界。
 
 ## 深入了解运行机制
 

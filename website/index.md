@@ -1,5 +1,8 @@
 ---
 layout: home
+title: harness9 — Local-first Go Agent Harness
+titleTemplate: false
+description: harness9 is an open-source, local-first Agent Harness written in Go, with a macOS coding-agent workspace, a Go SDK and an HTTP/SSE console. MIT licensed.
 hero:
   name: harness9
   text: Run a coding agent on your Mac
@@ -50,6 +53,19 @@ go run ./examples/fix-test
 ```
 
 The SDK starts with no tools. The server and the SDK’s optional built-in tools execute bash on the host. Review [execution boundaries](/docs/sandbox) before working with real files.
+
+harness9 is an open-source (MIT), local-first Agent Harness written in Go. It turns a model's decisions into tool calls, file edits and shell commands, with MCP, optional sandbox backends and OpenTelemetry. Use the macOS workspace, embed the Go SDK, or run the HTTP/SSE server.
+
+## FAQ
+
+**What is harness9?**  
+harness9 is an open-source (MIT), local-first Agent Harness written in Go.
+
+**How does it relate to a coding agent?**  
+A coding agent needs a model and a harness. harness9 is the harness: it runs the loop that turns model decisions into tool calls. You can use the macOS workspace as a coding-agent client, embed the same runtime in a Go service, or drive it through the HTTP/SSE server.
+
+**Does it sandbox tools by default?**  
+The public Go SDK and HTTP/SSE server run built-in tools, including bash, locally. Only the macOS desktop app defaults to Docker when the sandbox setting is unset. Linux bubblewrap is a behavior guardrail, not a security boundary.
 
 ## Explore the runtime
 

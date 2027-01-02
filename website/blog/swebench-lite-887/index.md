@@ -2,7 +2,7 @@
 title: "88.7% on the Full SWE-bench Lite 300: A harness9 Technical Report"
 date: 2026-09-13
 tags: [harness9, agent, golang, benchmark, swe-bench]
-summary: "harness9 completed the full SWE-bench Lite 300 instances with the open-weight model moonshotai/kimi-k3: 266 resolved (88.7%, Wilson 95% CI [84.6%, 91.8%]), $485.29 of inference cost, 11h22m wall clock. This is the technical report accompanying our submission to the official leaderboard: full methodology, container-level anti-contamination design, an honest breakdown of all 34 unresolved cases, and a contaminated 63.2% calibration round we threw away entirely."
+summary: "harness9 + Kimi K3 is officially listed on the SWE-bench Lite leaderboard at 88.67% (266/300, strict pass@1). This technical report describes the full 300-instance run with the open-weight model moonshotai/kimi-k3: methodology, container-level anti-contamination design, a breakdown of all 34 unresolved cases, and a contaminated 63.2% calibration round that was discarded. The official submission.yaml records checked: false."
 ---
 
 # 88.7% on the Full SWE-bench Lite 300: A harness9 Technical Report

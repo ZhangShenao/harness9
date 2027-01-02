@@ -2,11 +2,48 @@ import { defineConfig } from 'vitepress'
 import { MermaidMarkdown } from 'vitepress-plugin-mermaid'
 import { docsSidebarEn, docsSidebarZh } from './sidebar.generated.js'
 
+const siteOrigin = 'https://zhangshenao.github.io'
+const siteBase = '/harness9/'
+const siteUrl = `${siteOrigin}${siteBase}`
+const codeRepository = 'https://github.com/ZhangShenao/harness9'
+const softwareVersion = '2.5.0'
+const enDescription = 'harness9 is an open-source, local-first Agent Harness written in Go, with a macOS coding-agent workspace, a Go SDK and an HTTP/SSE console. MIT licensed.'
+const zhDescription = 'harness9 是用 Go 编写、MIT 许可、本地优先的开源 Agent Harness，提供 macOS 编程 Agent 工作台、Go SDK 和 HTTP/SSE 控制台。'
+
+function pageUrl(relativePath: string): string {
+  const path = relativePath.replaceAll('\\', '/')
+  if (path === 'index.md') return siteUrl
+  if (path === 'zh/index.md') return `${siteUrl}zh/`
+  if (path.endsWith('/index.md')) return `${siteUrl}${path.slice(0, -'index.md'.length)}`
+  return `${siteUrl}${path.replace(/\.md$/, '.html')}`
+}
+
+function counterpartPath(relativePath: string): string {
+  return relativePath.startsWith('zh/') ? relativePath.slice(3) : `zh/${relativePath}`
+}
+
+function jsonLd(description: string): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: 'harness9',
+    description,
+    url: siteUrl,
+    codeRepository,
+    programmingLanguage: 'Go',
+    license: 'https://opensource.org/licenses/MIT',
+    softwareVersion,
+  })
+}
+
 export default defineConfig({
   title: 'harness9',
-  description: 'A macOS workspace for coding agents, a Go SDK and an HTTP/SSE console',
-  base: '/harness9/',
+  description: enDescription,
+  base: siteBase,
   appearance: 'dark',
+  sitemap: {
+    hostname: siteUrl,
+  },
   markdown: {
     image: { lazyLoading: true },
     config(md) { MermaidMarkdown(md, {}) },
@@ -15,6 +52,34 @@ export default defineConfig({
     if (page.frontmatter.summary && !page.frontmatter.description) {
       page.description = page.frontmatter.summary
     }
+  },
+  transformHead({ page, title, description }) {
+    if (page === '404.md' || page.endsWith('/404.md')) return []
+    const canonical = pageUrl(page)
+    const englishPath = page.startsWith('zh/') ? counterpartPath(page) : page
+    const chinesePath = page.startsWith('zh/') ? page : counterpartPath(page)
+    const englishUrl = pageUrl(englishPath)
+    const chineseUrl = pageUrl(chinesePath)
+    const locale = page.startsWith('zh/') ? 'zh_CN' : 'en_US'
+    const alternateLocale = page.startsWith('zh/') ? 'en_US' : 'zh_CN'
+    const pageDescription = description || enDescription
+    return [
+      ['link', { rel: 'canonical', href: canonical }],
+      ['link', { rel: 'alternate', hreflang: 'en', href: englishUrl }],
+      ['link', { rel: 'alternate', hreflang: 'zh-CN', href: chineseUrl }],
+      ['link', { rel: 'alternate', hreflang: 'x-default', href: englishUrl }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'harness9' }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: pageDescription }],
+      ['meta', { property: 'og:url', content: canonical }],
+      ['meta', { property: 'og:locale', content: locale }],
+      ['meta', { property: 'og:locale:alternate', content: alternateLocale }],
+      ['meta', { name: 'twitter:card', content: 'summary' }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: pageDescription }],
+      ['script', { type: 'application/ld+json' }, jsonLd(pageDescription)],
+    ]
   },
   themeConfig: {
     socialLinks: [
@@ -101,7 +166,7 @@ export default defineConfig({
       lang: 'zh-CN',
       link: '/zh/',
       title: 'harness9',
-      description: 'macOS 编程 Agent 工作台、Go SDK 和 HTTP/SSE 控制台',
+      description: zhDescription,
       themeConfig: {
         nav: [
           { text: 'Mac 客户端', link: '/zh/docs/desktop-app' },
