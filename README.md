@@ -12,6 +12,8 @@ English · [简体中文](README.zh-CN.md) · [Documentation](https://zhangshena
 
 **Run a coding agent on your Mac or embed one in a Go service.**
 
+harness9 is an open-source (MIT), local-first Agent Harness written in Go. It turns a model's decisions into tool calls, file edits and shell commands, with MCP, optional sandbox backends and OpenTelemetry. Use it as a macOS coding-agent workspace, embed the Go SDK with `go get github.com/ZhangShenao/harness9/v2`, or run the HTTP/SSE server. Latest release: [v2.5.0](https://github.com/ZhangShenao/harness9/releases/tag/v2.5.0).
+
 Open a project, check the sandbox and available tools, then start a task. Approve or reject tool calls, inspect the Git diff, search previous sessions and export the conversation from the same window. Use **开发与评测** to run Go tests, offline evals and SWE-bench.
 
 [Mac setup](docs/core-features-en/desktop-app.md) · [Download releases](https://github.com/ZhangShenao/harness9/releases) · [Go SDK quick start](docs/core-features-en/quick_start.md)
@@ -119,6 +121,17 @@ See [tool error recovery](examples/tool-failure/main.go), [custom tools and stre
 The SDK and server share [agentengine](internal/agentengine/). The server registers file, shell and web tools at startup. The SDK enables them with `WithDefaultTools`. **Bash runs on the host** in both cases. Keep the server on loopback and use `WithTools` to expose only the functions your application needs. The configured model receives prompts and tool results.
 
 The desktop workspace uses [appservice](internal/appservice/) and [engine](internal/engine/). Its default bash backend is Docker. Disabling the sandbox runs commands locally. See [sandbox options](docs/core-features-en/sandbox.md) and [security policy](SECURITY.md).
+
+## FAQ
+
+**What is harness9?**  
+harness9 is an open-source (MIT), local-first Agent Harness written in Go.
+
+**How does it relate to a coding agent?**  
+A coding agent needs a model and a harness. harness9 is the harness: it runs the loop that turns model decisions into tool calls. You can use the macOS workspace as a coding-agent client, embed the same runtime in a Go service, or drive it through `harness9-server`.
+
+**Does it sandbox tools by default?**  
+The public Go SDK and `harness9-server` run built-in tools, including bash, locally. Only the macOS desktop app defaults to Docker when the sandbox setting is unset. Linux bubblewrap is a behavior guardrail, not a security boundary.
 
 <details>
 <summary>Inspect the runtime architecture</summary>

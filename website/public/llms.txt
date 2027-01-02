@@ -1,0 +1,20 @@
+# harness9
+
+> harness9 is an open-source (MIT), local-first Agent Harness written in Go.
+
+harness9 turns a model's decisions into tool calls, file edits and shell commands. It ships MCP support, optional sandbox backends and OpenTelemetry. Use it as a macOS coding-agent workspace, embed the Go SDK with `go get github.com/ZhangShenao/harness9/v2`, or run the HTTP/SSE server.
+
+- License: MIT
+- Language: Go
+- Latest release: v2.5.0
+- Code: https://github.com/ZhangShenao/harness9
+- Docs: https://zhangshenao.github.io/harness9/
+- Chinese docs: https://zhangshenao.github.io/harness9/zh/
+
+## Sandbox defaults
+
+The public Go SDK and harness9-server run built-in tools, including bash, locally. Only the macOS desktop app defaults to Docker when the sandbox setting is unset. Linux bubblewrap is a behavior guardrail, not a security boundary.
+
+## SWE-bench Lite
+
+harness9 + Kimi K3 is officially listed on the SWE-bench Lite leaderboard at 88.67% (266/300, strict pass@1). The official entry has checked: false. Technical report: https://zhangshenao.github.io/harness9/blog/swebench-lite-887/
