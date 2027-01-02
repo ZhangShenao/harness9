@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" width="1000" height="250" role="img" aria-labelledby="title desc">
+  <title id="title">harness9 · tool-failure</title>
+  <desc id="desc">The first call divides by zero. The model sees the error, retries with two, and returns five on turn three.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#081723"/><stop offset="1" stop-color="#0b3339"/>
+    </linearGradient>
+    <linearGradient id="track">
+      <stop stop-color="#ffc38a"/><stop offset=".5" stop-color="#5ce9c4"/><stop offset="1" stop-color="#b0fbe1"/>
+    </linearGradient>
+    <pattern id="stars" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#85ead2" opacity=".13"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="250" rx="18" fill="url(#sky)"/>
+  <rect width="1000" height="250" fill="url(#stars)"/>
+  <path d="M0 128H206C275 128 282 100 349 100S427 128 495 128H1000" fill="none" stroke="url(#track)" stroke-width="3"/>
+  <path d="M0 143H206C275 143 282 115 349 115S427 143 495 143H1000" fill="none" stroke="url(#track)" opacity=".22"/>
+  <g fill="#0a202b" stroke-width="3">
+    <circle cx="54" cy="128" r="13" stroke="#ffc38a"/>
+    <circle cx="388" cy="109" r="13" stroke="#5ce9c4"/>
+    <circle cx="714" cy="128" r="13" stroke="#b0fbe1"/>
+  </g>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#ffc38a" d="M50 124l8 8m0-8-8 8"/>
+    <path stroke="#5ce9c4" d="M382 109l4 4 8-8"/>
+    <path stroke="#b0fbe1" d="M708 128l4 4 8-8"/>
+  </g>
+  <g font-family="ui-monospace, Menlo, monospace" font-size="18" fill="#b0fbe1">
+    <g letter-spacing="2">
+      <text x="42" y="47" fill="#ffc38a">01 / ERROR</text>
+      <text x="376" y="47">02 / RETRY</text>
+      <text x="702" y="47">03 / ANSWER</text>
+    </g>
+    <g font-size="26" font-weight="bold" fill="#fff">
+      <text x="42" y="85">divide(10, 0)</text>
+      <text x="376" y="85">divide(10, 2)</text>
+      <text x="702" y="85">10 / 2 = 5</text>
+    </g>
+    <g fill="#c2d9e0" font-size="21">
+      <text x="42" y="185">tool.completed</text>
+      <text x="376" y="185">tool.completed</text>
+      <text x="702" y="185">run.completed</text>
+    </g>
+    <text x="42" y="218" fill="#ffc38a">is_error=true</text>
+    <text x="376" y="218">is_error=false</text>
+    <text x="702" y="218">turns=3</text>
+  </g>
+</svg>
