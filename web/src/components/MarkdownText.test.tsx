@@ -1,6 +1,17 @@
+import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { MarkdownText } from "./MarkdownText";
+import { describe, expect, it, vi } from "vitest";
+import { copyMarkdownToClipboard } from "../lib/transcript";
+import {
+  components,
+  copyCode,
+  extractCodeText,
+  MarkdownText,
+} from "./MarkdownText";
+
+vi.mock("../lib/transcript", () => ({
+  copyMarkdownToClipboard: vi.fn(async () => true),
+}));
 
 function render(text: string): string {
   return renderToStaticMarkup(<MarkdownText text={text} />);
@@ -24,6 +35,43 @@ describe("MarkdownText", () => {
     const html = render("| a | b |\n| - | - |\n| `x` | y |");
     expect(html).toContain("<table>");
     expect(html).toContain('class="inline-code">x</code>');
+  });
+
+  it("adds a copy button to fenced code blocks", () => {
+    const html = render("```go\nfmt.Println(\"hi\")\n```");
+    expect(html).toContain('aria-label="Copy code"');
+    expect(html).toContain('class="code-copy-button"');
+  });
+
+  it("does not add a copy button to inline code", () => {
+    const html = render("use `x` here");
+    expect(html).toContain('class="inline-code">x</code>');
+    expect(html).not.toContain("code-copy-button");
+  });
+
+  it("extracts only the code text, without the language label", () => {
+    const code = createElement(
+      "code",
+      { className: "language-go" },
+      'fmt.Println("hi")\n',
+    );
+    expect(extractCodeText(code)).toBe('fmt.Println("hi")\n');
+    expect(extractCodeText(["a", null, 1, false, ["b"]])).toBe("a1b");
+  });
+
+  it("passes only the code text from the pre renderer to the clipboard", async () => {
+    const code = 'fmt.Println("hi")\n';
+    const pre = components.pre as (props: {
+      children: ReactNode;
+    }) => ReactElement<{ code: string; language?: string }>;
+    const block = pre({
+      children: createElement("code", { className: "language-go" }, code),
+    });
+    expect(block.props.language).toBe("go");
+    expect(block.props.code).toBe(code);
+
+    await expect(copyCode(block.props.code)).resolves.toBe("copied");
+    expect(copyMarkdownToClipboard).toHaveBeenCalledWith(code);
   });
 
   it("does not render raw HTML", () => {
