@@ -508,6 +508,35 @@ pre {
   white-space: pre;
 }
 
+.code-block-wrap {
+  position: relative;
+  margin: 12px 0;
+}
+
+.code-block-wrap > .code-block {
+  margin: 0;
+}
+
+.code-copy-button {
+  position: absolute;
+  bottom: 7px;
+  right: 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(15, 25, 38, 0.8);
+  color: var(--muted);
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.code-copy-button:hover {
+  color: var(--text);
+  border-color: #2d4a70;
+}
+
 .code-lang {
   position: absolute;
   top: 7px;
